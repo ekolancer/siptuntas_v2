@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { onMounted, ref } from 'vue';
 import Page from '@/components/sip-tuntas/Page.vue';
@@ -124,15 +126,15 @@ function submit() {
                 <div class="sip-tuntas-form-grid">
                     <div class="sip-tuntas-field">
                         <label for="source">Sumber pemeriksaan</label
-                        ><select id="source" v-model="form.source">
+                        ><FormSelect id="source" v-model="form.source">
                             <option>APIP</option>
                             <option>BPK</option>
                             <option>BPKP</option>
-                        </select>
+                        </FormSelect>
                     </div>
                     <div class="sip-tuntas-field">
                         <label for="report-date">Tanggal laporan</label
-                        ><input
+                        ><FormInput
                             id="report-date"
                             v-model="form.report_date"
                             type="date"
@@ -141,7 +143,7 @@ function submit() {
                     </div>
                     <div class="sip-tuntas-field wide">
                         <label for="report-title">Judul laporan</label
-                        ><input
+                        ><FormInput
                             id="report-title"
                             v-model="form.title"
                             required
@@ -150,18 +152,18 @@ function submit() {
                     </div>
                     <div class="sip-tuntas-field">
                         <label for="report-number">Nomor laporan</label
-                        ><input
+                        ><FormInput
                             id="report-number"
                             v-model="form.report_number"
                         />
                     </div>
                     <div class="sip-tuntas-field">
                         <label for="issuer">Penerbit</label
-                        ><input id="issuer" v-model="form.issuer" />
+                        ><FormInput id="issuer" v-model="form.issuer" />
                     </div>
                     <div class="sip-tuntas-field">
                         <label for="audit-year">Tahun audit</label
-                        ><input
+                        ><FormInput
                             id="audit-year"
                             v-model="form.audit_year"
                             type="number"
@@ -171,7 +173,7 @@ function submit() {
                     </div>
                     <div class="sip-tuntas-field">
                         <label for="report-link">Tautan LHP</label
-                        ><input
+                        ><FormInput
                             id="report-link"
                             v-model="form.report_link"
                             type="url"
@@ -179,7 +181,7 @@ function submit() {
                     </div>
                     <div class="sip-tuntas-field wide">
                         <label for="assignment-link">Tautan surat tugas</label
-                        ><input
+                        ><FormInput
                             id="assignment-link"
                             v-model="form.assignment_link"
                             type="url"
@@ -232,12 +234,12 @@ function submit() {
             <form class="sip-tuntas-form-grid mb-5" @submit.prevent="search">
                 <div class="sip-tuntas-field">
                     <label for="search">Cari judul atau nomor laporan</label
-                    ><input id="search" v-model="q" type="search" />
+                    ><FormInput id="search" v-model="q" type="search" />
                 </div>
                 <div class="sip-tuntas-field">
                     <label for="filter-source">Sumber</label>
                     <div class="sip-tuntas-actions">
-                        <select
+                        <FormSelect
                             id="filter-source"
                             v-model="source"
                             class="min-w-0 flex-1"
@@ -245,7 +247,7 @@ function submit() {
                             <option value="">Semua sumber</option>
                             <option>APIP</option>
                             <option>BPK</option>
-                            <option>BPKP</option></select
+                            <option>BPKP</option></FormSelect
                         ><button class="sip-tuntas-button secondary">
                             Terapkan
                         </button>

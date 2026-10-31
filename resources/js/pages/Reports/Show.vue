@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Page from '@/components/sip-tuntas/Page.vue';
@@ -188,7 +190,7 @@ function submitAction() {
                 <div class="sip-tuntas-form-grid">
                     <div class="sip-tuntas-field wide">
                         <label for="correct-title">Judul laporan</label
-                        ><input
+                        ><FormInput
                             id="correct-title"
                             v-model="correction.title"
                             required
@@ -196,7 +198,7 @@ function submitAction() {
                     </div>
                     <div class="sip-tuntas-field">
                         <label for="correct-date">Tanggal laporan</label
-                        ><input
+                        ><FormInput
                             id="correct-date"
                             v-model="correction.report_date"
                             type="date"
@@ -205,21 +207,21 @@ function submitAction() {
                     </div>
                     <div class="sip-tuntas-field">
                         <label for="correct-number">Nomor laporan</label
-                        ><input
+                        ><FormInput
                             id="correct-number"
                             v-model="correction.report_number"
                         />
                     </div>
                     <div class="sip-tuntas-field">
                         <label for="correct-issuer">Penerbit</label
-                        ><input
+                        ><FormInput
                             id="correct-issuer"
                             v-model="correction.issuer"
                         />
                     </div>
                     <div class="sip-tuntas-field wide">
                         <label for="correct-reason">Alasan koreksi</label
-                        ><textarea
+                        ><FormTextarea
                             id="correct-reason"
                             v-model="correction.reason"
                             required
@@ -387,7 +389,7 @@ function submitAction() {
                         v-for="item in report.findings"
                         :key="item.id"
                         class="sip-tuntas-check"
-                        ><input
+                        ><FormInput
                             v-model="lifecycle.affected_finding_ids"
                             type="checkbox"
                             :value="item.id"
@@ -402,7 +404,7 @@ function submitAction() {
                                 ? 'penutupan'
                                 : 'pembukaan kembali'
                         }}</label
-                    ><textarea
+                    ><FormTextarea
                         id="lifecycle-reason"
                         v-model="lifecycle.reason"
                         required

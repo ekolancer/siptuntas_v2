@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import { Form } from '@inertiajs/vue3';
 import { useClipboard } from '@vueuse/core';
 import { Check, Copy, ScanLine } from '@lucide/vue';
@@ -214,7 +215,7 @@ watch(
                                     <Spinner />
                                 </div>
                                 <template v-else>
-                                    <input
+                                    <FormInput
                                         type="text"
                                         readonly
                                         :value="manualSetupKey"
@@ -245,7 +246,7 @@ watch(
                         @success="isOpen = false"
                         v-slot="{ errors, processing }"
                     >
-                        <input type="hidden" name="code" :value="code" />
+                        <FormInput type="hidden" name="code" :value="code" />
                         <div
                             ref="pinInputContainerRef"
                             class="relative w-full space-y-3"

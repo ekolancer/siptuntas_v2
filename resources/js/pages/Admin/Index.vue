@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
+import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { computed, ref } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import Page from '@/components/sip-tuntas/Page.vue';
@@ -265,7 +268,7 @@ const actionTitles: Record<string, string> = {
                     label="Cari data"
                     class="min-w-0 flex-1"
                     v-slot="{ controlAttrs }"
-                    ><input
+                    ><FormInput
                         v-bind="controlAttrs"
                         v-model="search"
                         type="search"
@@ -279,7 +282,7 @@ const actionTitles: Record<string, string> = {
                         :id="'audit-filter-' + key"
                         :label="auditLabels[key] ?? key"
                         v-slot="{ controlAttrs }"
-                        ><select
+                        ><FormSelect
                             v-if="key === 'result'"
                             v-bind="controlAttrs"
                             v-model="auditFilters[key]"
@@ -287,8 +290,8 @@ const actionTitles: Record<string, string> = {
                             <option value="">Semua hasil</option>
                             <option value="succeeded">Berhasil</option>
                             <option value="failed">Gagal</option>
-                            <option value="denied">Ditolak</option></select
-                        ><input
+                            <option value="denied">Ditolak</option></FormSelect
+                        ><FormInput
                             v-else
                             v-bind="controlAttrs"
                             v-model="auditFilters[key]"
@@ -430,7 +433,7 @@ const actionTitles: Record<string, string> = {
                         :class="{ wide: field.type === 'textarea' }"
                         v-slot="{ controlAttrs }"
                     >
-                        <textarea
+                        <FormTextarea
                             v-if="field.type === 'textarea'"
                             v-bind="controlAttrs"
                             :value="String(form[field.name] ?? '')"
@@ -440,7 +443,7 @@ const actionTitles: Record<string, string> = {
                                     $event.target as HTMLTextAreaElement
                                 ).value
                             "
-                        /><select
+                        /><FormSelect
                             v-else-if="field.type === 'select'"
                             v-bind="controlAttrs"
                             v-model="form[field.name]"
@@ -455,13 +458,13 @@ const actionTitles: Record<string, string> = {
                                 :value="option.value"
                             >
                                 {{ option.label }}
-                            </option></select
-                        ><input
+                            </option></FormSelect
+                        ><FormInput
                             v-else-if="field.type === 'checkbox'"
                             v-bind="controlAttrs"
                             v-model="form[field.name]"
                             type="checkbox"
-                        /><input
+                        /><FormInput
                             v-else-if="field.type === 'file'"
                             v-bind="controlAttrs"
                             type="file"
@@ -470,7 +473,7 @@ const actionTitles: Record<string, string> = {
                                     ($event.target as HTMLInputElement)
                                         .files?.[0] ?? null
                             "
-                        /><input
+                        /><FormInput
                             v-else
                             v-bind="controlAttrs"
                             v-model="form[field.name]"
@@ -487,14 +490,15 @@ const actionTitles: Record<string, string> = {
                         />
                     </FormField>
                     <FormField
+                        v-if="editing"
                         id="change-reason"
-                        label="Alasan pencatatan atau perubahan"
+                        label="Alasan perubahan"
                         class="wide"
                         required
                         :error="form.errors.reason"
                         v-slot="{ controlAttrs }"
                     >
-                        <textarea
+                        <FormTextarea
                             v-bind="controlAttrs"
                             :value="String(form.reason ?? '')"
                             required
@@ -558,7 +562,7 @@ const actionTitles: Record<string, string> = {
                         v-for="permission in options?.permissions ?? []"
                         :key="permission.id"
                         class="sip-tuntas-check"
-                        ><input
+                        ><FormInput
                             v-model="action.permissions"
                             type="checkbox"
                             :value="permission.id"
@@ -589,7 +593,7 @@ const actionTitles: Record<string, string> = {
                         required
                         :error="action.errors.role_id"
                         v-slot="{ controlAttrs }"
-                        ><select
+                        ><FormSelect
                             v-bind="controlAttrs"
                             v-model="action.role_id"
                             required
@@ -602,14 +606,14 @@ const actionTitles: Record<string, string> = {
                             >
                                 {{ role.name }}
                             </option>
-                        </select>
+                        </FormSelect>
                     </FormField>
                     <FormField
                         id="access-scope"
                         label="Jenis cakupan"
                         :error="action.errors.scope_type"
                         v-slot="{ controlAttrs }"
-                        ><select
+                        ><FormSelect
                             v-bind="controlAttrs"
                             v-model="action.scope_type"
                             @change="action.scope_unit_id = ''"
@@ -624,7 +628,7 @@ const actionTitles: Record<string, string> = {
                             <option value="handling_inspectorate">
                                 Inspektorat penanggung jawab
                             </option>
-                        </select>
+                        </FormSelect>
                     </FormField>
                     <FormField
                         id="access-unit"
@@ -634,7 +638,7 @@ const actionTitles: Record<string, string> = {
                         required
                         :error="action.errors.scope_unit_id"
                         v-slot="{ controlAttrs }"
-                        ><select
+                        ><FormSelect
                             v-bind="controlAttrs"
                             v-model="action.scope_unit_id"
                             required
@@ -647,7 +651,7 @@ const actionTitles: Record<string, string> = {
                             >
                                 {{ unit.name }}
                             </option>
-                        </select>
+                        </FormSelect>
                     </FormField>
                     <p class="sip-tuntas-notice wide">
                         Penugasan baru menggantikan satu penugasan aktif
@@ -665,7 +669,7 @@ const actionTitles: Record<string, string> = {
                         required
                         :error="action.errors.password"
                         v-slot="{ controlAttrs }"
-                        ><input
+                        ><FormInput
                             v-bind="controlAttrs"
                             v-model="action.password"
                             type="password"
@@ -679,7 +683,7 @@ const actionTitles: Record<string, string> = {
                         required
                         :error="action.errors.password_confirmation"
                         v-slot="{ controlAttrs }"
-                        ><input
+                        ><FormInput
                             v-bind="controlAttrs"
                             v-model="action.password_confirmation"
                             type="password"
@@ -711,7 +715,7 @@ const actionTitles: Record<string, string> = {
                     :error="action.errors.reason"
                     v-slot="{ controlAttrs }"
                 >
-                    <textarea
+                    <FormTextarea
                         v-bind="controlAttrs"
                         v-model="action.reason"
                         required

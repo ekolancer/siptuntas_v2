@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue';
+import { provide, ref, useId } from 'vue';
 
 defineProps<{ title: string; description?: string }>();
 const dialog = ref<HTMLDialogElement>();
+provide('sip-tuntas-dialog-container', dialog);
 const titleId = useId();
 const descriptionId = useId();
 

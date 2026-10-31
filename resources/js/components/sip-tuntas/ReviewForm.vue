@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
+import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
 import type { Finding, Submission } from './domain';
 import ActionButton from './ActionButton.vue';
@@ -44,7 +47,7 @@ function submit() {
                 <div class="sip-tuntas-field">
                     <label :for="'review-status' + index"
                         >Rekomendasi hasil review</label
-                    ><select
+                    ><FormSelect
                         :id="'review-status' + index"
                         v-model="item.recommended_status"
                         required
@@ -52,7 +55,7 @@ function submit() {
                         <option value="">Pilih hasil</option>
                         <option value="SS">SS · Sesuai saran</option>
                         <option value="BSS">BSS · Belum sesuai saran</option>
-                    </select>
+                    </FormSelect>
                 </div>
                 <div
                     v-if="finding.recommendations[index].kind === 'financial'"
@@ -60,7 +63,7 @@ function submit() {
                 >
                     <label :for="'review-amount' + index"
                         >Nilai hasil review (rupiah)</label
-                    ><input
+                    ><FormInput
                         :id="'review-amount' + index"
                         v-model="item.reviewed_amount"
                         required
@@ -71,7 +74,7 @@ function submit() {
                 <div class="sip-tuntas-field wide">
                     <label :for="'review-description' + index"
                         >Deskripsi hasil pemeriksaan</label
-                    ><textarea
+                    ><FormTextarea
                         :id="'review-description' + index"
                         v-model="item.review_description"
                         required

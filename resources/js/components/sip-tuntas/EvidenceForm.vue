@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import type { Finding } from './domain';
 import ActionButton from './ActionButton.vue';
 const props = defineProps<{ finding: Finding }>();
@@ -20,6 +23,7 @@ const form = useForm({
     file_descriptions: [] as string[],
     file_recommendation_ids: [] as number[][],
 });
+const evidenceLinks = computed(() => form.links);
 function files(event: Event) {
     form.files = Array.from((event.target as HTMLInputElement).files ?? []);
     form.file_descriptions = form.files.map(() => '');
@@ -58,7 +62,7 @@ function submit() {
                 >
                     <label :for="'claimed' + index"
                         >Nilai pengajuan (rupiah)</label
-                    ><input
+                    ><FormInput
                         :id="'claimed' + index"
                         v-model="item.claimed_amount"
                         required
@@ -69,7 +73,7 @@ function submit() {
                 <div class="sip-tuntas-field wide">
                     <label :for="'followup' + index"
                         >Deskripsi tindak lanjut</label
-                    ><textarea
+                    ><FormTextarea
                         :id="'followup' + index"
                         v-model="item.followup_description"
                         required
@@ -82,7 +86,7 @@ function submit() {
             <div class="sip-tuntas-field mt-3">
                 <label for="evidence-files"
                     >Pilih berkas (boleh lebih dari satu)</label
-                ><input
+                ><FormInput
                     id="evidence-files"
                     type="file"
                     multiple
@@ -102,7 +106,7 @@ function submit() {
                 <div class="sip-tuntas-field mt-2">
                     <label :for="'file-description' + index"
                         >Deskripsi berkas</label
-                    ><textarea
+                    ><FormTextarea
                         :id="'file-description' + index"
                         v-model="form.file_descriptions[index]"
                         required
@@ -116,7 +120,7 @@ function submit() {
                         v-for="(rec, i) in finding.recommendations"
                         :key="rec.id"
                         class="sip-tuntas-check"
-                        ><input
+                        ><FormInput
                             v-model="form.file_recommendation_ids[index]"
                             type="checkbox"
                             :value="rec.id"
@@ -125,29 +129,29 @@ function submit() {
                 </fieldset>
             </div>
         </fieldset>
-        <div
-            v-for="(link, index) in form.links"
-            :key="index"
-            class="sip-tuntas-item"
+        <template
+            v-for="(evidenceLink, linkIndex) in evidenceLinks"
+            :key="linkIndex"
         >
+        <div class="sip-tuntas-item">
             <div class="sip-tuntas-form-grid">
                 <div class="sip-tuntas-field">
-                    <label :for="'evidence-url' + index"
-                        >Tautan bukti {{ index + 1 }}</label
-                    ><input
-                        :id="'evidence-url' + index"
-                        v-model="link.url"
+                    <label :for="'evidence-url' + linkIndex"
+                        >Tautan bukti {{ linkIndex + 1 }}</label
+                    ><FormInput
+                        :id="'evidence-url' + linkIndex"
+                        v-model="evidenceLink.url"
                         type="url"
                         required
                         placeholder="https://"
                     />
                 </div>
                 <div class="sip-tuntas-field">
-                    <label :for="'link-description' + index"
+                    <label :for="'link-description' + linkIndex"
                         >Deskripsi tautan</label
-                    ><input
-                        :id="'link-description' + index"
-                        v-model="link.description"
+                    ><FormInput
+                        :id="'link-description' + linkIndex"
+                        v-model="evidenceLink.description"
                         required
                     />
                 </div>
@@ -158,8 +162,8 @@ function submit() {
                     v-for="(rec, i) in finding.recommendations"
                     :key="rec.id"
                     class="sip-tuntas-check"
-                    ><input
-                        v-model="link.recommendation_ids"
+                    ><FormInput
+                        v-model="evidenceLink.recommendation_ids"
                         type="checkbox"
                         :value="rec.id"
                     />Saran {{ i + 1 }}: {{ rec.content }}</label
@@ -168,11 +172,12 @@ function submit() {
             <ActionButton
                 type="button"
                 class="sip-tuntas-button secondary"
-                @click="form.links.splice(index, 1)"
+                @click="form.links.splice(linkIndex, 1)"
             >
-                Hapus tautan {{ index + 1 }}
+                Hapus tautan {{ linkIndex + 1 }}
             </ActionButton>
         </div>
+        </template>
         <div class="sip-tuntas-actions mt-4">
             <ActionButton
                 type="button"

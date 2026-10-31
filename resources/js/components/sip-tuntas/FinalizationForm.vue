@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
+import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { money } from '@/composables/useAccess';
@@ -64,7 +67,7 @@ function submit() {
             <div class="sip-tuntas-form-grid">
                 <div class="sip-tuntas-field">
                     <label :for="'final-status' + index">Status final</label
-                    ><select
+                    ><FormSelect
                         :id="'final-status' + index"
                         v-model="item.final_status"
                         required
@@ -72,7 +75,7 @@ function submit() {
                         <option value="">Pilih keputusan</option>
                         <option value="SS">SS · Sesuai saran</option>
                         <option value="BSS">BSS · Belum sesuai saran</option>
-                    </select>
+                    </FormSelect>
                 </div>
                 <div
                     v-if="finding.recommendations[index].kind === 'financial'"
@@ -93,7 +96,7 @@ function submit() {
                     ><template v-else-if="item.final_status === 'BSS'"
                         ><label :for="'final-amount' + index"
                             >Nilai diakui final (rupiah)</label
-                        ><input
+                        ><FormInput
                             :id="'final-amount' + index"
                             v-model="item.recognized_amount"
                             required
@@ -104,7 +107,7 @@ function submit() {
                 <div class="sip-tuntas-field wide">
                     <label :for="'final-description' + index"
                         >Deskripsi keputusan dan alasan perbedaan</label
-                    ><textarea
+                    ><FormTextarea
                         :id="'final-description' + index"
                         v-model="item.verification_description"
                         required
@@ -113,7 +116,7 @@ function submit() {
             </div>
         </div>
         <label class="sip-tuntas-check mt-4"
-            ><input v-model="confirmed" type="checkbox" required />Saya telah
+            ><FormInput v-model="confirmed" type="checkbox" required />Saya telah
             memeriksa bukti, nilai, dan pemenuhan substansi seluruh
             saran.</label
         ><ActionButton

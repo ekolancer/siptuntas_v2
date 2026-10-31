@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
+import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 export type Unit = {
     id: number;
     name: string;
@@ -28,7 +31,7 @@ defineProps<{ units: Unit[]; prefix: string }>();
     <div class="sip-tuntas-form-grid">
         <div class="sip-tuntas-field wide">
             <label :for="prefix + 'title'">Judul temuan</label
-            ><input
+            ><FormInput
                 :id="prefix + 'title'"
                 v-model="model.title"
                 required
@@ -37,7 +40,7 @@ defineProps<{ units: Unit[]; prefix: string }>();
         </div>
         <div class="sip-tuntas-field">
             <label :for="prefix + 'audited'">Unit yang diperiksa</label
-            ><select
+            ><FormSelect
                 :id="prefix + 'audited'"
                 v-model="model.audited_unit_id"
                 required
@@ -46,12 +49,12 @@ defineProps<{ units: Unit[]; prefix: string }>();
                 <option v-for="unit in units" :key="unit.id" :value="unit.id">
                     {{ unit.name }} · {{ unit.organization_level }}
                 </option>
-            </select>
+            </FormSelect>
         </div>
         <div class="sip-tuntas-field">
             <label :for="prefix + 'handling'"
                 >Inspektorat penanggung jawab</label
-            ><select
+            ><FormSelect
                 :id="prefix + 'handling'"
                 v-model="model.handling_unit_id"
                 required
@@ -66,11 +69,11 @@ defineProps<{ units: Unit[]; prefix: string }>();
                 >
                     {{ unit.name }}
                 </option>
-            </select>
+            </FormSelect>
         </div>
         <div class="sip-tuntas-field">
             <label :for="prefix + 'amount'">Nilai awal temuan (rupiah)</label
-            ><input
+            ><FormInput
                 :id="prefix + 'amount'"
                 v-model="model.initial_amount"
                 inputmode="decimal"
@@ -82,7 +85,7 @@ defineProps<{ units: Unit[]; prefix: string }>();
         </div>
         <div class="sip-tuntas-field wide">
             <label :for="prefix + 'description'">Uraian temuan</label
-            ><textarea
+            ><FormTextarea
                 :id="prefix + 'description'"
                 v-model="model.description"
             />
@@ -107,7 +110,7 @@ defineProps<{ units: Unit[]; prefix: string }>();
         <div class="sip-tuntas-form-grid">
             <div class="sip-tuntas-field wide">
                 <label :for="prefix + 'content' + index">Isi saran</label
-                ><textarea
+                ><FormTextarea
                     :id="prefix + 'content' + index"
                     v-model="item.content"
                     required
@@ -115,7 +118,7 @@ defineProps<{ units: Unit[]; prefix: string }>();
             </div>
             <div class="sip-tuntas-field">
                 <label :for="prefix + 'kind' + index">Jenis saran</label
-                ><select
+                ><FormSelect
                     :id="prefix + 'kind' + index"
                     v-model="item.kind"
                     @change="
@@ -124,12 +127,12 @@ defineProps<{ units: Unit[]; prefix: string }>();
                 >
                     <option value="financial">Keuangan</option>
                     <option value="nonfinancial">Nonkeuangan</option>
-                </select>
+                </FormSelect>
             </div>
             <div v-if="item.kind === 'financial'" class="sip-tuntas-field">
                 <label :for="prefix + 'value' + index"
                     >Alokasi nilai acuan (rupiah)</label
-                ><input
+                ><FormInput
                     :id="prefix + 'value' + index"
                     v-model="item.amount"
                     required

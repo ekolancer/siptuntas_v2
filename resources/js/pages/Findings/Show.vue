@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
+import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Page from '@/components/sip-tuntas/Page.vue';
@@ -171,7 +173,7 @@ const sectionNames: Record<string, string> = {
                 />
                 <div class="sip-tuntas-field mt-4">
                     <label for="correction-reason">Alasan koreksi</label
-                    ><textarea
+                    ><FormTextarea
                         id="correction-reason"
                         v-model="correction.reason"
                         required
@@ -204,7 +206,7 @@ const sectionNames: Record<string, string> = {
                 <div class="sip-tuntas-form-grid">
                     <div class="sip-tuntas-field">
                         <label for="handling-unit">Inspektorat baru</label
-                        ><select
+                        ><FormSelect
                             id="handling-unit"
                             v-model="assignment.handling_unit_id"
                             required
@@ -218,11 +220,11 @@ const sectionNames: Record<string, string> = {
                             >
                                 {{ u.name }}
                             </option>
-                        </select>
+                        </FormSelect>
                     </div>
                     <div class="sip-tuntas-field wide">
                         <label for="assignment-reason">Alasan pengalihan</label
-                        ><textarea
+                        ><FormTextarea
                             id="assignment-reason"
                             v-model="assignment.reason"
                             required

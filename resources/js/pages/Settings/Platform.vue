@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Page from '@/components/sip-tuntas/Page.vue';
@@ -157,7 +159,7 @@ const smtpTest = useForm({ recipient: '' });
                     >
                         <template v-if="field.type === 'checkbox'"
                             ><label class="sip-tuntas-check" :for="field.key"
-                                ><input
+                                ><FormInput
                                     :id="field.key"
                                     v-model="form.settings[field.key]"
                                     type="checkbox"
@@ -165,7 +167,7 @@ const smtpTest = useForm({ recipient: '' });
                             ></template
                         ><template v-else
                             ><label :for="field.key">{{ field.label }}</label
-                            ><textarea
+                            ><FormTextarea
                                 v-if="field.type === 'textarea'"
                                 :id="field.key"
                                 :value="String(form.settings[field.key] ?? '')"
@@ -174,7 +176,7 @@ const smtpTest = useForm({ recipient: '' });
                                         $event.target as HTMLTextAreaElement
                                     ).value
                                 "
-                            /><input
+                            /><FormInput
                                 v-else
                                 :id="field.key"
                                 v-model="form.settings[field.key]"
@@ -203,7 +205,7 @@ const smtpTest = useForm({ recipient: '' });
                 <div class="sip-tuntas-field">
                     <label for="setting-reason"
                         >Alasan perubahan konfigurasi</label
-                    ><textarea
+                    ><FormTextarea
                         id="setting-reason"
                         v-model="form.reason"
                         required
@@ -234,7 +236,7 @@ const smtpTest = useForm({ recipient: '' });
             >
                 <div class="sip-tuntas-field min-w-0 flex-1">
                     <label for="test-recipient">Email penerima uji</label
-                    ><input
+                    ><FormInput
                         id="test-recipient"
                         v-model="smtpTest.recipient"
                         type="email"

@@ -268,7 +268,6 @@ class AdministrationController extends Controller
             $parent = DB::table('organizational_units')->where('id', $data['parent_id'] ?? 0)->first();
             abort_unless($parent && $parent->organization_level === 'eselon1' && $parent->is_active, 422, 'Eselon II harus mempunyai induk Eselon I aktif.');
         }
-        abort_if($data['classification'] === 'inspectorate' && $data['organization_level'] !== 'eselon2', 422, 'Inspektorat harus Eselon II.');
         abort_if($id && (int) ($data['parent_id'] ?? 0) === $id, 422, 'Unit tidak boleh menjadi induk dirinya sendiri.');
         if ($id && DB::table('organizational_units')->where('parent_id', $id)->exists()) {
             abort_unless($data['organization_level'] === 'eselon1', 422, 'Unit masih mempunyai anak.');

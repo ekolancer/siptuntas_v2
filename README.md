@@ -222,6 +222,10 @@ Nama file migration schema awal dipertahankan untuk menjaga riwayat migration.
 
 ## Komponen antarmuka
 
+Dokumentasi proses bisnis tersedia di [indeks rancangan](docs/rancangan/README.md),
+termasuk [flowchart temuan APIP](docs/rancangan/05-flowchart-temuan-apip.md)
+dan [rencana perbaikan alur](docs/rancangan/06-rencana-perbaikan-alur-temuan.md).
+
 Panduan komponen bersama dan cakupan migrasi antarmuka tersedia di
 [docs/design-system.md](docs/design-system.md). Gunakan komponen domain tersebut
 untuk menjaga konsistensi tombol, field, dialog, tabel, panel, dan statistik.

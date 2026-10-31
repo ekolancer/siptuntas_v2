@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref, watchEffect } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -59,7 +60,7 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                 @error="code = ''"
                 #default="{ errors, processing, clearErrors }"
             >
-                <input type="hidden" name="code" :value="code" />
+                <FormInput type="hidden" name="code" :value="code" />
                 <div
                     class="flex flex-col items-center justify-center space-y-3 text-center"
                 >

@@ -15,7 +15,7 @@ void createInertiaApp({
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
-            case name.startsWith('settings/'):
+            case ['Settings/Profile', 'Settings/Security', 'Settings/Appearance'].includes(name):
                 return [AppLayout, SettingsLayout];
             default:
                 return AppLayout;
