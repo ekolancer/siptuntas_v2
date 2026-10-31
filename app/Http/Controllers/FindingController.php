@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditReport;
+use App\Models\Finding;
+use App\Services\AccessService;
+use App\Services\FindingWorkflow;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class FindingController extends Controller
+{
+    public function __construct(private AccessService $access, private FindingWorkflow $workflow) {}
+
+    public function store(Request $request, AuditReport $report): RedirectResponse
+    {
+        $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0'], ...ReportController::findingRules()]);
+        $finding = $this->workflow->addFinding($request->user(), $report, $data);
+
+        return to_route('findings.show', $finding)->with('success', 'Temuan berhasil ditambahkan.');
+    }
+
+    private function batch(string $table, ?int $id, string $itemTable, string $foreign): ?\stdClass
+    {
+        if (! $id) {
+            return null;
+        }
+        $batch = DB::table($table)->where('id', $id)->first();
+        if ($batch) {
+            $batch->items = DB::table($itemTable)->where($foreign, $id)->get();
+            if ($table === 'evidence_submissions') {
+                $batch->attachments = DB::table('submission_attachments')->where('submission_id', $id)->get()->map(function ($attachment) {
+                    $attachment->recommendation_ids = DB::table('attachment_item_links')->join('submission_items', 'submission_items.id', '=', 'attachment_item_links.submission_item_id')->where('attachment_id', $attachment->id)->pluck('recommendation_id');
+                    if ($attachment->file_asset_id) {
+                        $attachment->file_name = DB::table('file_assets')->where('id', $attachment->file_asset_id)->value('original_name');
+                    }
+
+                    return $attachment;
+                });
+            }
+        }
+
+        return $batch;
+    }
+
+    public function show(Request $request, Finding $finding): Response
+    {
+        $user = $request->user();
+        $this->access->authorize($user, 'findings.view', $finding);
+        $finding->load(['report', 'recommendations']);
+        $canEvidence = $this->access->permissionAllowed($user, 'evidence.view');
+        $canReview = $this->access->permissionAllowed($user, 'reviews.view');
+        $canFinal = $this->access->permissionAllowed($user, 'finalizations.view');
+        $submission = $canEvidence ? $this->batch('evidence_submissions', $finding->current_submission_id, 'submission_items', 'submission_id') : null;
+        $review = $canReview ? $this->batch('review_batches', $finding->current_review_id, 'review_items', 'review_batch_id') : null;
+        $finalization = $canFinal ? $this->batch('finalization_batches', $finding->current_finalization_id, 'finalization_items', 'finalization_batch_id') : null;
+        $financialSummary = ['recognized' => '0.00', 'remaining' => '0.00', 'unfinalized' => 0];
+        foreach ($finding->recommendations as $recommendation) {
+            $item = $finalization?->items->firstWhere('recommendation_id', $recommendation->id);
+            $remaining = $recommendation->kind === 'financial' && $item ? bcsub(FindingWorkflow::amount($recommendation->effective_baseline_amount), FindingWorkflow::amount($item->recognized_amount), 2) : null;
+            $recommendation->setAttribute('remaining_amount', $remaining);
+            if ($recommendation->kind === 'financial') {
+                if (! $item) {
+                    $financialSummary['unfinalized']++;
+                } else {
+                    $financialSummary['recognized'] = bcadd($financialSummary['recognized'], FindingWorkflow::amount($item->recognized_amount), 2);
+                    $financialSummary['remaining'] = bcadd($financialSummary['remaining'], $remaining, 2);
+                }
+            }
+        }
+        $history = [
+            'versions' => DB::table('finding_versions')->where('finding_id', $finding->id)->orderByDesc('version')->get(),
+            'submissions' => $canEvidence ? DB::table('evidence_submissions')->where('finding_id', $finding->id)->orderByDesc('revision_no')->get()->map(fn ($b) => $this->batch('evidence_submissions', $b->id, 'submission_items', 'submission_id')) : [],
+            'reviews' => $canReview ? DB::table('review_batches')->where('finding_id', $finding->id)->orderByDesc('revision_no')->get()->map(fn ($b) => $this->batch('review_batches', $b->id, 'review_items', 'review_batch_id')) : [],
+            'finalizations' => $canFinal ? DB::table('finalization_batches')->where('finding_id', $finding->id)->orderByDesc('revision_no')->get()->map(fn ($b) => $this->batch('finalization_batches', $b->id, 'finalization_items', 'finalization_batch_id')) : [],
+            'invalidations' => DB::table('assessment_invalidations')->where('finding_id', $finding->id)->orderByDesc('id')->get(),
+            'assignments' => DB::table('finding_assignment_histories')->where('finding_id', $finding->id)->orderByDesc('id')->get(),
+        ];
+        foreach ($history['versions'] as $version) {
+            $version->snapshot = json_decode($version->snapshot, true);
+        }
+
+        return Inertia::render('Findings/Show', ['finding' => $finding, 'submission' => $submission, 'review' => $review, 'finalization' => $finalization, 'history' => $history, 'financialSummary' => $canFinal ? $financialSummary : null, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+    }
+
+    public function correct(Request $request, Finding $finding): RedirectResponse
+    {
+        $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'max:2000'], ...ReportController::findingRules()]);
+        $this->workflow->correct($request->user(), $finding, $data);
+
+        return back()->with('success', 'Koreksi dicatat dan penilaian temuan ini perlu diulang.');
+    }
+
+    public function reassign(Request $request, Finding $finding): RedirectResponse
+    {
+        $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0'], 'handling_unit_id' => ['required', 'integer', 'exists:organizational_units,id'], 'reason' => ['required', 'string', 'max:2000']]);
+        $this->workflow->reassign($request->user(), $finding, $data);
+
+        return to_route('reports.index')->with('success', 'Penanggung jawab diperbarui. Penilaian tetap dipertahankan.');
+    }
+
+    public function review(Request $request, Finding $finding): RedirectResponse
+    {
+        $data = $request->validate([
+            'lock_version' => ['required', 'integer', 'min:0'], 'content_version' => ['required', 'integer', 'min:1'], 'submission_id' => ['required', 'integer'],
+            'items' => ['required', 'array', 'min:1', 'max:200'], 'items.*.recommendation_id' => ['required', 'integer', 'distinct'],
+            'items.*.recommended_status' => ['required', Rule::in(['SS', 'BSS'])], 'items.*.reviewed_amount' => ['nullable', 'string', 'max:32'],
+            'items.*.review_description' => ['required', 'string', 'max:20000'],
+        ]);
+        $this->workflow->review($request->user(), $finding, $data);
+
+        return back()->with('success', 'Review tersimpan. Keputusan final sebelumnya tidak lagi berlaku.');
+    }
+
+    public function finalize(Request $request, Finding $finding): RedirectResponse
+    {
+        $data = $request->validate([
+            'lock_version' => ['required', 'integer', 'min:0'], 'content_version' => ['required', 'integer', 'min:1'], 'submission_id' => ['required', 'integer'], 'review_id' => ['required', 'integer'],
+            'items' => ['required', 'array', 'min:1', 'max:200'], 'items.*.recommendation_id' => ['required', 'integer', 'distinct'],
+            'items.*.final_status' => ['required', Rule::in(['SS', 'BSS'])], 'items.*.recognized_amount' => ['nullable', 'string', 'max:32'],
+            'items.*.verification_description' => ['required', 'string', 'max:20000'],
+        ]);
+        $this->workflow->finalize($request->user(), $finding, $data);
+
+        return back()->with('success', 'Keputusan final berhasil dicatat.');
+    }
+}

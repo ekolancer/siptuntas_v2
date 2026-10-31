@@ -1,0 +1,189 @@
+{
+    "permissions": {
+        "employees": ["view", "create", "update", "archive"],
+        "trainings": ["view", "manage"],
+        "users": ["view", "manage", "reset_password", "reset_totp"],
+        "roles": ["view", "manage"],
+        "access_assignments": ["manage"],
+        "organizational_units": ["view", "manage"],
+        "reports": [
+            "view",
+            "create",
+            "update",
+            "correct",
+            "archive",
+            "close",
+            "reopen",
+            "export"
+        ],
+        "findings": [
+            "view",
+            "create",
+            "update",
+            "correct",
+            "reassign",
+            "archive",
+            "finalize"
+        ],
+        "evidence": ["view", "submit", "review", "download"],
+        "reviews": ["view"],
+        "finalizations": ["view"],
+        "dashboards": ["view"],
+        "news": ["view", "manage", "publish"],
+        "documents": ["view", "manage", "publish"],
+        "correspondence": ["view", "manage", "export"],
+        "audit_logs": ["view", "export"],
+        "system_logs": ["view", "export"],
+        "monitoring": ["view", "manage"],
+        "log_retention": ["manage"],
+        "security_policy": ["manage"],
+        "settings.site": ["manage"],
+        "settings.theme": ["manage"],
+        "settings.smtp": ["manage", "test"]
+    },
+    "roles": {
+        "sysadmin": [
+            "Sysadmin",
+            [
+                "users.view",
+                "users.manage",
+                "users.reset_password",
+                "users.reset_totp",
+                "roles.view",
+                "roles.manage",
+                "access_assignments.manage",
+                "organizational_units.view",
+                "organizational_units.manage",
+                "employees.view",
+                "employees.create",
+                "employees.update",
+                "employees.archive",
+                "trainings.view",
+                "trainings.manage",
+                "security_policy.manage",
+                "settings.site.manage",
+                "settings.theme.manage",
+                "settings.smtp.manage",
+                "settings.smtp.test",
+                "system_logs.view",
+                "system_logs.export",
+                "monitoring.view",
+                "log_retention.manage",
+                "monitoring.manage"
+            ]
+        ],
+        "admin": [
+            "Admin",
+            [
+                "reports.view",
+                "findings.view",
+                "evidence.view",
+                "evidence.download",
+                "reviews.view",
+                "finalizations.view",
+                "dashboards.view",
+                "reports.create",
+                "reports.update",
+                "reports.correct",
+                "reports.export",
+                "findings.create",
+                "findings.update",
+                "findings.correct",
+                "findings.reassign",
+                "findings.finalize"
+            ]
+        ],
+        "pic": [
+            "PIC",
+            [
+                "reports.view",
+                "findings.view",
+                "evidence.view",
+                "evidence.download",
+                "reviews.view",
+                "finalizations.view",
+                "dashboards.view",
+                "evidence.submit"
+            ]
+        ],
+        "auditor": [
+            "Auditor",
+            [
+                "reports.view",
+                "findings.view",
+                "evidence.view",
+                "evidence.download",
+                "reviews.view",
+                "finalizations.view",
+                "dashboards.view",
+                "evidence.review"
+            ]
+        ],
+        "sekretariat": [
+            "Sekretariat",
+            [
+                "reports.view",
+                "findings.view",
+                "evidence.view",
+                "evidence.download",
+                "reviews.view",
+                "finalizations.view",
+                "dashboards.view",
+                "reports.close",
+                "reports.export"
+            ]
+        ],
+        "irtama": [
+            "IRTAMA",
+            [
+                "reports.view",
+                "findings.view",
+                "evidence.view",
+                "evidence.download",
+                "reviews.view",
+                "finalizations.view",
+                "dashboards.view",
+                "reports.reopen",
+                "reports.export"
+            ]
+        ],
+        "inspektur": [
+            "Inspektur",
+            [
+                "reports.view",
+                "findings.view",
+                "evidence.view",
+                "evidence.download",
+                "reviews.view",
+                "finalizations.view",
+                "dashboards.view"
+            ]
+        ],
+        "unit_kerja": [
+            "Unit Kerja",
+            [
+                "reports.view",
+                "findings.view",
+                "evidence.view",
+                "evidence.download",
+                "reviews.view",
+                "finalizations.view",
+                "dashboards.view"
+            ]
+        ],
+        "content_manager": [
+            "Pengelola Konten",
+            [
+                "news.view",
+                "news.manage",
+                "news.publish",
+                "documents.view",
+                "documents.manage",
+                "documents.publish",
+                "correspondence.view",
+                "correspondence.manage",
+                "correspondence.export"
+            ]
+        ]
+    }
+}

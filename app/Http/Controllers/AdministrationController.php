@@ -1,0 +1,401 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\AccessService;
+use App\Services\AuditService;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AdministrationController extends Controller
+{
+    public function __construct(private AccessService $access, private AuditService $audit) {}
+
+    /**
+     * @return array{string, string, string, list<string>}
+     */
+    private function definition(string $resource): array
+    {
+        return match ($resource) {
+            'organizations' => ['organizational_units', 'Unit organisasi', 'organizational_units', ['code', 'name', 'parent_id', 'organization_level', 'classification', 'is_active']],
+            'employees' => ['employees', 'Pegawai', 'employees', ['organizational_unit_id', 'employee_number', 'name', 'position', 'grade', 'is_active']],
+            'trainings' => ['employee_trainings', 'Diklat pegawai', 'trainings', ['employee_id', 'name', 'organizer', 'training_year', 'completed_at']],
+            'users' => ['users', 'Akun pengguna', 'users', ['employee_id', 'name', 'username', 'email', 'is_active']],
+            'roles' => ['roles', 'Role dan permission', 'roles', ['code', 'name', 'description', 'is_active']],
+            default => abort(404),
+        };
+    }
+
+    private function permission(string $resource, string $action): string
+    {
+        $base = $this->definition($resource)[2];
+        if ($resource === 'trainings' && $action !== 'view') {
+            return 'trainings.manage';
+        }
+        if (in_array($resource, ['organizations', 'users', 'roles'], true) && $action !== 'view') {
+            return $base.'.manage';
+        }
+
+        return $base.'.'.$action;
+    }
+
+    private function assignment(Request $request): ?\stdClass
+    {
+        return DB::table('user_access_assignments')->where('user_id', $request->user()->id)->whereNull('revoked_at')->where('valid_from', '<=', now())->first();
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    private function unitIds(Request $request): ?array
+    {
+        $a = $this->assignment($request);
+        abort_unless($a !== null, 403);
+        if ($a->scope_type === 'global') {
+            return null;
+        }
+        if ($a->scope_type === 'handling_inspectorate' || $a->scope_type === 'audited_eselon2') {
+            return [(int) $a->scope_unit_id];
+        }
+
+        return array_values(array_merge([(int) $a->scope_unit_id], DB::table('organizational_units')->where('parent_id', $a->scope_unit_id)->pluck('id')->map(fn ($id) => (int) $id)->all()));
+    }
+
+    private function query(Request $request, string $resource): Builder
+    {
+        [$table] = $this->definition($resource);
+        $q = DB::table($table);
+        if ($resource === 'users') {
+            return $q->select('id', 'employee_id', 'name', 'username', 'email', 'is_active', 'created_at', 'updated_at');
+        }
+        $units = $this->unitIds($request);
+        if ($units !== null) {
+            if ($resource === 'organizations') {
+                $q->whereIn('id', $units);
+            } elseif ($resource === 'employees') {
+                $q->whereIn('organizational_unit_id', $units);
+            } elseif ($resource === 'trainings') {
+                $q->whereIn('employee_id', DB::table('employees')->whereIn('organizational_unit_id', $units)->select('id'));
+            } else {
+                abort(403);
+            }
+        }
+
+        return $q;
+    }
+
+    public function index(Request $request, string $resource): Response
+    {
+        [$table,$title,, $columns] = $this->definition($resource);
+        $this->access->authorize($request->user(), $this->permission($resource, 'view'));
+        if (in_array($resource, ['organizations', 'users', 'roles'], true)) {
+            abort_unless($this->assignment($request)?->scope_type === 'global', 403);
+        }
+        $q = $this->query($request, $resource);
+        if ($request->filled('search')) {
+            $search = '%'.mb_substr((string) $request->input('search'), 0, 100).'%';
+            $q->where(function (Builder $sub) use ($columns, $search) {
+                foreach (array_intersect($columns, ['name', 'code', 'employee_number', 'username', 'email', 'organizer', 'description']) as $col) {
+                    $sub->orWhere($col, 'ilike', $search);
+                }
+            });
+        }
+        $records = $q->orderByDesc('id')->paginate(20)->withQueryString();
+        $units = in_array($resource, ['organizations', 'employees', 'users', 'trainings'], true) ? $this->query($request, 'organizations')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+        $employees = in_array($resource, ['users', 'trainings'], true) ? $this->query($request, 'employees')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+        $options = ['units' => $units, 'employees' => $employees, 'roles' => [], 'permissions' => []];
+        if (in_array($resource, ['organizations', 'users', 'roles'], true)) {
+            $options['roles'] = DB::table('roles')->orderBy('name')->get(['id', 'name']);
+            $options['permissions'] = DB::table('permissions')->orderBy('module')->orderBy('code')->get();
+            if ($resource === 'roles') {
+                foreach ($records as $row) {
+                    $row->permission_ids = DB::table('role_permissions')->where('role_id', $row->id)->pluck('permission_id')->all();
+                }
+            }
+            if ($resource === 'users') {
+                foreach ($records as $row) {
+                    $row->assignment = DB::table('user_access_assignments')->where('user_id', $row->id)->whereNull('revoked_at')->first();
+                }
+            }
+        }
+        $fields = $this->fields($resource, $options);
+
+        return Inertia::render('Admin/Index', compact('resource', 'title', 'records', 'fields', 'options') + [
+            'baseUrl' => '/admin/'.$resource, 'filters' => ['search' => $request->input('search', '')],
+            'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [
+                'assignAccess' => $this->access->permissionAllowed($request->user(), 'access_assignments.manage'),
+                'rolePermissions' => $this->access->permissionAllowed($request->user(), 'roles.manage'),
+                'resetPassword' => $this->access->permissionAllowed($request->user(), 'users.reset_password'),
+                'resetTotp' => $this->access->permissionAllowed($request->user(), 'users.reset_totp'),
+            ],
+        ]);
+    }
+
+    /**
+     * @param  array{units: Collection<int, \stdClass>, employees: Collection<int, \stdClass>, roles: mixed, permissions: mixed}  $options
+     * @return array<array-key, mixed>
+     */
+    private function fields(string $resource, array $options): array
+    {
+        $field = fn ($name, $label, $type = 'text', $required = false, $opts = []) => compact('name', 'label', 'type', 'required') + ['options' => $opts];
+        $units = collect($options['units'])->map(fn ($r) => ['value' => $r->id, 'label' => $r->name])->all();
+        $people = collect($options['employees'])->map(fn ($r) => ['value' => $r->id, 'label' => $r->name])->all();
+        $active = $field('is_active', 'Aktif', 'checkbox');
+
+        return match ($resource) {
+            'organizations' => [$field('code', 'Kode', 'text', true), $field('name', 'Nama unit', 'text', true), $field('parent_id', 'Unit induk', 'select', false, $units), $field('organization_level', 'Tingkat organisasi', 'select', true, [['value' => 'eselon1', 'label' => 'Eselon I'], ['value' => 'eselon2', 'label' => 'Eselon II']]), $field('classification', 'Klasifikasi', 'select', true, [['value' => 'general', 'label' => 'Unit umum'], ['value' => 'inspectorate', 'label' => 'Inspektorat']]), $active],
+            'employees' => [$field('name', 'Nama pegawai', 'text', true), $field('employee_number', 'NIP'), $field('organizational_unit_id', 'Unit kerja', 'select', true, $units), $field('position', 'Jabatan'), $field('grade', 'Pangkat/golongan'), $field('file', 'Foto pegawai (PNG/JPEG)', 'file'), $active],
+            'trainings' => [$field('employee_id', 'Pegawai', 'select', true, $people), $field('name', 'Nama diklat', 'text', true), $field('organizer', 'Penyelenggara'), $field('training_year', 'Tahun', 'number'), $field('completed_at', 'Tanggal selesai', 'date'), $field('file', 'Sertifikat (PDF)', 'file')],
+            'users' => [$field('employee_id', 'Pegawai', 'select', true, $people), $field('name', 'Nama', 'text', true), $field('username', 'Username', 'text', true), $field('email', 'Email', 'email', true), $field('password', 'Password awal / baru (kosongkan saat tidak diganti)', 'password'), $field('password_confirmation', 'Konfirmasi password', 'password'), $active],
+            'roles' => [$field('code', 'Kode role', 'text', true), $field('name', 'Nama role', 'text', true), $field('description', 'Deskripsi', 'textarea'), $active],
+            default => abort(404),
+        };
+    }
+
+    public function store(Request $request, string $resource): RedirectResponse
+    {
+        return $this->save($request, $resource, null);
+    }
+
+    public function update(Request $request, string $resource, int $id): RedirectResponse
+    {
+        return $this->save($request, $resource, $id);
+    }
+
+    private function save(Request $request, string $resource, ?int $id): RedirectResponse
+    {
+        [$table,,, $columns] = $this->definition($resource);
+        $this->access->authorize($request->user(), $this->permission($resource, $id ? 'update' : 'create'));
+        if (in_array($resource, ['organizations', 'users', 'roles'], true)) {
+            abort_unless($this->assignment($request)?->scope_type === 'global', 403);
+        }
+        $rules = match ($resource) {
+            'organizations' => ['code' => ['required', 'string', 'max:100', Rule::unique($table, 'code')->ignore($id)], 'name' => 'required|string|max:255', 'parent_id' => 'nullable|integer|exists:organizational_units,id', 'organization_level' => 'required|in:eselon1,eselon2', 'classification' => 'required|in:general,inspectorate', 'is_active' => 'required|boolean'],
+            'employees' => ['name' => 'required|string|max:255', 'organizational_unit_id' => 'required|integer|exists:organizational_units,id', 'employee_number' => ['nullable', 'string', 'max:100', Rule::unique($table, 'employee_number')->ignore($id)], 'position' => 'nullable|string|max:255', 'grade' => 'nullable|string|max:100', 'is_active' => 'required|boolean'],
+            'trainings' => ['employee_id' => 'required|integer|exists:employees,id', 'name' => 'required|string|max:255', 'organizer' => 'nullable|string|max:255', 'training_year' => 'nullable|integer|min:1900|max:2200', 'completed_at' => 'nullable|date'],
+            'users' => ['employee_id' => ['required', 'integer', 'exists:employees,id', Rule::unique('users', 'employee_id')->ignore($id)], 'name' => 'required|string|max:255', 'username' => ['required', 'alpha_dash', 'max:100', Rule::unique('users', 'username')->ignore($id)], 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)], 'is_active' => 'required|boolean', 'password' => [$id ? 'nullable' : 'required', 'string', 'min:12', 'confirmed']],
+            'roles' => ['code' => ['required', 'alpha_dash', 'max:100', Rule::unique($table, 'code')->ignore($id)], 'name' => 'required|string|max:255', 'description' => 'nullable|string|max:2000', 'is_active' => 'required|boolean'],
+            default => abort(404),
+        };
+        if (in_array($resource, ['employees', 'trainings'], true)) {
+            $rules['file'] = $resource === 'employees' ? 'nullable|file|mimes:png,jpg,jpeg|max:5120' : 'nullable|file|mimes:pdf|max:10240';
+        }
+        $data = $request->validate($rules + ['reason' => [$id ? 'required' : 'nullable', 'string', 'max:2000']]);
+        $storedPath = null;
+        try {
+            DB::transaction(function () use ($request, $resource, $id, $table, $columns, $data, &$storedPath) {
+                $old = $id ? $this->query($request, $resource)->where('id', $id)->lockForUpdate()->first() : null;
+                if ($id) {
+                    abort_unless($old !== null, 404);
+                }
+                $units = $this->unitIds($request);
+                $unit = $data['organizational_unit_id'] ?? null;
+                if ($units !== null && $unit) {
+                    abort_unless(in_array((int) $unit, $units, true), 403);
+                }
+                if ($resource === 'employees') {
+                    abort_unless(DB::table('organizational_units')->where('id', $data['organizational_unit_id'])->where('is_active', true)->exists(), 422, 'Unit pegawai harus aktif.');
+                }
+                if ($resource === 'users') {
+                    abort_unless(DB::table('employees')->where('id', $data['employee_id'])->where('is_active', true)->exists(), 422, 'Pegawai harus aktif.');
+                }
+                if ($resource === 'trainings') {
+                    abort_unless($this->query($request, 'employees')->where('id', $data['employee_id'])->exists(), 403);
+                }
+                if ($resource === 'organizations') {
+                    $this->validateOrganization($id, $data);
+                }
+                if ($resource === 'employees' && $id && ! ($data['is_active'])) {
+                    foreach (DB::table('users')->where('employee_id', $id)->pluck('id') as $accountId) {
+                        $this->protectManagers('user', (int) $accountId);
+                    }
+                }
+                if ($resource === 'roles' && $id && ! ($data['is_active'])) {
+                    $this->protectManagers('role', $id);
+                }
+                if ($resource === 'users' && $id && ! ($data['is_active'])) {
+                    $this->protectManagers('user', $id);
+                }
+                $write = array_intersect_key($data, array_flip($columns));
+                if ($resource === 'users' && ! empty($data['password'])) {
+                    $write['password'] = Hash::make($data['password']);
+                }
+                if ($request->hasFile('file') && in_array($resource, ['employees', 'trainings'], true)) {
+                    $file = $request->file('file');
+                    $storedPath = $file->store('people', 'local');
+                    $asset = DB::table('file_assets')->insertGetId(['storage_disk' => 'local', 'storage_key' => $storedPath, 'original_name' => basename($file->getClientOriginalName()), 'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(), 'checksum' => hash_file('sha256', $file->getRealPath()), 'uploaded_by' => auth()->id(), 'scan_status' => 'validated', 'access_class' => 'private', 'created_at' => now(), 'updated_at' => now()]);
+                    $write[$resource === 'employees' ? 'photo_asset_id' : 'certificate_asset_id'] = $asset;
+                }
+                $write['updated_at'] = now();
+                if ($id) {
+                    DB::table($table)->where('id', $id)->update($write);
+                    if ($resource === 'users') {
+                        DB::table('users')->where('id', $id)->increment('auth_version');
+                    }if ($resource === 'employees' && ! $data['is_active']) {
+                        DB::table('users')->where('employee_id', $id)->update(['is_active' => false, 'auth_version' => DB::raw('auth_version + 1')]);
+                    }
+                } else {
+                    $write['created_at'] = now();
+                    $id = DB::table($table)->insertGetId($write);
+                }
+                $this->audit->record($resource.($old ? '.updated' : '.created'), $table, $id, array_diff_key($write, array_flip(['password'])), $data['reason'] ?? null);
+            });
+        } catch (\Throwable $e) {
+            if ($storedPath) {
+                Storage::disk('local')->delete($storedPath);
+            }throw $e;
+        }
+
+        return back()->with('success', 'Data berhasil disimpan.');
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     */
+    private function validateOrganization(?int $id, array $data): void
+    {
+        if ($data['organization_level'] === 'eselon1') {
+            abort_if(! empty($data['parent_id']), 422, 'Eselon I tidak mempunyai induk Eselon II.');
+        } else {
+            $parent = DB::table('organizational_units')->where('id', $data['parent_id'] ?? 0)->first();
+            abort_unless($parent && $parent->organization_level === 'eselon1' && $parent->is_active, 422, 'Eselon II harus mempunyai induk Eselon I aktif.');
+        }
+        abort_if($data['classification'] === 'inspectorate' && $data['organization_level'] !== 'eselon2', 422, 'Inspektorat harus Eselon II.');
+        abort_if($id && (int) ($data['parent_id'] ?? 0) === $id, 422, 'Unit tidak boleh menjadi induk dirinya sendiri.');
+        if ($id && DB::table('organizational_units')->where('parent_id', $id)->exists()) {
+            abort_unless($data['organization_level'] === 'eselon1', 422, 'Unit masih mempunyai anak.');
+        }
+    }
+
+    private function protectManagers(string $kind, int $id): void
+    {
+        $managerRoleIds = DB::table('role_permissions as rp')->join('permissions as p', 'p.id', '=', 'rp.permission_id')->whereIn('p.code', ['roles.manage', 'access_assignments.manage'])->groupBy('rp.role_id')->havingRaw('COUNT(DISTINCT p.code) = 2')->pluck('rp.role_id');
+        $managers = DB::table('users as u')->join('user_access_assignments as a', 'a.user_id', '=', 'u.id')->join('roles as r', 'r.id', '=', 'a.role_id')->where('u.is_active', true)->where('r.is_active', true)->whereNull('a.revoked_at')->where('a.valid_from', '<=', now())->where('a.scope_type', 'global')->whereIn('a.role_id', $managerRoleIds)->select('u.id', 'a.role_id')->lockForUpdate()->get();
+        $others = $managers->filter(fn ($m) => $kind === 'role' ? (int) $m->role_id !== $id : (int) $m->id !== $id);
+        if ($managers->contains(fn ($m) => $kind === 'role' ? (int) $m->role_id === $id : (int) $m->id === $id)) {
+            abort_if($others->isEmpty(), 422, 'Pengelola akses aktif terakhir harus dipertahankan.');
+        }
+    }
+
+    public function archive(Request $request, string $resource, int $id): RedirectResponse
+    {
+        [$table] = $this->definition($resource);
+        $this->access->authorize($request->user(), $this->permission($resource, 'archive'));
+        if (in_array($resource, ['organizations', 'users', 'roles'], true)) {
+            abort_unless($this->assignment($request)?->scope_type === 'global', 403);
+        }
+        $request->validate(['reason' => 'required|string|min:5|max:2000']);
+        DB::transaction(function () use ($request, $resource, $table, $id) {
+            abort_unless($this->query($request, $resource)->where('id', $id)->lockForUpdate()->first() !== null, 404);
+            if (in_array($resource, ['users', 'roles'], true)) {
+                $this->protectManagers($resource === 'users' ? 'user' : 'role', $id);
+            }
+            if ($resource === 'organizations') {
+                abort_if(DB::table('organizational_units')->where('parent_id', $id)->where('is_active', true)->exists(), 422, 'Nonaktifkan unit anak terlebih dahulu.');
+                abort_if(DB::table('user_access_assignments')->where('scope_unit_id', $id)->whereNull('revoked_at')->exists(), 422, 'Unit masih digunakan assignment aktif.');
+            }
+            if ($resource === 'employees') {
+                foreach (DB::table('users')->where('employee_id', $id)->pluck('id') as $accountId) {
+                    $this->protectManagers('user', (int) $accountId);
+                }
+            }
+            if ($resource === 'trainings') {
+                DB::table($table)->where('id', $id)->delete();
+            } else {
+                DB::table($table)->where('id', $id)->update(['is_active' => false, 'updated_at' => now()]);
+            }
+            if ($resource === 'employees') {
+                DB::table('users')->where('employee_id', $id)->update(['is_active' => false, 'auth_version' => DB::raw('auth_version + 1')]);
+            }
+            $this->audit->record($resource.'.archived', $table, $id, [], $request->string('reason')->toString());
+        });
+
+        return back()->with('success', 'Data dinonaktifkan.');
+    }
+
+    public function rolePermissions(Request $request, int $id): RedirectResponse
+    {
+        $this->access->authorize($request->user(), 'roles.manage');
+        abort_unless($this->assignment($request)?->scope_type === 'global', 403);
+        $v = $request->validate(['permissions' => 'present|array', 'permissions.*' => 'integer|distinct|exists:permissions,id', 'reason' => 'required|string|min:5|max:2000']);
+        DB::transaction(function () use ($v, $id) {
+            abort_unless(DB::table('roles')->where('id', $id)->lockForUpdate()->first() !== null, 404);
+            $codes = DB::table('permissions')->whereIn('id', $v['permissions'])->pluck('code')->all();
+            if (! in_array('roles.manage', $codes, true) || ! in_array('access_assignments.manage', $codes, true)) {
+                $this->protectManagers('role', $id);
+            }
+            DB::table('role_permissions')->where('role_id', $id)->delete();
+            foreach ($v['permissions'] as $p) {
+                DB::table('role_permissions')->insert(['role_id' => $id, 'permission_id' => $p, 'created_by' => auth()->id(), 'created_at' => now()]);
+            }
+            DB::table('roles')->where('id', $id)->increment('lock_version');
+            $this->audit->record('roles.permissions_changed', 'roles', $id, ['permissions' => $codes], $v['reason']);
+        });
+
+        return back()->with('success', 'Permission diperbarui.');
+    }
+
+    public function assignAccess(Request $request, int $user): RedirectResponse
+    {
+        $this->access->authorize($request->user(), 'access_assignments.manage');
+        abort_unless($this->assignment($request)?->scope_type === 'global', 403);
+        $v = $request->validate(['role_id' => 'required|integer|exists:roles,id', 'scope_type' => 'required|in:global,audited_eselon1,audited_eselon2,handling_inspectorate', 'scope_unit_id' => 'nullable|integer|exists:organizational_units,id', 'reason' => 'required|string|min:5|max:2000']);
+        DB::transaction(function () use ($v, $user) {
+            abort_unless(DB::table('users')->where('id', $user)->lockForUpdate()->first() !== null, 404);
+            $this->protectManagers('user', $user);
+            abort_unless(DB::table('roles')->where('id', $v['role_id'])->where('is_active', true)->exists(), 422);
+            $unit = empty($v['scope_unit_id']) ? null : DB::table('organizational_units')->where('id', $v['scope_unit_id'])->where('is_active', true)->first();
+            if ($v['scope_type'] === 'global') {
+                abort_if($unit || ! empty($v['scope_unit_id']), 422, 'Scope global tidak mempunyai unit.');
+            } elseif ($v['scope_type'] === 'handling_inspectorate') {
+                abort_unless($unit && $unit->classification === 'inspectorate' && $unit->organization_level === 'eselon2', 422, 'Pilih inspektorat Eselon II aktif.');
+            } else {
+                abort_unless($unit && $unit->organization_level === ($v['scope_type'] === 'audited_eselon1' ? 'eselon1' : 'eselon2'), 422, 'Unit tidak sesuai jenis scope.');
+            }
+            DB::table('user_access_assignments')->where('user_id', $user)->whereNull('revoked_at')->update(['revoked_at' => now(), 'updated_at' => now()]);
+            $id = DB::table('user_access_assignments')->insertGetId(['user_id' => $user, 'role_id' => $v['role_id'], 'scope_type' => $v['scope_type'], 'scope_unit_id' => $v['scope_unit_id'] ?? null, 'valid_from' => now(), 'assigned_by' => auth()->id(), 'reason' => $v['reason'], 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('users')->where('id', $user)->increment('auth_version');
+            $this->audit->record('access_assignments.assigned', 'user_access_assignments', $id, ['user_id' => $user, 'role_id' => $v['role_id'], 'scope_type' => $v['scope_type'], 'scope_unit_id' => $v['scope_unit_id'] ?? null], $v['reason']);
+        });
+
+        return back()->with('success', 'Penugasan akses diperbarui.');
+    }
+
+    public function resetPassword(Request $request, int $id): RedirectResponse
+    {
+        $this->access->authorize($request->user(), 'users.reset_password');
+        abort_unless($this->assignment($request)?->scope_type === 'global', 403);
+        $v = $request->validate(['password' => 'required|string|min:12|confirmed', 'reason' => 'required|string|min:5|max:2000']);
+        DB::transaction(function () use ($v, $id) {
+            abort_unless(DB::table('users')->where('id', $id)->lockForUpdate()->first() !== null, 404);
+            DB::table('users')->where('id', $id)->update(['password' => Hash::make($v['password']), 'remember_token' => null, 'auth_version' => DB::raw('auth_version + 1'), 'updated_at' => now()]);
+            DB::table('sessions')->where('user_id', $id)->delete();
+            $this->audit->record('users.password_reset', 'users', $id, ['password_changed' => true], $v['reason']);
+        });
+
+        return back()->with('success', 'Password diperbarui dan sesi lama dicabut.');
+    }
+
+    public function resetTotp(Request $request, int $id): RedirectResponse
+    {
+        $this->access->authorize($request->user(), 'users.reset_totp');
+        abort_unless($this->assignment($request)?->scope_type === 'global', 403);
+        $v = $request->validate(['reason' => 'required|string|min:15|max:2000']);
+        DB::transaction(function () use ($v, $id) {
+            abort_unless(DB::table('users')->where('id', $id)->lockForUpdate()->first() !== null, 404);
+            DB::table('users')->where('id', $id)->update(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null, 'remember_token' => null, 'auth_version' => DB::raw('auth_version + 1'), 'updated_at' => now()]);
+            DB::table('sessions')->where('user_id', $id)->delete();
+            $this->audit->record('users.totp_reset', 'users', $id, ['factor_reset' => true], $v['reason']);
+        });
+
+        return back()->with('success','TOTP direset. Pengguna wajib mendaftar ulang jika kebijakan mewajibkan TOTP.');
+    }
+}
