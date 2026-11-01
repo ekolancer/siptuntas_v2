@@ -15,12 +15,10 @@ const form = useForm({
         recommended_status: '',
         reviewed_amount: r.kind === 'financial' ? '' : (null as string | null),
         review_description: '',
+        improvement_guidance: '',
     })),
 });
 function submit() {
-    form.lock_version = props.finding.lock_version;
-    form.content_version = props.finding.content_version;
-    form.submission_id = props.submission.id;
     form.post('/findings/' + props.finding.id + '/review', {
         preserveScroll: true,
         onSuccess: () => form.reset(),
@@ -31,8 +29,8 @@ function submit() {
     <form @submit.prevent="submit">
         <p class="sip-tuntas-muted mb-4">
             Periksa seluruh saran atas pengajuan revisi
-            {{ submission.revision_no }}. Review baru membatalkan finalisasi
-            yang merujuk review sebelumnya.
+            {{ submission.revision_no }}. Penilaian baru membatalkan persetujuan
+            Admin yang merujuk penilaian sebelumnya.
         </p>
         <div
             v-for="(item, index) in form.items"
@@ -46,7 +44,7 @@ function submit() {
             <div class="sip-tuntas-form-grid">
                 <div class="sip-tuntas-field">
                     <label :for="'review-status' + index"
-                        >Rekomendasi hasil review</label
+                        >Usulan Status Rekomendasi</label
                     ><FormSelect
                         :id="'review-status' + index"
                         v-model="item.recommended_status"
@@ -62,7 +60,7 @@ function submit() {
                     class="sip-tuntas-field"
                 >
                     <label :for="'review-amount' + index"
-                        >Nilai hasil review (rupiah)</label
+                        >Nilai hasil verifikasi (rupiah)</label
                     ><FormInput
                         :id="'review-amount' + index"
                         v-model="item.reviewed_amount"
@@ -73,17 +71,31 @@ function submit() {
                 </div>
                 <div class="sip-tuntas-field wide">
                     <label :for="'review-description' + index"
-                        >Deskripsi hasil pemeriksaan</label
+                        >Deskripsi hasil verifikasi</label
                     ><FormTextarea
                         :id="'review-description' + index"
                         v-model="item.review_description"
                         required
                     />
                 </div>
+                <div
+                    v-if="item.recommended_status === 'BSS'"
+                    class="sip-tuntas-field wide"
+                >
+                    <label :for="'review-guidance' + index"
+                        >Arahan perbaikan untuk PIC</label
+                    >
+                    <FormTextarea
+                        :id="'review-guidance' + index"
+                        v-model="item.improvement_guidance"
+                        required
+                        maxlength="20000"
+                    />
+                </div>
             </div>
         </div>
         <ActionButton type="submit" class="mt-4" :disabled="form.processing">
-            {{ form.processing ? 'Menyimpan…' : 'Simpan review seluruh saran' }}
+            {{ form.processing ? 'Menyimpan…' : 'Ajukan penilaian ke Admin' }}
         </ActionButton>
         <div
             v-if="Object.keys(form.errors).length"

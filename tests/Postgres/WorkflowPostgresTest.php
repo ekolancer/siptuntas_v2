@@ -5,8 +5,10 @@ namespace Tests\Postgres;
 use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Models\User;
+use App\Services\CompletionStatementService;
 use App\Services\FindingWorkflow;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -42,8 +44,9 @@ class WorkflowPostgresTest extends TestCase
         $this->transactionOpen = true;
         $this->actor = User::factory()->create(['is_active' => true])->fresh();
         $role = DB::table('roles')->insertGetId(['code' => 'arbitrary-label', 'name' => 'Nama yang dapat berubah', 'is_active' => true, 'lock_version' => 0]);
-        foreach (['reports.view', 'reports.create', 'reports.correct', 'reports.close', 'reports.reopen', 'findings.view', 'findings.create', 'findings.correct', 'findings.reassign', 'evidence.view', 'reviews.view', 'finalizations.view', 'evidence.submit', 'evidence.review', 'findings.finalize'] as $code) {
-            $p = DB::table('permissions')->insertGetId(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'finding']);
+        foreach (['reports.view', 'reports.create', 'reports.correct', 'reports.close', 'reports.reopen', 'reports.statement_upload', 'reports.statement_view', 'findings.view', 'findings.create', 'findings.correct', 'findings.reassign', 'evidence.view', 'reviews.view', 'finalizations.view', 'evidence.submit', 'evidence.review', 'findings.finalize'] as $code) {
+            DB::table('permissions')->insertOrIgnore(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'finding']);
+            $p = DB::table('permissions')->where('code', $code)->value('id');
             DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $p]);
         }
         DB::table('user_access_assignments')->insert(['user_id' => $this->actor->id, 'role_id' => $role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Fixture sintetis']);
@@ -81,14 +84,12 @@ class WorkflowPostgresTest extends TestCase
     {
         $r = $f->recommendations()->firstOrFail();
 
-        return $this->workflow->review($this->actor, $f, ['lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id, 'items' => [['recommendation_id' => $r->id, 'recommended_status' => $status, 'reviewed_amount' => $r->kind === 'financial' ? $amount : null, 'review_description' => 'Hasil pemeriksaan substantif']]]);
+        return $this->workflow->review($this->actor, $f, ['lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id, 'items' => [['recommendation_id' => $r->id, 'recommended_status' => $status, 'reviewed_amount' => $r->kind === 'financial' ? $amount : null, 'review_description' => 'Hasil pemeriksaan substantif', 'improvement_guidance' => $status === 'BSS' ? 'Lengkapi bukti kekurangan' : null]]]);
     }
 
     private function finalize(Finding $f, string $status = 'SS', ?string $amount = null): Finding
     {
-        $r = $f->recommendations()->firstOrFail();
-
-        return $this->workflow->finalize($this->actor, $f, ['lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id, 'review_id' => $f->current_review_id, 'items' => [['recommendation_id' => $r->id, 'final_status' => $status, 'recognized_amount' => $amount, 'verification_description' => 'Alasan keputusan verifikator']]]);
+        return $this->workflow->finalize($this->actor, $f, ['lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id, 'review_id' => $f->current_review_id, 'action' => $status === 'BSS' ? 'return_pic' : 'approve', 'reason' => 'Perbaiki bukti tindak lanjut', 'recommendation_ids' => $f->recommendations()->pluck('id')->all()]);
     }
 
     public function test_bpk_supports_independent_findings_and_btl_initial_amount(): void
@@ -104,7 +105,7 @@ class WorkflowPostgresTest extends TestCase
         $this->assertFalse($this->workflow->isComplete($findings[1]->fresh()));
     }
 
-    public function test_ss_uses_review_amount_even_if_client_forges_another_nominal(): void
+    public function test_approval_uses_verifier_amount(): void
     {
         $finding = $this->report()->findings()->firstOrFail();
         $finding = $this->finalize($this->review($this->submit($finding)), 'SS', '1');
@@ -117,7 +118,7 @@ class WorkflowPostgresTest extends TestCase
     {
         $finding = $this->report()->findings()->firstOrFail();
         $finding = $this->finalize($this->review($this->submit($finding), '80000000', 'BSS'), 'BSS', '75000000');
-        $finding = $this->finalize($finding, 'BSS', '90000000');
+        $finding = $this->finalize($this->review($this->submit($finding), '90000000', 'BSS'), 'BSS');
         $this->assertSame('BSS', $finding->business_status);
         $this->assertSame('90000000.00', DB::table('finalization_items')->where('finalization_batch_id', $finding->current_finalization_id)->value('recognized_amount'));
         $this->assertSame(2, DB::table('finalization_batches')->where('finding_id', $finding->id)->count());
@@ -126,9 +127,9 @@ class WorkflowPostgresTest extends TestCase
 
     public function test_ss_with_insufficient_review_value_is_rejected(): void
     {
-        $finding = $this->review($this->submit($this->report()->findings()->firstOrFail()), '80000000');
+        $finding = $this->submit($this->report()->findings()->firstOrFail());
         $this->expectException(ValidationException::class);
-        $this->finalize($finding);
+        $this->review($finding, '80000000');
     }
 
     public function test_nonfinancial_ss_needs_no_nominal(): void
@@ -157,6 +158,7 @@ class WorkflowPostgresTest extends TestCase
         $f = $report->findings()->orderBy('id')->get();
         $a = $this->finalize($this->review($this->submit($f[0])));
         $b = $this->finalize($this->review($this->submit($f[1])));
+        app(CompletionStatementService::class)->upload($this->actor, $report->fresh(), $report->fresh()->lock_version, UploadedFile::fake()->createWithContent('tuntas.pdf', '%PDF-1.4 synthetic statement'));
         $this->workflow->changeReport($this->actor, $report->fresh(), ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Seluruhnya selesai'], false);
         $this->assertSame('closed', $report->fresh()->lifecycle_status);
         $this->workflow->changeReport($this->actor, $report->fresh(), ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Bukti finding A perlu ditinjau ulang', 'affected_finding_ids' => [$a->id]], true);

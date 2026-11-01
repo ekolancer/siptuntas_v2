@@ -1,5 +1,7 @@
 # SIP-TUNTAS: Rencana Implementasi dan Kriteria Penerimaan
 
+> **Perubahan alur 1 November 2026:** Untuk peran Verifikator, persetujuan Admin, pengembalian, dan Pernyataan Tuntas, gunakan [flowchart v2](05-flowchart-temuan-apip.md) dan [rencana perubahan](06-rencana-perbaikan-alur-temuan.md). Bagian terkait dalam dokumen awal ini bersifat historis; kontrak baru dan hasil pemeriksaan tersedia pada [validasi implementasi](07-validasi-alur-temuan.md).
+
 Versi 1.0 | 27 Oktober 2026 | Status: rencana pekerjaan, belum dieksekusi.
 
 Rencana ini mengubah kebutuhan FR/NFR pada dokumen 01 menjadi tahap kerja dan bukti penerimaan. Estimasi kalender belum dibuat karena kapasitas tim, lingkungan, dan volume data belum diketahui. Urutan berikut merupakan usulan teknis U, bukan jadwal rilis yang dijanjikan.

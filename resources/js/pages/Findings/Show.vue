@@ -67,11 +67,20 @@ function submitCorrection() {
         onSuccess: () => (correcting.value = false),
     });
 }
+const stageNames: Record<string, string> = {
+    awaiting_evidence: 'Menunggu bukti PIC',
+    awaiting_verification: 'Menunggu Verifikator',
+    awaiting_validation: 'Menunggu validasi Admin',
+    verifier_revision: 'Perbaikan Verifikator',
+    pic_revision: 'Perbaikan PIC',
+    completed: 'Selesai',
+};
 const sectionNames: Record<string, string> = {
     versions: 'Koreksi substansi',
     submissions: 'Revisi pengajuan',
-    reviews: 'Revisi review',
-    finalizations: 'Keputusan final',
+    reviews: 'Penilaian Verifikator',
+    returns: 'Pengembalian',
+    finalizations: 'Persetujuan Admin',
     invalidations: 'Pembatalan penilaian',
     assignments: 'Pengalihan inspektorat',
 };
@@ -113,10 +122,33 @@ const sectionNames: Record<string, string> = {
             Laporan ditutup. Pengiriman bukti, review, finalisasi, dan koreksi
             terkunci sampai laporan dibuka kembali oleh petugas berwenang.
         </p>
+        <section
+            v-if="
+                ['verifier_revision', 'pic_revision'].includes(
+                    finding.workflow_stage ?? '',
+                ) && history.returns?.length
+            "
+            class="sip-tuntas-notice"
+        >
+            <h2>
+                {{
+                    finding.workflow_stage === 'pic_revision'
+                        ? 'Perbaikan bukti oleh PIC'
+                        : 'Perbaikan penilaian oleh Verifikator'
+                }}
+            </h2>
+            <p class="mt-2 whitespace-pre-wrap">
+                {{ history.returns[0].reason }}
+            </p>
+            <p class="sip-tuntas-muted mt-2">
+                Lihat rincian rekomendasi terdampak pada riwayat pengembalian
+                dan arahan Verifikator pada bagian penilaian.
+            </p>
+        </section>
         <section class="sip-tuntas-section">
             <dl class="sip-tuntas-definition">
                 <div>
-                    <dt>Status bisnis</dt>
+                    <dt>Status Rekomendasi</dt>
                     <dd>
                         <StatusBadge :status="finding.business_status" />
                     </dd>
@@ -141,13 +173,14 @@ const sectionNames: Record<string, string> = {
                     <dt>Keberlakuan penilaian</dt>
                     <dd>
                         {{
-                            finalization
-                                ? 'Final aktif tersedia'
+                            stageNames[finding.workflow_stage ?? ''] ??
+                            (finalization
+                                ? 'Selesai'
                                 : review
-                                  ? 'Menunggu finalisasi'
+                                  ? 'Menunggu validasi Admin'
                                   : submission
-                                    ? 'Menunggu review'
-                                    : 'Menunggu bukti'
+                                    ? 'Menunggu Verifikator'
+                                    : 'Menunggu bukti PIC')
                         }}
                     </dd>
                 </div>
@@ -245,7 +278,7 @@ const sectionNames: Record<string, string> = {
                 v-for="tab in [
                     { id: 'overview', name: 'Saran dan penilaian' },
                     { id: 'evidence', name: 'Bukti dan pengajuan' },
-                    { id: 'assessment', name: 'Review dan finalisasi' },
+                    { id: 'assessment', name: 'Verifikasi dan validasi Admin' },
                     { id: 'history', name: 'Riwayat' },
                 ]"
                 :key="tab.id"
@@ -264,7 +297,7 @@ const sectionNames: Record<string, string> = {
                         <tr>
                             <th>Saran</th>
                             <th>Acuan</th>
-                            <th>Final aktif</th>
+                            <th>Status Rekomendasi</th>
                             <th>Nilai diakui</th>
                             <th>Sisa</th>
                         </tr>
@@ -294,7 +327,7 @@ const sectionNames: Record<string, string> = {
                                     "
                                     :label="
                                         final(rec.id)?.final_status ??
-                                        'Belum final'
+                                        'Belum disetujui'
                                     "
                                 />
                                 <p
@@ -314,7 +347,7 @@ const sectionNames: Record<string, string> = {
                                         ? money(
                                               final(rec.id)?.recognized_amount,
                                           )
-                                        : 'Belum final'
+                                        : 'Belum disetujui'
                                 }}
                             </td>
                             <td>
@@ -323,7 +356,7 @@ const sectionNames: Record<string, string> = {
                                         ? 'Tidak berlaku'
                                         : finalization
                                           ? money(rec.remaining_amount)
-                                          : 'Belum final'
+                                          : 'Belum disetujui'
                                 }}
                             </td>
                         </tr>
@@ -389,12 +422,18 @@ const sectionNames: Record<string, string> = {
             <section
                 v-if="
                     can('evidence.submit') &&
+                    ['awaiting_evidence', 'pic_revision'].includes(
+                        finding.workflow_stage ?? 'awaiting_evidence',
+                    ) &&
                     finding.report.lifecycle_status === 'open'
                 "
                 class="sip-tuntas-section"
             >
                 <h2>Kirim pengajuan bukti</h2>
-                <EvidenceForm :key="finding.lock_version" :finding="finding" />
+                <EvidenceForm
+                    :key="`evidence-${finding.id}-${finding.content_version}-${finding.lock_version}`"
+                    :finding="finding"
+                />
             </section>
         </div>
         <div v-if="active === 'assessment'">
@@ -402,7 +441,7 @@ const sectionNames: Record<string, string> = {
                 v-if="review && can('reviews.view')"
                 class="sip-tuntas-section"
             >
-                <h2>Review yang berlaku</h2>
+                <h2>Penilaian Verifikator yang berlaku</h2>
                 <div
                     v-for="item in review.items"
                     :key="item.recommendation_id"
@@ -422,19 +461,29 @@ const sectionNames: Record<string, string> = {
                     <p class="mt-2 text-sm whitespace-pre-wrap">
                         {{ item.review_description }}
                     </p>
+                    <p
+                        v-if="item.improvement_guidance"
+                        class="mt-2 text-sm whitespace-pre-wrap"
+                    >
+                        <strong>Arahan perbaikan:</strong>
+                        {{ item.improvement_guidance }}
+                    </p>
                 </div>
             </section>
             <section
                 v-if="
                     can('evidence.review') &&
+                    ['awaiting_verification', 'verifier_revision'].includes(
+                        finding.workflow_stage ?? 'awaiting_verification',
+                    ) &&
                     submission &&
                     finding.report.lifecycle_status === 'open'
                 "
                 class="sip-tuntas-section"
             >
-                <h2>Review seluruh saran</h2>
+                <h2>Verifikasi seluruh rekomendasi</h2>
                 <ReviewForm
-                    :key="finding.lock_version"
+                    :key="`review-${finding.id}-${finding.content_version}-${finding.lock_version}-${submission.id}`"
                     :finding="finding"
                     :submission="submission"
                 />
@@ -442,15 +491,16 @@ const sectionNames: Record<string, string> = {
             <section
                 v-if="
                     can('findings.finalize') &&
+                    finding.workflow_stage === 'awaiting_validation' &&
                     submission &&
                     review &&
                     finding.report.lifecycle_status === 'open'
                 "
                 class="sip-tuntas-section"
             >
-                <h2>Verifikasi dan finalisasi</h2>
+                <h2>Validasi Admin</h2>
                 <FinalizationForm
-                    :key="finding.lock_version"
+                    :key="`validation-${finding.id}-${finding.content_version}-${finding.lock_version}-${submission.id}-${review.id}`"
                     :finding="finding"
                     :submission="submission"
                     :review="review"
@@ -459,8 +509,8 @@ const sectionNames: Record<string, string> = {
             <p v-if="!submission || !review" class="sip-tuntas-notice">
                 {{
                     !submission
-                        ? 'Pengajuan bukti diperlukan sebelum review.'
-                        : 'Review lengkap atas bukti terbaru diperlukan sebelum finalisasi.'
+                        ? 'Pengajuan bukti diperlukan sebelum verifikasi.'
+                        : 'Penilaian Verifikator atas bukti terbaru diperlukan sebelum validasi Admin.'
                 }}
             </p>
         </div>

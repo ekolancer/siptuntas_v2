@@ -110,7 +110,7 @@ class AccessService
             'findings.finalize' => ['findings.view', 'evidence.view', 'reviews.view', 'finalizations.view'],
             'evidence.review' => ['findings.view', 'evidence.view', 'reviews.view'],
             'evidence.submit', 'evidence.download' => ['findings.view', 'evidence.view'],
-            'reports.close', 'reports.reopen' => ['reports.view', 'findings.view'],
+            'reports.statement_upload', 'reports.statement_view', 'reports.close', 'reports.reopen' => ['reports.view', 'findings.view'],
             default => [],
         };
         foreach ($prerequisites as $read) {

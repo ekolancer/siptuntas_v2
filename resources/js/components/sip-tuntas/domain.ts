@@ -32,6 +32,7 @@ export type Review = {
         recommended_status: string;
         reviewed_amount: string | null;
         review_description: string;
+        improvement_guidance?: string | null;
     }[];
 };
 export type Finalization = {
@@ -53,6 +54,7 @@ export type Finding = {
     original_amount: string | null;
     effective_baseline_amount: string | null;
     business_status: string;
+    workflow_stage?: string;
     content_version: number;
     lock_version: number;
     recommendations: Recommendation[];

@@ -26,6 +26,9 @@ Route::middleware('auth')->group(function () {
     foreach (['close', 'reopen', 'correct'] as $action) {
         Route::post('/reports/{report}/'.$action, [ReportController::class, $action])->whereNumber('report')->name('reports.'.$action);
     }
+    Route::post('/reports/{report}/statement', [ReportController::class, 'uploadStatement'])->whereNumber('report')->name('reports.statement.upload');
+    Route::get('/reports/{report}/statements/{statement}/download', [ReportController::class, 'downloadStatement'])->whereNumber(['report', 'statement'])->name('reports.statement.download');
+    Route::post('/findings/{finding}/return-to-verifier', [FindingController::class, 'returnToVerifier'])->whereNumber('finding')->name('findings.return_to_verifier');
     Route::get('/findings/{finding}', [FindingController::class, 'show'])->whereNumber('finding')->name('findings.show');
     foreach (['review', 'finalize', 'correct', 'reassign'] as $action) {
         Route::post('/findings/{finding}/'.$action, [FindingController::class, $action])->whereNumber('finding')->name('findings.'.$action);

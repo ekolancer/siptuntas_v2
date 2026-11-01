@@ -7,6 +7,7 @@ use App\Models\Finding;
 use App\Models\User;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -31,8 +32,9 @@ class WorkflowSmokeTest extends TestCase
         $this->inspectorate = DB::table('organizational_units')->insertGetId(['code' => 'I-A', 'name' => 'Inspektorat A', 'organization_level' => 'eselon2', 'classification' => 'inspectorate', 'is_active' => true]);
         $this->actor = User::factory()->create(['is_active' => true])->fresh();
         $role = DB::table('roles')->insertGetId(['code' => 'flexible', 'name' => 'Custom reviewer label', 'is_active' => true, 'lock_version' => 0]);
-        foreach (['reports.view', 'reports.create', 'reports.correct', 'reports.close', 'reports.reopen', 'findings.view', 'findings.create', 'findings.correct', 'findings.reassign', 'evidence.view', 'evidence.download', 'evidence.submit', 'evidence.review', 'reviews.view', 'finalizations.view', 'findings.finalize'] as $code) {
-            $permission = DB::table('permissions')->insertGetId(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'finding']);
+        foreach (['reports.view', 'reports.create', 'reports.correct', 'reports.close', 'reports.reopen', 'reports.statement_upload', 'reports.statement_view', 'findings.view', 'findings.create', 'findings.correct', 'findings.reassign', 'evidence.view', 'evidence.download', 'evidence.submit', 'evidence.review', 'reviews.view', 'finalizations.view', 'findings.finalize'] as $code) {
+            DB::table('permissions')->insertOrIgnore(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'finding']);
+            $permission = DB::table('permissions')->where('code', $code)->value('id');
             DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
         }
         DB::table('user_access_assignments')->insert(['user_id' => $this->actor->id, 'role_id' => $role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Synthetic test fixture']);
@@ -83,7 +85,7 @@ class WorkflowSmokeTest extends TestCase
         $this->post('/findings/'.$finding->id.'/finalize', [
             'lock_version' => $finding->lock_version, 'content_version' => $finding->content_version,
             'submission_id' => $finding->current_submission_id, 'review_id' => $finding->current_review_id,
-            'items' => [['recommendation_id' => $rec->id, 'final_status' => 'SS', 'recognized_amount' => $rec->kind === 'financial' ? '1' : null, 'verification_description' => 'Review confirmed by verifier']],
+            'action' => 'approve',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         return $finding->fresh();
@@ -102,6 +104,7 @@ class WorkflowSmokeTest extends TestCase
         $this->assertSame('100000000', (string) DB::table('finalization_items')->where('finalization_batch_id', $a->current_finalization_id)->value('recognized_amount'));
         $this->postJson('/reports/'.$report->id.'/close', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Attempt while finding B pending'])->assertUnprocessable();
         $b = $this->finalize($this->review($this->submit($findings[1]->fresh())));
+        $this->post('/reports/'.$report->id.'/statement', ['lock_version' => $report->fresh()->lock_version, 'statement' => UploadedFile::fake()->createWithContent('tuntas.pdf', '%PDF-1.4 synthetic statement')])->assertRedirect()->assertSessionHasNoErrors();
         $this->post('/reports/'.$report->id.'/close', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'All findings complete'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('closed', $report->fresh()->lifecycle_status);
         $this->postJson('/findings/'.$a->id.'/review', ['lock_version' => $a->lock_version, 'content_version' => $a->content_version, 'submission_id' => $a->current_submission_id, 'items' => [['recommendation_id' => $a->recommendations()->first()->id, 'recommended_status' => 'SS', 'reviewed_amount' => '100000000', 'review_description' => 'Cannot change closed report']]])->assertUnprocessable();

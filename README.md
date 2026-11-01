@@ -11,7 +11,7 @@ Implementasi aplikasi pengawasan dan tindak lanjut audit berbasis Laravel 13, Vu
 - Scope global, unit diperiksa Eselon I, unit diperiksa Eselon II, dan inspektorat penanggung jawab.
 - Laporan APIP/BPK/BPKP dengan banyak temuan independen, saran keuangan/nonkeuangan, dan inisialisasi BTL.
 - Bukti berversi dengan banyak unggahan/tautan serta hubungan ke saran.
-- Nilai pengajuan, review, dan final terpisah. SS menggunakan nilai review berlaku; BSS menggunakan input nilai diakui. Nominal dihitung sebagai string desimal eksak.
+- Nilai pengajuan dan penilaian terpisah. Status/nilai resmi SS maupun BSS berasal dari penilaian Verifikator yang disetujui Admin. Nominal dihitung sebagai string desimal eksak.
 - Finalisasi, koreksi, pengalihan inspektorat, penutupan laporan dan pembukaan kembali selektif, dengan versi serta riwayat.
 - Dashboard, rekap nilai diakui/sisa, ekspor CSV privat melalui queue, dan pemeriksaan ulang akses saat unduh.
 - Administrasi berita, dokumen, surat masuk/keluar, dan disposisi.
@@ -86,9 +86,11 @@ Perintah bootstrap meminta nama pegawai, email, username, dan password secara in
 1. Login memakai akun hasil bootstrap. Sysadmin diarahkan ke monitoring bila belum memiliki permission dashboard bisnis.
 2. Verifikasi profil/unit sementara `SYSTEM-SETUP`. Tambahkan struktur organisasi riil, Eselon I/II, dan Inspektorat I/II/III sebagai Eselon II berklasifikasi inspektorat.
 3. Tambahkan pegawai, lalu akun yang ditautkan ke pegawai. Pilih role serta satu scope aktif melalui aksi Akses.
-4. Berikan role Admin untuk pencatatan/finalisasi awal, PIC untuk bukti, Auditor untuk review, Sekretariat untuk close, dan IRTAMA untuk reopen. Scope diberikan terpisah sesuai mandat.
+4. Berikan role Admin untuk pencatatan dan validasi penilaian, PIC untuk bukti, Verifikator untuk penilaian, Sekretariat untuk close, dan IRTAMA untuk unggah Pernyataan Tuntas serta reopen. Scope diberikan terpisah sesuai mandat.
 5. Untuk pengguna scope inspektorat, pilih `handling_inspectorate`. Untuk PIC unit diperiksa pilih `audited_eselon2`; cakupan Eselon I memakai `audited_eselon1`.
 6. Jika mapping role diubah, berikan permission baca prasyarat tindakan. Contohnya finalisasi memerlukan `findings.view`, `evidence.view`, `reviews.view`, dan `finalizations.view` selain `findings.finalize`.
+
+Akun baru tanpa penugasan akses aktif tetap masuk ke dashboard akun dengan keterangan bahwa peran dan cakupan perlu ditetapkan. Kondisi tersebut tidak mengaktifkan TOTP dan tidak memberikan akses laporan/temuan otomatis. Pengelola menetapkan penugasan melalui Akun pengguna → Akses dan mengonfirmasi password akun pengelola pada formulir tersebut. Setelah tersimpan, akun penerima perlu login kembali karena sesi lama dicabut.
 
 Seed tidak menimpa mapping role yang sudah ada. Ini menjaga pencabutan permission yang dilakukan melalui UI agar tidak dibatalkan oleh seed ulang. Katalog permission berada di `config/sip-tuntas/permissions.json`.
 
@@ -100,9 +102,9 @@ Buat laporan dengan sumber, tanggal, dan judul. Kombinasi sumber/tanggal/judul y
 
 Untuk saran keuangan, alokasi nilai harus cocok dengan nilai acuan temuan. Input nominal memakai titik desimal tanpa pemisah ribuan, misalnya `100000000.00`. Saran nonkeuangan memakai nominal kosong. Nilai asli/BTL awal tetap tersimpan ketika acuan dikoreksi.
 
-PIC mengirim nominal/deskripsi dan bukti untuk semua saran aktif. Auditor mereview kiriman terbaru. Verifikator memfinalisasi semua saran pada temuan. SS keuangan mengambil nilai review di backend dan harus memenuhi acuan. BSS mengharuskan input nilai diakui pada rentang nol sampai acuan; deskripsi keputusan wajib tersedia. Sisa nol sendiri tidak membuat SS.
+PIC mengirim nominal/deskripsi dan bukti untuk semua saran aktif. Verifikator menilai kiriman terbaru dengan usulan SS/BSS, nilai keuangan, deskripsi wajib, serta arahan perbaikan saat BSS. Admin menyetujui penilaian tanpa input status atau nominal kedua, atau mengembalikannya ke Verifikator. BSS yang disetujui dikembalikan ke PIC untuk perbaikan bukti. SS keuangan harus memenuhi acuan; BSS menerima nilai nol sampai acuan. Sisa nol sendiri tidak membuat SS.
 
-Revisi bukti atau review membatalkan penilaian aktif temuan terkait. Riwayat lama tetap tersedia. Setelah seluruh temuan mempunyai final SS berlaku, petugas berpermission close dan cakupan seluruh laporan dapat menutupnya dengan alasan. Laporan tidak ditutup otomatis. Laporan tertutup mengunci perubahan bisnis. Reopen memerlukan permission, alasan, dan pilihan temuan terdampak; penilaian temuan lain dipertahankan.
+Revisi bukti atau review membatalkan penilaian aktif temuan terkait. Riwayat lama tetap tersedia. Setelah seluruh temuan mempunyai SS yang disetujui Admin dan berlaku, IRTAMA mengunggah PDF Pernyataan Tuntas. Sekretariat berpermission close dan cakupan seluruh laporan baru dapat menutupnya dengan alasan jika surat tersebut masih berlaku. Laporan tidak ditutup otomatis. Laporan tertutup mengunci perubahan bisnis. Reopen memerlukan permission, alasan, dan pilihan temuan terdampak; penilaian temuan lain dipertahankan.
 
 Koreksi substansi dilakukan melalui aksi Koreksi. Pengalihan inspektorat menggunakan aksi terpisah dan tidak otomatis membatalkan penilaian. Arsip transaksi temuan/laporan tidak dibuka sebagai jalan untuk melewati syarat penyelesaian.
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FileUpload from '@/components/sip-tuntas/FileUpload.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
@@ -17,6 +18,7 @@ type Finding = {
     id: number;
     title: string;
     business_status: string;
+    workflow_stage?: string;
     effective_baseline_amount: string | null;
     audited_unit?: { name: string };
     handling_unit?: { name: string };
@@ -49,9 +51,39 @@ const props = defineProps<{
     };
     covers_report: boolean;
     eligible: boolean | null;
+    all_complete: boolean;
+    statement_current: boolean;
+    statements: {
+        id: number;
+        uploaded_at: string;
+        uploaded_by: number;
+        invalidated_at: string | null;
+        original_name: string;
+        is_current: boolean;
+    }[];
     units: Unit[];
 }>();
 const { can } = useAccess();
+const stageNames: Record<string, string> = {
+    awaiting_evidence: 'Menunggu bukti PIC',
+    awaiting_verification: 'Menunggu Verifikator',
+    awaiting_validation: 'Menunggu validasi Admin',
+    verifier_revision: 'Perbaikan Verifikator',
+    pic_revision: 'Perbaikan PIC',
+    completed: 'Selesai',
+};
+const statement = useForm({
+    lock_version: props.report.lock_version,
+    statement: null as File | null,
+});
+function uploadStatement() {
+    statement.lock_version = props.report.lock_version;
+    statement.post(`/reports/${props.report.id}/statement`, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => statement.reset(),
+    });
+}
 const showNew = ref(false);
 const showCorrection = ref(false);
 const operation = ref<'close' | 'reopen'>('close');
@@ -81,6 +113,9 @@ const correction = useForm({
 function openAction(value: 'close' | 'reopen') {
     operation.value = value;
     lifecycle.reset();
+    lifecycle.reason = '';
+    lifecycle.affected_finding_ids = [];
+    lifecycle.clearErrors();
     lifecycle.lock_version = props.report.lock_version;
     dialog.value?.showModal();
 }
@@ -99,6 +134,7 @@ function submitAction() {
             ...finding.errors,
             ...lifecycle.errors,
             ...correction.errors,
+            ...statement.errors,
         }"
         ><template #actions
             ><Link href="/reports" class="sip-tuntas-button secondary"
@@ -153,9 +189,109 @@ function submitAction() {
                 class="mt-1"
             >
                 Penutupan tersedia setelah seluruh saran pada seluruh temuan
-                memperoleh final SS yang masih berlaku.
+                memperoleh SS yang disetujui Admin dan surat Pernyataan Tuntas
+                dari IRTAMA tersedia serta berlaku.
             </p>
         </div>
+        <section
+            v-if="
+                covers_report &&
+                (can('reports.statement_view') ||
+                    can('reports.statement_upload'))
+            "
+            class="sip-tuntas-section"
+        >
+            <h2>Surat Pernyataan Tuntas</h2>
+            <p class="sip-tuntas-muted mb-4">
+                IRTAMA mengunggah surat setelah seluruh rekomendasi memperoleh
+                SS yang disetujui Admin. Surat baru diperlukan setelah laporan
+                dibuka kembali atau kondisi penyelesaian berubah.
+            </p>
+            <p class="sip-tuntas-notice">
+                {{
+                    statement_current
+                        ? 'Surat yang berlaku tersedia.'
+                        : 'Belum ada surat yang berlaku untuk penutupan ini.'
+                }}
+            </p>
+            <ul
+                v-if="can('reports.statement_view') && statements?.length"
+                class="mt-4"
+            >
+                <li
+                    v-for="letter in statements"
+                    :key="letter.id"
+                    class="sip-tuntas-item"
+                >
+                    <a
+                        class="sip-tuntas-link inline-flex min-h-11 items-center"
+                        :href="`/reports/${report.id}/statements/${letter.id}/download`"
+                        >{{ letter.original_name }}</a
+                    >
+                    <p class="sip-tuntas-muted">
+                        {{ dateTime(letter.uploaded_at) }} ·
+                        {{
+                            letter.is_current
+                                ? 'Berlaku'
+                                : 'Riwayat, tidak berlaku untuk penutupan'
+                        }}
+                    </p>
+                </li>
+            </ul>
+            <form
+                v-if="
+                    can('reports.statement_upload') &&
+                    report.lifecycle_status === 'open' &&
+                    all_complete
+                "
+                class="mt-4"
+                @submit.prevent="uploadStatement"
+            >
+                <div class="sip-tuntas-field">
+                    <label for="completion-statement"
+                        >Pernyataan Tuntas (PDF, maksimal 10 MiB)</label
+                    ><FileUpload
+                        id="completion-statement"
+                        accept="application/pdf,.pdf"
+                        required
+                        @change="
+                            statement.statement =
+                                ($event.target as HTMLInputElement)
+                                    .files?.[0] ?? null
+                        "
+                    />
+                </div>
+                <button
+                    type="submit"
+                    class="sip-tuntas-button mt-4"
+                    :disabled="statement.processing || !statement.statement"
+                >
+                    {{
+                        statement.processing
+                            ? 'Mengunggah…'
+                            : 'Unggah Pernyataan Tuntas'
+                    }}
+                </button>
+                <p
+                    v-if="statement.progress"
+                    class="sip-tuntas-muted mt-2"
+                    aria-live="polite"
+                >
+                    Unggahan {{ statement.progress.percentage }}%
+                </p>
+            </form>
+            <p
+                v-else-if="
+                    can('reports.statement_upload') &&
+                    report.lifecycle_status === 'open' &&
+                    !all_complete
+                "
+                class="sip-tuntas-muted mt-4"
+            >
+                Unggah tersedia setelah seluruh temuan selesai dengan SS yang
+                berlaku.
+            </p>
+        </section>
         <section v-if="financialSummary" class="sip-tuntas-section">
             <h2>Rekap keuangan dalam cakupan Anda</h2>
             <dl class="sip-tuntas-definition">
@@ -289,7 +425,7 @@ function submitAction() {
                             <th>Unit diperiksa</th>
                             <th>Penanggung jawab</th>
                             <th>Nilai acuan</th>
-                            <th>Status</th>
+                            <th>Status Rekomendasi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -302,7 +438,16 @@ function submitAction() {
                                 >
                                 <p class="sip-tuntas-muted mt-1">
                                     {{ item.recommendations?.length ?? 0 }}
-                                    saran
+                                    rekomendasi
+                                </p>
+                                <p
+                                    v-if="item.workflow_stage"
+                                    class="sip-tuntas-muted mt-1"
+                                >
+                                    {{
+                                        stageNames[item.workflow_stage] ??
+                                        item.workflow_stage
+                                    }}
                                 </p>
                             </td>
                             <td>
@@ -378,8 +523,8 @@ function submitAction() {
             <p class="sip-tuntas-muted mb-4">
                 {{
                     operation === 'close'
-                        ? 'Seluruh perubahan bisnis akan dikunci. Sistem memeriksa ulang seluruh temuan saat penyimpanan.'
-                        : 'Pilih temuan terdampak. Penilaiannya perlu diulang, sedangkan hasil temuan lainnya dipertahankan.'
+                        ? 'Seluruh perubahan bisnis akan dikunci. Sistem memeriksa ulang seluruh temuan dan Pernyataan Tuntas saat penyimpanan.'
+                        : 'Pilih temuan terdampak. Penilaiannya perlu diulang, sedangkan hasil temuan lainnya dipertahankan. Pernyataan Tuntas baru wajib diunggah sebelum penutupan berikutnya.'
                 }}
             </p>
             <form @submit.prevent="submitAction">

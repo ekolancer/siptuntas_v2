@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\AccessService;
 use App\Services\FindingWorkflow;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,6 +60,28 @@ class AdministrationSmokeTest extends TestCase
         $this->assertSame(1, DB::table('user_access_assignments')->where('user_id', $user)->whereNull('revoked_at')->count());
         $this->get('/admin/users')->assertInertia(fn (AssertableInertia $page) => $page->component('Admin/Index')->missing('records.data.0.password'));
         $this->assertStringNotContainsString('Synthetic-password-42', json_encode(DB::table('audit_logs')->get()));
+    }
+
+    public function test_admin_global_assignment_requires_confirmation_and_is_visible_after_saving(): void
+    {
+        $target = User::factory()->create();
+        $payload = ['role_id' => DB::table('roles')->where('code', 'admin')->value('id'), 'scope_type' => 'global', 'scope_unit_id' => '', 'reason' => 'Penugasan Admin global untuk akun baru'];
+        $this->withSession(['auth.password_confirmed_at' => 0]);
+        $this->postJson('/admin/users/'.$target->id.'/access', $payload)->assertStatus(423);
+        $this->assertDatabaseMissing('user_access_assignments', ['user_id' => $target->id]);
+        $this->postJson('/user/confirm-password', ['password' => 'incorrect'])->assertUnprocessable();
+        $this->assertDatabaseMissing('user_access_assignments', ['user_id' => $target->id]);
+        $this->postJson('/user/confirm-password', ['password' => 'password'])->assertCreated();
+        $this->post('/admin/users/'.$target->id.'/access', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $assignment = app(AccessService::class)->assignment($target);
+        $this->assertNotNull($assignment);
+        $this->assertSame('global', $assignment->scope_type);
+        $this->assertNull($assignment->scope_unit_id);
+        $this->assertTrue(app(AccessService::class)->permissionAllowed($target, 'dashboards.view'));
+        $this->get('/admin/users')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('records.data', fn ($records) => collect($records)->contains(fn ($row) => (int) $row['id'] === $target->id && $row['assignment'] !== null)));
+        $this->actingAs($target->fresh())->withSession(['auth_version' => $target->fresh()->auth_version]);
+        $this->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('summary'));
     }
 
     public function test_published_content_and_settings_are_operational(): void

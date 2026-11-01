@@ -56,7 +56,7 @@ class BuildReportExport implements ShouldQueue
                 throw new \RuntimeException('Cannot open export stream.');
             }
             fwrite($stream, "\xEF\xBB\xBF");
-            fputcsv($stream, ['ID', 'Sumber', 'Tanggal', 'Laporan', 'Temuan', 'Unit', 'Status', 'Acuan', 'Nilai diakui final', 'Sisa final'], ',', '"', '');
+            fputcsv($stream, ['ID', 'Sumber', 'Tanggal', 'Laporan', 'Temuan', 'Unit', 'Status Rekomendasi', 'Acuan', 'Nilai diakui final', 'Sisa final'], ',', '"', '');
             foreach ($rows as $row) {
                 $recognized = 'Belum final';
                 $remaining = 'Belum final';

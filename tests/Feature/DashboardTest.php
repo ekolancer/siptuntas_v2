@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\SettingsService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -19,13 +20,18 @@ class DashboardTest extends TestCase
         $response->assertRedirect(route('login'));
     }
 
-    public function test_users_without_a_business_assignment_are_sent_to_profile()
+    public function test_users_without_an_assignment_see_dashboard_with_access_pending()
     {
         $user = User::factory()->create();
         $this->actingAs($user);
 
         $response = $this->get(route('dashboard'));
-        $response->assertRedirect('/settings/profile');
+        $response->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Dashboard')
+            ->where('accessPending', true)
+            ->missing('summary')
+            ->missing('sources')
+            ->missing('recentFindings'));
     }
 
     public function test_sysadmins_have_a_dashboard_without_business_data(): void
@@ -65,7 +71,33 @@ class DashboardTest extends TestCase
         DB::table('user_access_assignments')->where('user_id', $user->id)
             ->update(['revoked_at' => now()]);
 
-        $this->actingAs($user)->get(route('dashboard'))->assertRedirect('/settings/profile');
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Dashboard')->where('accessPending', true)->missing('summary'));
+        $this->get('/reports')->assertForbidden();
+    }
+
+    public function test_new_account_with_optional_totp_can_login_and_reach_dashboard_without_enrollment(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $user = User::factory()->create();
+        $this->assertFalse(app(SettingsService::class)->get('security.totp_required', false));
+        $this->assertNull($user->two_factor_confirmed_at);
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect('/dashboard');
+        $this->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Dashboard')->where('accessPending', true)->missing('summary'));
+        $this->get('/reports')->assertForbidden();
+    }
+
+    public function test_mandatory_totp_still_requires_security_setup_after_login(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        app(SettingsService::class)->put('security.totp_required', true, null);
+        $user = User::factory()->create();
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect('/dashboard');
+        $this->get('/dashboard')->assertRedirect('/settings/security');
     }
 
     private function assignedUser(string $roleCode): User

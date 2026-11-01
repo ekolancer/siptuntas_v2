@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
-import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
-import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
+import FormInput from './FormInput.vue';
+import FormTextarea from './FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { money } from '@/composables/useAccess';
 import type { Finding, Submission, Review } from './domain';
 import ActionButton from './ActionButton.vue';
@@ -13,119 +12,185 @@ const props = defineProps<{
     review: Review;
 }>();
 const confirmed = ref(false);
+const bssIds = computed(() =>
+    props.review.items
+        .filter((i) => i.recommended_status === 'BSS')
+        .map((i) => i.recommendation_id),
+);
+const action = ref<'approve' | 'return_pic' | 'return_verifier'>(
+    bssIds.value.length ? 'return_pic' : 'approve',
+);
 const form = useForm({
     lock_version: props.finding.lock_version,
     content_version: props.finding.content_version,
     submission_id: props.submission.id,
     review_id: props.review.id,
-    items: props.finding.recommendations.map((r) => ({
-        recommendation_id: r.id,
-        final_status: '',
-        recognized_amount:
-            r.kind === 'financial' ? '' : (null as string | null),
-        verification_description: '',
-    })),
+    action: 'approve',
+    reason: '',
+    recommendation_ids: [...bssIds.value],
 });
-function reviewed(id: number) {
-    return props.review.items.find((r) => r.recommendation_id === id);
+function choose(value: typeof action.value) {
+    action.value = value;
+    form.clearErrors();
+    form.recommendation_ids = value === 'return_pic' ? [...bssIds.value] : [];
 }
 function submit() {
-    form.lock_version = props.finding.lock_version;
-    form.content_version = props.finding.content_version;
-    form.submission_id = props.submission.id;
-    form.review_id = props.review.id;
-    form.post('/findings/' + props.finding.id + '/finalize', {
-        preserveScroll: true,
-        onSuccess: () => {
-            form.reset();
-            confirmed.value = false;
+    form.action = action.value;
+    if (action.value === 'return_pic') {
+        form.recommendation_ids = [...bssIds.value];
+    }
+    form.post(
+        `/findings/${props.finding.id}/${action.value === 'return_verifier' ? 'return-to-verifier' : 'finalize'}`,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                confirmed.value = false;
+            },
         },
-    });
+    );
 }
 </script>
 <template>
     <form @submit.prevent="submit">
         <p class="sip-tuntas-muted mb-4">
-            Finalisasi menggunakan review revisi {{ review.revision_no }}. Nilai
-            SS keuangan diambil otomatis dari review yang berlaku. BSS
-            memerlukan input nilai diakui.
+            Periksa penilaian Verifikator revisi
+            {{ review.revision_no }} terhadap bukti dukung. Persetujuan
+            mengambil status dan nilai berikut secara otomatis.
         </p>
         <div
-            v-for="(item, index) in form.items"
+            v-for="item in review.items"
             :key="item.recommendation_id"
             class="sip-tuntas-item"
         >
             <h3>
-                Saran {{ index + 1 }}:
-                {{ finding.recommendations[index].content }}
+                {{
+                    finding.recommendations.find(
+                        (r) => r.id === item.recommendation_id,
+                    )?.content
+                }}
             </h3>
-            <p class="sip-tuntas-muted mb-3">
-                Review:
-                {{ reviewed(item.recommendation_id)?.recommended_status }} ·
-                {{ money(reviewed(item.recommendation_id)?.reviewed_amount) }}
-            </p>
-            <div class="sip-tuntas-form-grid">
-                <div class="sip-tuntas-field">
-                    <label :for="'final-status' + index">Status final</label
-                    ><FormSelect
-                        :id="'final-status' + index"
-                        v-model="item.final_status"
-                        required
-                    >
-                        <option value="">Pilih keputusan</option>
-                        <option value="SS">SS · Sesuai saran</option>
-                        <option value="BSS">BSS · Belum sesuai saran</option>
-                    </FormSelect>
-                </div>
-                <div
-                    v-if="finding.recommendations[index].kind === 'financial'"
-                    class="sip-tuntas-field"
+            <p class="font-medium">
+                Usulan: {{ item.recommended_status
+                }}<template
+                    v-if="
+                        finding.recommendations.find(
+                            (r) => r.id === item.recommendation_id,
+                        )?.kind === 'financial'
+                    "
                 >
-                    <template v-if="item.final_status === 'SS'"
-                        ><span class="sip-tuntas-label"
-                            >Nilai final otomatis dari review</span
-                        >
-                        <p class="sip-tuntas-notice">
-                            {{
-                                money(
-                                    reviewed(item.recommendation_id)
-                                        ?.reviewed_amount,
-                                )
-                            }}
-                        </p></template
-                    ><template v-else-if="item.final_status === 'BSS'"
-                        ><label :for="'final-amount' + index"
-                            >Nilai diakui final (rupiah)</label
-                        ><FormInput
-                            :id="'final-amount' + index"
-                            v-model="item.recognized_amount"
-                            required
-                            inputmode="decimal"
-                            placeholder="75000000.00"
-                    /></template>
-                </div>
-                <div class="sip-tuntas-field wide">
-                    <label :for="'final-description' + index"
-                        >Deskripsi keputusan dan alasan perbedaan</label
-                    ><FormTextarea
-                        :id="'final-description' + index"
-                        v-model="item.verification_description"
-                        required
-                    />
-                </div>
-            </div>
+                    · {{ money(item.reviewed_amount) }}</template
+                >
+            </p>
+            <p class="mt-2 whitespace-pre-wrap">
+                {{ item.review_description }}
+            </p>
+            <p
+                v-if="item.improvement_guidance"
+                class="mt-2 whitespace-pre-wrap"
+            >
+                <strong>Arahan perbaikan:</strong>
+                {{ item.improvement_guidance }}
+            </p>
         </div>
+        <fieldset class="mt-4 space-y-2">
+            <legend class="sip-tuntas-label">Tindakan validasi</legend>
+            <label v-if="!bssIds.length" class="sip-tuntas-check"
+                ><input
+                    type="radio"
+                    name="validation-action"
+                    :checked="action === 'approve'"
+                    @change="choose('approve')"
+                />Setujui penilaian Verifikator</label
+            >
+            <label v-if="bssIds.length" class="sip-tuntas-check"
+                ><input
+                    type="radio"
+                    name="validation-action"
+                    :checked="action === 'return_pic'"
+                    @change="choose('return_pic')"
+                />Setujui BSS dan kembalikan ke PIC untuk memperbaiki
+                bukti</label
+            >
+            <label class="sip-tuntas-check"
+                ><input
+                    type="radio"
+                    name="validation-action"
+                    :checked="action === 'return_verifier'"
+                    @change="choose('return_verifier')"
+                />Kembalikan ke Verifikator karena penilaian tidak sesuai
+                bukti</label
+            >
+        </fieldset>
+        <template v-if="action !== 'approve'">
+            <div v-if="action === 'return_pic'" class="mt-4">
+                <h3>Rekomendasi yang dikembalikan ke PIC</h3>
+                <p class="sip-tuntas-muted mt-2">
+                    Seluruh rekomendasi BSS otomatis disertakan. PIC perlu
+                    memperbaiki semuanya sebelum mengirim bukti baru.
+                </p>
+                <ul class="mt-2 list-disc pl-5">
+                    <li v-for="id in bssIds" :key="id">
+                        {{
+                            finding.recommendations.find((r) => r.id === id)
+                                ?.content
+                        }}
+                    </li>
+                </ul>
+            </div>
+            <fieldset v-else class="mt-4">
+                <legend class="sip-tuntas-label">
+                    Rekomendasi yang perlu diperbaiki Verifikator
+                </legend>
+                <label
+                    v-for="item in review.items"
+                    :key="item.recommendation_id"
+                    class="sip-tuntas-check"
+                >
+                    <FormInput
+                        v-model="form.recommendation_ids"
+                        type="checkbox"
+                        :value="item.recommendation_id"
+                    />
+                    {{
+                        finding.recommendations.find(
+                            (r) => r.id === item.recommendation_id,
+                        )?.content
+                    }}
+                </label>
+            </fieldset>
+            <div class="sip-tuntas-field mt-4">
+                <label for="return-reason">Alasan dan arahan pengembalian</label
+                ><FormTextarea
+                    id="return-reason"
+                    v-model="form.reason"
+                    required
+                    maxlength="2000"
+                />
+            </div>
+        </template>
         <label class="sip-tuntas-check mt-4"
-            ><FormInput v-model="confirmed" type="checkbox" required />Saya telah
-            memeriksa bukti, nilai, dan pemenuhan substansi seluruh
-            saran.</label
-        ><ActionButton
+            ><FormInput v-model="confirmed" type="checkbox" required />Saya
+            telah memeriksa bukti, nilai, dan substansi penilaian.</label
+        >
+        <ActionButton
             type="submit"
             class="mt-4"
-            :disabled="form.processing || !confirmed"
+            :disabled="
+                form.processing ||
+                !confirmed ||
+                (action !== 'approve' && !form.recommendation_ids.length)
+            "
+            >{{
+                form.processing
+                    ? 'Menyimpan…'
+                    : action === 'return_verifier'
+                      ? 'Kembalikan ke Verifikator'
+                      : action === 'return_pic'
+                        ? 'Setujui BSS dan kembalikan ke PIC'
+                        : 'Setujui penilaian'
+            }}</ActionButton
         >
-            {{ form.processing ? 'Menyimpan…' : 'Konfirmasi finalisasi' }}
-        </ActionButton>
         <div
             v-if="Object.keys(form.errors).length"
             role="alert"

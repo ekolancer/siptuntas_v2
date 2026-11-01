@@ -84,6 +84,7 @@ class FindingWorkflow
             $this->access->authorize($user, 'reports.view');
             abort_unless($this->access->coversReport($user, $report->id), 403);
             $finding = $this->insertFinding($user, $report, $data);
+            app(CompletionStatementService::class)->invalidate($report);
             $report->increment('lock_version');
 
             return $finding;
@@ -228,6 +229,7 @@ class FindingWorkflow
 
     private function invalidate(User $user, Finding $finding, string $cause, ?int $causeId, string $reason, bool $clearReview = true): void
     {
+        app(CompletionStatementService::class)->invalidate($finding->report()->firstOrFail());
         if ($finding->current_review_id || $finding->current_finalization_id) {
             DB::table('assessment_invalidations')->insert([
                 'finding_id' => $finding->id, 'invalidated_review_id' => $clearReview ? $finding->current_review_id : null,
@@ -240,6 +242,7 @@ class FindingWorkflow
             $finding->current_review_id = null;
         }
         $finding->business_status = 'BTL';
+        $finding->workflow_stage = $finding->current_submission_id ? 'awaiting_verification' : 'awaiting_evidence';
         $finding->save();
     }
 
@@ -256,7 +259,7 @@ class FindingWorkflow
                 $this->problem('Gunakan tindakan pengalihan inspektorat untuk mengganti penanggung jawab.', 'handling_unit_id');
             }
             $this->invalidate($user, $f, 'finding.corrected', $f->id, $reason);
-            $f->update(['title' => $data['title'], 'description' => $data['description'] ?? null, 'audited_unit_id' => $data['audited_unit_id'], 'effective_baseline_amount' => $amount, 'content_version' => $f->content_version + 1, 'current_submission_id' => null]);
+            $f->update(['title' => $data['title'], 'description' => $data['description'] ?? null, 'audited_unit_id' => $data['audited_unit_id'], 'effective_baseline_amount' => $amount, 'content_version' => $f->content_version + 1, 'current_submission_id' => null, 'workflow_stage' => 'awaiting_evidence']);
             $this->access->authorize($user, 'findings.correct', $f);
             $this->writeRecommendations($user, $f, $data['recommendations'], $reason);
             $this->snapshot($user, $f, $reason);
@@ -335,7 +338,7 @@ class FindingWorkflow
                 $this->problem('Semua saran harus mempunyai hubungan bukti dukung.', 'links');
             }
             $this->invalidate($user, $f, 'evidence.revised', $id, 'Pengajuan bukti versi baru');
-            $f->update(['current_submission_id' => $id]);
+            $f->update(['current_submission_id' => $id, 'workflow_stage' => 'awaiting_verification']);
             $this->audit->record('evidence.submitted', 'finding', $f->id, ['submission_id' => $id, 'revision_no' => $revision]);
         });
     }
@@ -359,6 +362,9 @@ class FindingWorkflow
     public function review(User $user, Finding $finding, array $data): Finding
     {
         return $this->mutate($user, $finding, $data, 'evidence.review', function (Finding $f) use ($user, $data) {
+            if ($f->workflow_stage === 'pic_revision') {
+                $this->problem('PIC harus mengirim bukti perbaikan sebelum verifikasi ulang.');
+            }
             $submission = $this->currentSubmission($f, $data);
             [$recommendations] = $this->completeItems($f, $data['items']);
             $revision = (int) DB::table('review_batches')->where('finding_id', $f->id)->max('revision_no') + 1;
@@ -372,10 +378,19 @@ class FindingWorkflow
                 if ($rec->kind !== 'financial' && isset($item['reviewed_amount']) && $item['reviewed_amount'] !== '') {
                     $this->problem('Review nonkeuangan tidak memakai nominal.', "items.$i.reviewed_amount");
                 }
-                DB::table('review_items')->insert(['review_batch_id' => $id, 'recommendation_id' => $rec->id, 'recommendation_version' => $rec->content_version, 'recommended_status' => $item['recommended_status'], 'reviewed_amount' => $amount, 'review_description' => $item['review_description']]);
+                if (! in_array($item['recommended_status'] ?? '', ['SS', 'BSS'], true) || trim((string) ($item['review_description'] ?? '')) === '') {
+                    $this->problem('Status dan deskripsi verifikasi wajib diisi.', "items.$i.review_description");
+                }
+                if ($item['recommended_status'] === 'BSS' && trim((string) ($item['improvement_guidance'] ?? '')) === '') {
+                    $this->problem('Arahan perbaikan wajib untuk BSS.', "items.$i.improvement_guidance");
+                }
+                if ($item['recommended_status'] === 'SS' && $amount !== null && bccomp($amount, $rec->effective_baseline_amount, 2) !== 0) {
+                    $this->problem('Nilai SS harus memenuhi seluruh acuan.', "items.$i.reviewed_amount");
+                }
+                DB::table('review_items')->insert(['review_batch_id' => $id, 'recommendation_id' => $rec->id, 'recommendation_version' => $rec->content_version, 'recommended_status' => $item['recommended_status'], 'reviewed_amount' => $amount, 'review_description' => $item['review_description'], 'improvement_guidance' => $item['improvement_guidance'] ?? null]);
             }
             $this->invalidate($user, $f, 'review.revised', $id, 'Review versi baru', false);
-            $f->update(['current_review_id' => $id]);
+            $f->update(['current_review_id' => $id, 'workflow_stage' => 'awaiting_validation']);
             $this->audit->record('evidence.reviewed', 'finding', $f->id, ['review_id' => $id, 'revision_no' => $revision]);
         });
     }
@@ -383,58 +398,108 @@ class FindingWorkflow
     /**
      * @param  array<array-key, mixed>  $data
      */
+    private function pendingReview(Finding $f, array $data): \stdClass
+    {
+        $submission = $this->currentSubmission($f, $data);
+        $review = $f->current_review_id ? DB::table('review_batches')->where('id', $f->current_review_id)->where('finding_id', $f->id)->first() : null;
+        if ($f->workflow_stage !== 'awaiting_validation' || ! $review || (string) ($data['review_id'] ?? '') !== (string) $review->id || (string) $review->submission_id !== (string) $submission->id || (int) $review->finding_content_version !== (int) $f->content_version) {
+            $this->problem('Penilaian terbaru yang menunggu validasi wajib digunakan.', 'review_id');
+        }
+
+        return $review;
+    }
+
+    /** @param array<array-key, mixed> $data */
+    private function recordReturn(User $user, Finding $f, array $data, string $destination, ?int $finalizationId = null): void
+    {
+        $reason = $this->reason($data);
+        $ids = array_map('intval', $data['recommendation_ids'] ?? []);
+        $allowed = $f->recommendations()->pluck('id')->all();
+        if (! $ids || count(array_unique($ids)) !== count($ids) || array_diff($ids, $allowed)) {
+            $this->problem('Pilih rekomendasi terdampak yang sah.', 'recommendation_ids');
+        }
+        if ($destination === 'pic') {
+            $bss = DB::table('review_items')->where('review_batch_id', $f->current_review_id)->where('recommended_status', 'BSS')->pluck('recommendation_id')->map(fn ($id) => (int) $id)->all();
+            if (! $bss || array_diff($ids, $bss) || array_diff($bss, $ids)) {
+                $this->problem('Pengembalian PIC harus mencakup seluruh rekomendasi BSS.', 'recommendation_ids');
+            }
+        }
+        $id = DB::table('finding_returns')->insertGetId([
+            'finding_id' => $f->id, 'submission_id' => $f->current_submission_id, 'review_id' => $f->current_review_id,
+            'finalization_id' => $finalizationId, 'destination' => $destination, 'reason' => $reason,
+            'recommendation_ids' => json_encode($ids, JSON_THROW_ON_ERROR), 'actor_id' => $user->id, 'created_at' => now(),
+        ]);
+        $f->update(['workflow_stage' => $destination === 'pic' ? 'pic_revision' : 'verifier_revision']);
+        $this->audit->record('findings.returned', 'finding', $f->id, ['return_id' => $id, 'destination' => $destination, 'recommendation_ids' => $ids], $reason);
+    }
+
+    /** @param array<array-key, mixed> $data */
+    public function returnToVerifier(User $user, Finding $finding, array $data): Finding
+    {
+        return $this->mutate($user, $finding, $data, 'findings.finalize', function (Finding $f) use ($user, $data) {
+            $this->pendingReview($f, $data);
+            $this->recordReturn($user, $f, $data, 'verifier');
+        });
+    }
+
+    /** @param array<array-key, mixed> $data */
     public function finalize(User $user, Finding $finding, array $data): Finding
     {
         return $this->mutate($user, $finding, $data, 'findings.finalize', function (Finding $f) use ($user, $data) {
-            $submission = $this->currentSubmission($f, $data);
-            [$recommendations] = $this->completeItems($f, $data['items']);
-            $review = $f->current_review_id ? DB::table('review_batches')->where('id', $f->current_review_id)->where('finding_id', $f->id)->first() : null;
-            if (! $review || (string) ($data['review_id'] ?? '') !== (string) $review->id || (string) $review->submission_id !== (string) $submission->id || (int) $review->finding_content_version !== (int) $f->content_version) {
-                $this->problem('Review terbaru wajib lengkap sebelum finalisasi.', 'review_id');
+            if (array_key_exists('items', $data) || array_key_exists('final_status', $data) || array_key_exists('recognized_amount', $data)) {
+                $this->problem('Admin menyetujui penilaian Verifikator tanpa menginput status atau nilai terpisah.', 'items');
             }
+            $action = $data['action'] ?? 'approve';
+            if (! in_array($action, ['approve', 'return_pic'], true)) {
+                $this->problem('Tindakan validasi tidak sah.', 'action');
+            }
+            $review = $this->pendingReview($f, $data);
+            $recommendations = $f->recommendations()->get();
             $reviews = DB::table('review_items')->where('review_batch_id', $review->id)->get()->keyBy('recommendation_id');
-            if ($reviews->count() !== $recommendations->count()) {
-                $this->problem('Review seluruh saran belum lengkap.');
+            if ($recommendations->isEmpty() || $reviews->count() !== $recommendations->count()) {
+                $this->problem('Verifikasi seluruh rekomendasi belum lengkap.');
             }
             $sum = '0.00';
+            $allSs = true;
             foreach ($recommendations as $rec) {
+                $item = $reviews->get($rec->id);
+                if (! $item || (int) $item->recommendation_version !== (int) $rec->content_version || ! in_array($item->recommended_status, ['SS', 'BSS'], true) || trim($item->review_description) === '') {
+                    $this->problem('Versi rekomendasi belum diverifikasi dengan lengkap.');
+                }
+                $allSs = $allSs && $item->recommended_status === 'SS';
+                if ($item->recommended_status === 'BSS' && trim((string) $item->improvement_guidance) === '') {
+                    $this->problem('Verifikator harus melengkapi arahan BSS sebelum disetujui.');
+                }
                 if ($rec->kind === 'financial') {
                     $sum = bcadd($sum, $rec->effective_baseline_amount, 2);
+                    $amount = self::amount($item->reviewed_amount);
+                    if (bccomp($amount, $rec->effective_baseline_amount, 2) > 0 || ($item->recommended_status === 'SS' && bccomp($amount, $rec->effective_baseline_amount, 2) !== 0)) {
+                        $this->problem('Nilai Verifikator tidak memenuhi ketentuan status rekomendasi.');
+                    }
+                } elseif ($item->reviewed_amount !== null) {
+                    $this->problem('Rekomendasi nonkeuangan tidak memakai nominal.');
                 }
             }
             if ($f->effective_baseline_amount !== null && bccomp($sum, $f->effective_baseline_amount, 2) !== 0) {
-                $this->problem('Alokasi saran belum direkonsiliasi dengan nilai temuan.');
+                $this->problem('Alokasi rekomendasi belum direkonsiliasi dengan nilai temuan.');
+            }
+            if (! $allSs && $action !== 'return_pic') {
+                $this->problem('Setujui BSS sekaligus kembalikan ke PIC untuk perbaikan.', 'action');
+            }
+            if ($allSs && $action === 'return_pic') {
+                $this->problem('Tidak ada rekomendasi BSS untuk dikembalikan ke PIC.', 'action');
             }
             $revision = (int) DB::table('finalization_batches')->where('finding_id', $f->id)->max('revision_no') + 1;
-            $assignment = $this->access->assignment($user);
-            $id = DB::table('finalization_batches')->insertGetId(['finding_id' => $f->id, 'review_batch_id' => $review->id, 'finding_content_version' => $f->content_version, 'revision_no' => $revision, 'finalized_by' => $user->id, 'finalized_at' => now(), 'assignment_snapshot' => json_encode($assignment, JSON_THROW_ON_ERROR), 'request_id' => request()->attributes->get('request_id') ?? (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
-            $allSs = true;
-            foreach ($data['items'] as $i => $item) {
-                $rec = $recommendations[$item['recommendation_id']];
-                $reviewItem = $reviews->get($rec->id);
-                if (! $reviewItem || (int) $reviewItem->recommendation_version !== (int) $rec->content_version) {
-                    $this->problem('Versi saran belum direview.');
-                }
-                $isSs = $item['final_status'] === 'SS';
-                $allSs = $allSs && $isSs;
-                $amount = null;
-                $source = 'not_applicable';
-                if ($rec->kind === 'financial') {
-                    $amount = $isSs ? self::amount($reviewItem->reviewed_amount) : self::amount($item['recognized_amount'] ?? null, "items.$i.recognized_amount");
-                    $source = $isSs ? 'review' : 'manual';
-                    if (bccomp($amount, $rec->effective_baseline_amount, 2) > 0 || ($isSs && bccomp($amount, $rec->effective_baseline_amount, 2) !== 0)) {
-                        $this->problem('Nilai SS harus memenuhi seluruh acuan; nilai diakui tidak boleh melebihi acuan.', "items.$i.recognized_amount");
-                    }
-                } elseif (isset($item['recognized_amount']) && $item['recognized_amount'] !== '') {
-                    $this->problem('Final nonkeuangan tidak memakai nominal.', "items.$i.recognized_amount");
-                }
-                DB::table('finalization_items')->insert(['finalization_batch_id' => $id, 'review_item_id' => $reviewItem->id, 'recommendation_id' => $rec->id, 'recommendation_version' => $rec->content_version, 'final_status' => $item['final_status'], 'recognized_amount' => $amount, 'amount_source' => $source, 'verification_description' => $item['verification_description']]);
+            $id = DB::table('finalization_batches')->insertGetId(['finding_id' => $f->id, 'review_batch_id' => $review->id, 'finding_content_version' => $f->content_version, 'revision_no' => $revision, 'finalized_by' => $user->id, 'finalized_at' => now(), 'assignment_snapshot' => json_encode($this->access->assignment($user), JSON_THROW_ON_ERROR), 'request_id' => request()->attributes->get('request_id') ?? (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
+            foreach ($recommendations as $rec) {
+                $item = $reviews->get($rec->id);
+                DB::table('finalization_items')->insert(['finalization_batch_id' => $id, 'review_item_id' => $item->id, 'recommendation_id' => $rec->id, 'recommendation_version' => $rec->content_version, 'final_status' => $item->recommended_status, 'recognized_amount' => $rec->kind === 'financial' ? self::amount($item->reviewed_amount) : null, 'amount_source' => $rec->kind === 'financial' ? 'review' : 'not_applicable', 'verification_description' => $item->review_description]);
             }
-            if ($f->current_finalization_id) {
-                $this->invalidate($user, $f, 'finalization.replaced', $id, 'Keputusan final versi baru', false);
+            $f->update(['current_finalization_id' => $id, 'business_status' => $allSs ? 'SS' : 'BSS', 'workflow_stage' => $allSs ? 'completed' : 'pic_revision']);
+            if ($action === 'return_pic') {
+                $this->recordReturn($user, $f, $data, 'pic', $id);
             }
-            $f->update(['current_finalization_id' => $id, 'business_status' => $allSs ? 'SS' : 'BSS']);
-            $this->audit->record('findings.finalized', 'finding', $f->id, ['finalization_id' => $id, 'business_status' => $f->business_status]);
+            $this->audit->record('findings.finalized', 'finding', $f->id, ['finalization_id' => $id, 'business_status' => $f->business_status, 'decision_source' => 'verifier']);
         });
     }
 
@@ -478,8 +543,8 @@ class FindingWorkflow
     {
         DB::transaction(function () use ($user, $report, $data, $reopen) {
             $permission = $reopen ? 'reports.reopen' : 'reports.close';
-            $this->access->authorize($user, $permission);
             $report = $this->lockReport($report->id, $data['lock_version'], true);
+            $this->access->authorize($user, $permission);
             abort_unless($this->access->coversReport($user, $report->id), 403);
             $reason = $this->reason($data);
             if ($report->lifecycle_status !== ($reopen ? 'closed' : 'open')) {
@@ -495,6 +560,11 @@ class FindingWorkflow
             }
             if (! $reopen && ! $findings->every(fn (Finding $f) => $this->isComplete($f))) {
                 $this->problem('Seluruh temuan harus mempunyai final SS yang berlaku.');
+            }
+            if ($reopen) {
+                app(CompletionStatementService::class)->invalidate($report);
+            } else {
+                app(CompletionStatementService::class)->assertCurrent($report);
             }
             $eventId = DB::table('report_lifecycle_events')->insertGetId(['audit_report_id' => $report->id, 'action' => $reopen ? 'reopened' : 'closed', 'from_status' => $report->lifecycle_status, 'to_status' => $reopen ? 'open' : 'closed', 'actor_id' => $user->id, 'reason' => $reason, 'report_version' => $report->lock_version, 'request_id' => request()->attributes->get('request_id') ?? (string) Str::uuid(), 'created_at' => now()]);
             foreach ($findings as $finding) {
@@ -516,8 +586,8 @@ class FindingWorkflow
     public function correctReport(User $user, AuditReport $report, array $data): void
     {
         DB::transaction(function () use ($user, $report, $data) {
-            $this->access->authorize($user, 'reports.correct');
             $report = $this->lockReport($report->id, $data['lock_version']);
+            $this->access->authorize($user, 'reports.correct');
             abort_unless($this->access->coversReport($user, $report->id), 403);
             $reason = $this->reason($data);
             $normalized = self::normalizedTitle($data['title']);
@@ -526,7 +596,7 @@ class FindingWorkflow
             }
             foreach ($report->findings()->whereNull('archived_at')->orderBy('id')->lockForUpdate()->get() as $finding) {
                 $this->invalidate($user, $finding, 'report.corrected', $report->id, $reason);
-                $finding->update(['content_version' => $finding->content_version + 1, 'lock_version' => $finding->lock_version + 1, 'current_submission_id' => null]);
+                $finding->update(['content_version' => $finding->content_version + 1, 'lock_version' => $finding->lock_version + 1, 'current_submission_id' => null, 'workflow_stage' => 'awaiting_evidence']);
                 $this->snapshot($user, $finding, $reason);
             }
             $before = $report->only(['title', 'report_date', 'report_number', 'issuer']);

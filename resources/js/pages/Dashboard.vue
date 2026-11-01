@@ -9,6 +9,7 @@ import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
 import { money, useAccess } from '@/composables/useAccess';
 withDefaults(
     defineProps<{
+        accessPending?: boolean;
         summary?: {
             reports: number;
             findings: number;
@@ -28,13 +29,19 @@ withDefaults(
             unit_name: string;
         }[];
     }>(),
-    { sources: () => [], recentFindings: () => [] },
+    { accessPending: false, sources: () => [], recentFindings: () => [] },
 );
 const { can } = useAccess();
 </script>
 <template>
     <Page
-        :title="summary ? 'Dashboard tindak lanjut' : 'Dashboard administrasi'"
+        :title="
+            accessPending
+                ? 'Dashboard akun'
+                : summary
+                  ? 'Dashboard tindak lanjut'
+                  : 'Dashboard administrasi'
+        "
         description="Ringkasan data sesuai permission dan cakupan penugasan Anda."
         ><template #actions
             ><ActionButton variant="primary" as-child v-if="can('reports.view')"
@@ -42,6 +49,18 @@ const { can } = useAccess();
                     >Buka laporan pemeriksaan</Link
                 ></ActionButton
             ></template
+        ><ContentSection
+            v-if="accessPending"
+            title="Penugasan akses belum tersedia"
+        >
+            <p class="sip-tuntas-muted">
+                Akun Anda berhasil masuk. Pengelola akses perlu menetapkan peran
+                dan cakupan penugasan aktif sebelum Anda dapat menggunakan
+                laporan, temuan, atau menu kerja lainnya.
+            </p>
+            <p class="sip-tuntas-muted mt-2">
+                Hubungi pengelola akses untuk mengaktifkan penugasan akun Anda.
+            </p> </ContentSection
         ><template v-if="summary"
             ><div class="sip-tuntas-stats">
                 <StatItem label="Laporan terlihat" :value="summary.reports" />
@@ -97,7 +116,7 @@ const { can } = useAccess();
                     <th scope="col">Temuan dan laporan</th>
                     <th scope="col">Sumber</th>
                     <th scope="col">Unit diperiksa</th>
-                    <th scope="col">Status</th>
+                    <th scope="col">Status Rekomendasi</th>
                 </template>
                 <tr v-for="item in recentFindings" :key="item.id">
                     <td>
@@ -122,7 +141,10 @@ const { can } = useAccess();
                 </tr>
             </DataTable>
         </ContentSection>
-        <ContentSection v-if="!can('findings.view')" title="Ruang kerja Anda">
+        <ContentSection
+            v-if="!accessPending && !can('findings.view')"
+            title="Ruang kerja Anda"
+        >
             <p class="sip-tuntas-muted">
                 Gunakan menu yang tersedia untuk mengelola akun, master
                 organisasi, atau konfigurasi sesuai kewenangan Anda.

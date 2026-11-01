@@ -5,19 +5,23 @@ namespace App\Http\Controllers;
 use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Services\AccessService;
+use App\Services\AuditService;
+use App\Services\CompletionStatementService;
 use App\Services\FindingWorkflow;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    public function __construct(private AccessService $access, private FindingWorkflow $workflow) {}
+    public function __construct(private AccessService $access, private FindingWorkflow $workflow, private CompletionStatementService $statements) {}
 
     /** @return array<string, array<mixed>> */
     public static function findingRules(string $prefix = ''): array
@@ -110,11 +114,47 @@ class ReportController extends Controller
             $financialSummary = null;
         }
 
+        $allComplete = $covers && $visible->isNotEmpty() && $visible->every(fn (Finding $f) => $this->workflow->isComplete($f));
+        $statement = $covers ? $this->statements->current($report) : null;
+        $statementHistory = $covers && $this->access->permissionAllowed($request->user(), 'reports.statement_view')
+            ? DB::table('completion_statements as s')->join('file_assets as a', 'a.id', '=', 's.file_asset_id')->where('s.audit_report_id', $report->id)->orderByDesc('s.id')->get(['s.id', 's.uploaded_at', 's.uploaded_by', 's.invalidated_at', 'a.original_name'])->map(function ($item) use ($statement) {
+                $item->is_current = $statement && $statement->id === $item->id;
+
+                return $item;
+            }) : [];
+
         return Inertia::render('Reports/Show', [
             'report' => $payload, 'financialSummary' => $financialSummary, 'covers_report' => $covers,
-            'eligible' => $covers ? ($report->lifecycle_status === 'open' && $visible->isNotEmpty() && $visible->every(fn (Finding $f) => $this->workflow->isComplete($f))) : null,
+            'eligible' => $covers ? ($report->lifecycle_status === 'open' && $allComplete && $statement !== null) : null,
+            'all_complete' => $allComplete, 'statement_current' => $statement !== null, 'statements' => $statementHistory,
             'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get(),
         ]);
+    }
+
+    public function uploadStatement(Request $request, AuditReport $report): RedirectResponse
+    {
+        $this->access->authorize($request->user(), 'reports.statement_upload');
+        abort_unless($this->access->coversReport($request->user(), $report->id), 403);
+        $data = $request->validate([
+            'lock_version' => ['required', 'integer', 'min:0'],
+            'statement' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+        ]);
+        $this->statements->upload($request->user(), $report, (int) $data['lock_version'], $request->file('statement'));
+
+        return back()->with('success', 'Surat Pernyataan Tuntas tersimpan untuk kondisi penyelesaian laporan saat ini.');
+    }
+
+    public function downloadStatement(Request $request, AuditReport $report, int $statement): StreamedResponse
+    {
+        $this->access->authorize($request->user(), 'reports.statement_view');
+        abort_unless($this->access->coversReport($request->user(), $report->id), 403);
+        $record = DB::table('completion_statements')->where('id', $statement)->where('audit_report_id', $report->id)->first();
+        abort_unless($record !== null, 404);
+        $asset = DB::table('file_assets')->where('id', $record->file_asset_id)->first();
+        abort_unless($asset && $asset->scan_status === 'validated' && Storage::disk($asset->storage_disk)->exists($asset->storage_key), 404);
+        app(AuditService::class)->record('reports.statement_downloaded', 'audit_report', $report->id, ['statement_id' => $record->id]);
+
+        return Storage::disk($asset->storage_disk)->download($asset->storage_key, $asset->original_name, ['X-Content-Type-Options' => 'nosniff']);
     }
 
     public function close(Request $request, AuditReport $report): RedirectResponse

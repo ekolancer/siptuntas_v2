@@ -1,15 +1,20 @@
 # Flowchart proses bisnis temuan APIP
 
-> **Jenis dokumen:** Flowchart proses bisnis  
-> **Versi:** 2.0  
-> **Status:** Alur target disepakati pengguna; belum diterapkan pada aplikasi  
-> **Pemilik:** [TBD: penanggung jawab proses bisnis]  
-> **Terakhir diperbarui:** 1 November 2026  
+> **Jenis dokumen:** Flowchart proses bisnis
+>
+> **Versi:** 2.0
+>
+> **Status:** Diterapkan pada kode; hasil dan batas validasi tercatat pada dokumen 07
+>
+> **Pemilik:** [TBD: penanggung jawab proses bisnis]
+>
+> **Terakhir diperbarui:** 1 November 2026
+>
 > **Dokumen terkait:** [Rencana perbaikan](06-rencana-perbaikan-alur-temuan.md), [Spesifikasi awal](01-spesifikasi-kebutuhan.md), [Matriks akses awal](03-matriks-akses-dan-transisi.md)
 
 APIP adalah Aparat Pengawasan Intern Pemerintah. Alur dimulai saat hasil pemeriksaan dicatat di SIP-TUNTAS. Satu laporan memiliki banyak temuan dan satu temuan memiliki banyak rekomendasi. Penyelesaian setiap temuan berjalan sendiri; penutupan dilakukan pada tingkat laporan.
 
-Dokumen ini menggantikan flowchart versi 1 untuk alur target. Sebutan **Auditor dibakukan menjadi Verifikator**, yaitu satu peran yang sama. Dokumen rancangan awal dan kode masih menggambarkan sebagian perilaku lama; perbedaannya dicatat dalam rencana perbaikan.
+Dokumen ini menggantikan flowchart versi 1 untuk alur target. Sebutan **Auditor dibakukan menjadi Verifikator**, yaitu satu peran yang sama. Dokumen rancangan awal dipertahankan sebagai riwayat; perubahan dan hasil implementasi dicatat dalam rencana perbaikan serta laporan validasi.
 
 ## 1. Alur utama
 
@@ -49,17 +54,17 @@ Admin tidak menginput status atau nominal keputusan kedua. Persetujuan Admin men
 
 ## 2. Status dan input wajib
 
-| Elemen | Aturan target |
-|---|---|
-| Status Rekomendasi resmi | Berasal dari penilaian Verifikator yang disetujui Admin. Usulan belum disetujui tidak menjadi status resmi. |
-| Kolom status daftar temuan | Hanya satu kolom bernama **Status Rekomendasi**. Pada baris temuan, tampilkan agregasi seluruh rekomendasi aktif. |
-| Agregasi temuan | SS jika seluruh rekomendasi memiliki persetujuan SS berlaku; BSS jika penilaian lengkap yang disetujui memuat BSS; BTL jika belum ada penilaian lengkap yang disetujui dan berlaku. |
-| Tahap proses | Terpisah dari status resmi, misalnya Menunggu Verifikator, Menunggu Validasi Admin, Perbaikan Verifikator, Perbaikan PIC, atau Selesai. Tampilkan sebagai informasi proses, bukan kolom status keputusan tambahan. |
-| Usulan status | Verifikator wajib memilih SS atau BSS untuk setiap rekomendasi. |
-| Nilai | Wajib pada rekomendasi keuangan; dilarang pada nonkeuangan. Nilai SS harus sama dengan acuan; nilai BSS antara nol dan acuan. Nilai yang disetujui menjadi nilai diakui resmi. |
-| Deskripsi verifikasi | Wajib pada seluruh rekomendasi; menjelaskan dasar penilaian terhadap bukti. |
-| Saran/arah perbaikan | Wajib ketika BSS. Disimpan terpisah dari teks rekomendasi pemeriksaan asli. |
-| Pengembalian | Tujuan, alasan, rekomendasi terdampak, pelaksana, dan waktu wajib tercatat. |
+| Elemen                     | Aturan target                                                                                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Status Rekomendasi resmi   | Berasal dari penilaian Verifikator yang disetujui Admin. Usulan belum disetujui tidak menjadi status resmi.                                                                                                        |
+| Kolom status daftar temuan | Hanya satu kolom bernama **Status Rekomendasi**. Pada baris temuan, tampilkan agregasi seluruh rekomendasi aktif.                                                                                                  |
+| Agregasi temuan            | SS jika seluruh rekomendasi memiliki persetujuan SS berlaku; BSS jika penilaian lengkap yang disetujui memuat BSS; BTL jika belum ada penilaian lengkap yang disetujui dan berlaku.                                |
+| Tahap proses               | Terpisah dari status resmi, misalnya Menunggu Verifikator, Menunggu Validasi Admin, Perbaikan Verifikator, Perbaikan PIC, atau Selesai. Tampilkan sebagai informasi proses, bukan kolom status keputusan tambahan. |
+| Usulan status              | Verifikator wajib memilih SS atau BSS untuk setiap rekomendasi.                                                                                                                                                    |
+| Nilai                      | Wajib pada rekomendasi keuangan; dilarang pada nonkeuangan. Nilai SS harus sama dengan acuan; nilai BSS antara nol dan acuan. Nilai yang disetujui menjadi nilai diakui resmi.                                     |
+| Deskripsi verifikasi       | Wajib pada seluruh rekomendasi; menjelaskan dasar penilaian terhadap bukti.                                                                                                                                        |
+| Saran/arah perbaikan       | Wajib ketika BSS. Disimpan terpisah dari teks rekomendasi pemeriksaan asli.                                                                                                                                        |
+| Pengembalian               | Tujuan, alasan, rekomendasi terdampak, pelaksana, dan waktu wajib tercatat.                                                                                                                                        |
 
 **BTL** berarti belum ditindaklanjuti sebagai status awal. Dalam aplikasi, BTL juga digunakan ketika penilaian resmi tidak lagi berlaku, sehingga tidak selalu berarti belum pernah ada pengajuan. **BSS** berarti belum sesuai dan **SS** berarti sesuai. Nilai sisa nol tidak otomatis berarti SS.
 
@@ -67,10 +72,10 @@ Pengajuan mengisi seluruh rekomendasi aktif tepat satu kali dan menghubungkan se
 
 ## 3. Dua jalur pengembalian
 
-| Kondisi | Tindakan Admin | Hasil |
-|---|---|---|
+| Kondisi                                                 | Tindakan Admin                                                                  | Hasil                                                                                                                       |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Usulan status, nilai, atau deskripsi tidak sesuai bukti | Kembalikan ke Verifikator dengan alasan wajib dan daftar rekomendasi terdampak. | Tidak menerbitkan persetujuan baru. Verifikator memperbaiki penilaian atas bukti yang sama, lalu mengajukan ulang ke Admin. |
-| Penilaian BSS sudah sesuai dengan bukti | Setujui BSS, lalu kembalikan ke PIC dengan arahan perbaikan. | BSS menjadi status resmi; PIC memperbaiki tindak lanjut dan mengirim bukti versi baru. |
+| Penilaian BSS sudah sesuai dengan bukti                 | Setujui BSS, lalu kembalikan ke PIC dengan arahan perbaikan.                    | BSS menjadi status resmi; PIC memperbaiki tindak lanjut dan mengirim bukti versi baru.                                      |
 
 Pengembalian ke PIC tidak melewati Verifikator: bukti baru selalu melalui verifikasi dan validasi Admin kembali. Untuk temuan campuran SS/BSS, arahan menunjuk rekomendasi yang perlu diperbaiki. Cakupan pengajuan tetap satu kumpulan lengkap seluruh rekomendasi per temuan, mengikuti mekanisme proyek saat ini.
 
@@ -106,18 +111,20 @@ Surat Pernyataan Tuntas terikat pada versi kondisi penyelesaian laporan, bukan s
 
 ## 5. Pelaksana
 
-| Peran | Tanggung jawab |
-|---|---|
-| Admin | Mencatat laporan/temuan, koreksi, pengalihan, memvalidasi penilaian, dan mengembalikan ke Verifikator atau PIC. |
-| PIC, penanggung jawab tindak lanjut | Melaksanakan tindak lanjut, mengajukan bukti, dan memperbaiki bukti. |
-| Verifikator | Menilai bukti; mengisi usulan SS/BSS, nilai keuangan, deskripsi, dan arahan BSS; memperbaiki penilaian yang dikembalikan. |
-| IRTAMA | Mengunggah Pernyataan Tuntas dan membuka kembali laporan sesuai kewenangan. |
-| Sekretariat | Memeriksa syarat dan menutup laporan. |
+| Peran                               | Tanggung jawab                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Admin                               | Mencatat laporan/temuan, koreksi, pengalihan, memvalidasi penilaian, dan mengembalikan ke Verifikator atau PIC.           |
+| PIC, penanggung jawab tindak lanjut | Melaksanakan tindak lanjut, mengajukan bukti, dan memperbaiki bukti.                                                      |
+| Verifikator                         | Menilai bukti; mengisi usulan SS/BSS, nilai keuangan, deskripsi, dan arahan BSS; memperbaiki penilaian yang dikembalikan. |
+| IRTAMA                              | Mengunggah Pernyataan Tuntas dan membuka kembali laporan sesuai kewenangan.                                               |
+| Sekretariat                         | Memeriksa syarat dan menutup laporan.                                                                                     |
 
 Permission dan cakupan penugasan tetap diperiksa di backend pada setiap tindakan. Pembakuan nama Auditor menjadi Verifikator tidak menciptakan peran tambahan.
 
-## 6. Batas implementasi
+## 6. Implementasi dan validasi
 
-Per 1 November 2026, kode masih memungkinkan Admin memilih final SS/BSS dan nominal BSS secara terpisah. Belum ada tindakan pengembalian terstruktur atau syarat surat Pernyataan Tuntas untuk close. Nama role awal masih Auditor. Perubahan target di atas memerlukan implementasi sesuai [rencana perbaikan](06-rencana-perbaikan-alur-temuan.md).
+Per 1 November 2026, persetujuan Admin mengambil status/nilai penilaian Verifikator; kedua tujuan pengembalian tersedia dan penutupan mensyaratkan surat yang berlaku. Nama tampilan peran dibakukan menjadi Verifikator; kode internal `auditor` dipertahankan agar penugasan lama tetap kompatibel.
+
+Tiga migration tambahan diperlukan pada instalasi yang sudah berjalan. Penerapan ke database utama belum dilakukan dalam pekerjaan ini. Bukti pengujian dan batas validasi tersedia pada [laporan validasi implementasi](07-validasi-alur-temuan.md).
 
 Dasar pemeriksaan implementasi lama: [FindingWorkflow](../../app/Services/FindingWorkflow.php), [FindingController](../../app/Http/Controllers/FindingController.php), [ReportController](../../app/Http/Controllers/ReportController.php), [EvidenceController](../../app/Http/Controllers/EvidenceController.php), [katalog permission](../../config/sip-tuntas/permissions.json), dan [schema](../../database/migrations/2026_10_27_000001_create_sidilan_schema.php).

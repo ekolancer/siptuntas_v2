@@ -3,7 +3,7 @@ import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { computed, ref } from 'vue';
-import { router, useForm } from '@inertiajs/vue3';
+import { router, useForm, useHttp } from '@inertiajs/vue3';
 import Page from '@/components/sip-tuntas/Page.vue';
 import FormField from '@/components/sip-tuntas/FormField.vue';
 import ModalDialog from '@/components/sip-tuntas/ModalDialog.vue';
@@ -92,6 +92,9 @@ const target = ref<Row | null>(null);
 const details = ref<Row | null>(null);
 const detailDialog = ref<InstanceType<typeof ModalDialog>>();
 const form = useForm<Record<string, Value>>({});
+const confirmation = useHttp({ password: '' });
+const confirmationError = ref('');
+let actionGeneration = 0;
 const action = useForm({
     permissions: [] as number[],
     role_id: '',
@@ -182,11 +185,22 @@ function save() {
         );
     else form.transform((data) => data).post(props.baseUrl, opts);
 }
+function clearConfirmation() {
+    actionGeneration++;
+    confirmation.cancel();
+    confirmation.resetAndClearErrors();
+    confirmationError.value = '';
+}
 function openAction(name: string, row: Row) {
+    clearConfirmation();
     activeAction.value = name;
     target.value = row;
     action.reset();
     action.clearErrors();
+    confirmation.resetAndClearErrors();
+    confirmationError.value = '';
+    action.scope_type = 'global';
+    action.scope_unit_id = '';
     if (name === 'permissions') {
         const ids = row.permission_ids ?? row.permissions;
         action.permissions = Array.isArray(ids)
@@ -199,8 +213,25 @@ function openAction(name: string, row: Row) {
     }
     actionDialog.value?.showModal();
 }
-function submitAction() {
-    if (!target.value) return;
+async function submitAction() {
+    if (!target.value || action.processing || confirmation.processing) return;
+    const generation = actionGeneration;
+    if (activeAction.value === 'access') {
+        confirmationError.value = '';
+        try {
+            await confirmation.post('/user/confirm-password');
+        } catch {
+            if (generation !== actionGeneration) return;
+            confirmationError.value =
+                confirmation.errors.password ||
+                'Konfirmasi password gagal. Periksa password dan coba kembali.';
+            return;
+        } finally {
+            confirmation.password = '';
+        }
+        if (generation !== actionGeneration) return;
+        if (action.scope_type === 'global') action.scope_unit_id = '';
+    }
     const id = target.value.id;
     const opts = {
         preserveScroll: true,
@@ -541,6 +572,7 @@ const actionTitles: Record<string, string> = {
         </ModalDialog>
         <ModalDialog
             ref="actionDialog"
+            @close="clearConfirmation"
             :title="actionTitles[activeAction] ?? 'Tindakan'"
             :description="
                 String(target?.name ?? target?.title ?? 'Data #' + target?.id)
@@ -616,7 +648,7 @@ const actionTitles: Record<string, string> = {
                         ><FormSelect
                             v-bind="controlAttrs"
                             v-model="action.scope_type"
-                            @change="action.scope_unit_id = ''"
+                            @update:model-value="action.scope_unit_id = ''"
                         >
                             <option value="global">Global</option>
                             <option value="audited_eselon1">
@@ -653,10 +685,27 @@ const actionTitles: Record<string, string> = {
                             </option>
                         </FormSelect>
                     </FormField>
+                    <FormField
+                        id="access-confirm-password"
+                        label="Password Anda sebagai pengelola akses"
+                        class="wide"
+                        required
+                        :error="confirmationError"
+                        v-slot="{ controlAttrs }"
+                    >
+                        <FormInput
+                            v-bind="controlAttrs"
+                            v-model="confirmation.password"
+                            type="password"
+                            required
+                            autocomplete="current-password"
+                        />
+                    </FormField>
                     <p class="sip-tuntas-notice wide">
-                        Penugasan baru menggantikan satu penugasan aktif
-                        sebelumnya. Server memvalidasi tingkat dan klasifikasi
-                        unit.
+                        Konfirmasikan password akun Anda untuk menyimpan akses
+                        pengguna ini. Penugasan baru menggantikan satu penugasan
+                        aktif sebelumnya. Server memvalidasi tingkat dan
+                        klasifikasi unit.
                     </p>
                 </div>
                 <div
@@ -735,7 +784,7 @@ const actionTitles: Record<string, string> = {
                     <ActionButton
                         variant="primary"
                         type="submit"
-                        :disabled="action.processing"
+                        :disabled="action.processing || confirmation.processing"
                     >
                         Konfirmasi</ActionButton
                     ><ActionButton

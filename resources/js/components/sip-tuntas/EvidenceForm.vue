@@ -2,7 +2,7 @@
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import EvidenceLinkFields from './EvidenceLinkFields.vue';
 import type { Finding } from './domain';
 import ActionButton from './ActionButton.vue';
 const props = defineProps<{ finding: Finding }>();
@@ -23,15 +23,12 @@ const form = useForm({
     file_descriptions: [] as string[],
     file_recommendation_ids: [] as number[][],
 });
-const evidenceLinks = computed(() => form.links);
 function files(event: Event) {
     form.files = Array.from((event.target as HTMLInputElement).files ?? []);
     form.file_descriptions = form.files.map(() => '');
     form.file_recommendation_ids = form.files.map(() => []);
 }
 function submit() {
-    form.lock_version = props.finding.lock_version;
-    form.content_version = props.finding.content_version;
     form.post('/findings/' + props.finding.id + '/evidence', {
         forceFormData: true,
         preserveScroll: true,
@@ -129,55 +126,14 @@ function submit() {
                 </fieldset>
             </div>
         </fieldset>
-        <template
-            v-for="(evidenceLink, linkIndex) in evidenceLinks"
-            :key="linkIndex"
-        >
-        <div class="sip-tuntas-item">
-            <div class="sip-tuntas-form-grid">
-                <div class="sip-tuntas-field">
-                    <label :for="'evidence-url' + linkIndex"
-                        >Tautan bukti {{ linkIndex + 1 }}</label
-                    ><FormInput
-                        :id="'evidence-url' + linkIndex"
-                        v-model="evidenceLink.url"
-                        type="url"
-                        required
-                        placeholder="https://"
-                    />
-                </div>
-                <div class="sip-tuntas-field">
-                    <label :for="'link-description' + linkIndex"
-                        >Deskripsi tautan</label
-                    ><FormInput
-                        :id="'link-description' + linkIndex"
-                        v-model="evidenceLink.description"
-                        required
-                    />
-                </div>
-            </div>
-            <fieldset class="mt-3">
-                <legend class="sip-tuntas-label">Saran yang didukung</legend>
-                <label
-                    v-for="(rec, i) in finding.recommendations"
-                    :key="rec.id"
-                    class="sip-tuntas-check"
-                    ><FormInput
-                        v-model="evidenceLink.recommendation_ids"
-                        type="checkbox"
-                        :value="rec.id"
-                    />Saran {{ i + 1 }}: {{ rec.content }}</label
-                >
-            </fieldset>
-            <ActionButton
-                type="button"
-                class="sip-tuntas-button secondary"
-                @click="form.links.splice(linkIndex, 1)"
-            >
-                Hapus tautan {{ linkIndex + 1 }}
-            </ActionButton>
-        </div>
-        </template>
+        <EvidenceLinkFields
+            v-for="(_, index) in form.links"
+            :key="index"
+            v-model="form.links[index]"
+            :index="index"
+            :recommendations="finding.recommendations"
+            @remove="form.links.splice(index, 1)"
+        />
         <div class="sip-tuntas-actions mt-4">
             <ActionButton
                 type="button"

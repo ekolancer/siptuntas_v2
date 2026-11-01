@@ -1,5 +1,7 @@
 # SIP-TUNTAS: ERD dan Kamus Data
 
+> **Perubahan alur 1 November 2026:** Untuk peran Verifikator, persetujuan Admin, pengembalian, dan Pernyataan Tuntas, gunakan [flowchart v2](05-flowchart-temuan-apip.md) dan [rencana perubahan](06-rencana-perbaikan-alur-temuan.md). Bagian terkait dalam dokumen awal ini bersifat historis; kontrak baru dan hasil pemeriksaan tersedia pada [validasi implementasi](07-validasi-alur-temuan.md).
+
 Versi 1.0 | 27 Oktober 2026 | Status: rancangan teknis U berdasarkan keputusan K pada dokumen 01.
 
 Dokumen ini merupakan model logis untuk ditinjau sebelum migration dibuat. Nama tabel/kolom dan pilihan ID adalah usulan teknis. Seluruh tabel tanpa prefix. Diagram dibagi per hubungan agar dapat dibaca tanpa satu gambar yang terlalu besar.

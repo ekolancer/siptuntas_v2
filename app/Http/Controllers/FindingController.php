@@ -79,6 +79,11 @@ class FindingController extends Controller
             'reviews' => $canReview ? DB::table('review_batches')->where('finding_id', $finding->id)->orderByDesc('revision_no')->get()->map(fn ($b) => $this->batch('review_batches', $b->id, 'review_items', 'review_batch_id')) : [],
             'finalizations' => $canFinal ? DB::table('finalization_batches')->where('finding_id', $finding->id)->orderByDesc('revision_no')->get()->map(fn ($b) => $this->batch('finalization_batches', $b->id, 'finalization_items', 'finalization_batch_id')) : [],
             'invalidations' => DB::table('assessment_invalidations')->where('finding_id', $finding->id)->orderByDesc('id')->get(),
+            'returns' => DB::table('finding_returns')->where('finding_id', $finding->id)->orderByDesc('id')->get()->map(function ($row) {
+                $row->recommendation_ids = json_decode($row->recommendation_ids, true);
+
+                return $row;
+            }),
             'assignments' => DB::table('finding_assignment_histories')->where('finding_id', $finding->id)->orderByDesc('id')->get(),
         ];
         foreach ($history['versions'] as $version) {
@@ -111,6 +116,7 @@ class FindingController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:200'], 'items.*.recommendation_id' => ['required', 'integer', 'distinct'],
             'items.*.recommended_status' => ['required', Rule::in(['SS', 'BSS'])], 'items.*.reviewed_amount' => ['nullable', 'string', 'max:32'],
             'items.*.review_description' => ['required', 'string', 'max:20000'],
+            'items.*.improvement_guidance' => ['nullable', 'string', 'max:20000'],
         ]);
         $this->workflow->review($request->user(), $finding, $data);
 
@@ -121,12 +127,27 @@ class FindingController extends Controller
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'], 'content_version' => ['required', 'integer', 'min:1'], 'submission_id' => ['required', 'integer'], 'review_id' => ['required', 'integer'],
-            'items' => ['required', 'array', 'min:1', 'max:200'], 'items.*.recommendation_id' => ['required', 'integer', 'distinct'],
-            'items.*.final_status' => ['required', Rule::in(['SS', 'BSS'])], 'items.*.recognized_amount' => ['nullable', 'string', 'max:32'],
-            'items.*.verification_description' => ['required', 'string', 'max:20000'],
+            'items' => ['prohibited'], 'final_status' => ['prohibited'], 'recognized_amount' => ['prohibited'],
+            'action' => ['required', Rule::in(['approve', 'return_pic'])],
+            'reason' => ['required_if:action,return_pic', 'nullable', 'string', 'max:2000'],
+            'recommendation_ids' => ['exclude_unless:action,return_pic', 'required', 'array', 'min:1'],
+            'recommendation_ids.*' => ['required', 'integer', 'distinct'],
         ]);
         $this->workflow->finalize($request->user(), $finding, $data);
 
-        return back()->with('success', 'Keputusan final berhasil dicatat.');
+        return back()->with('success', 'Penilaian Verifikator disetujui.');
+    }
+
+    public function returnToVerifier(Request $request, Finding $finding): RedirectResponse
+    {
+        $data = $request->validate([
+            'lock_version' => ['required', 'integer', 'min:0'], 'content_version' => ['required', 'integer', 'min:1'],
+            'submission_id' => ['required', 'integer'], 'review_id' => ['required', 'integer'],
+            'reason' => ['required', 'string', 'max:2000'],
+            'recommendation_ids' => ['required', 'array', 'min:1'], 'recommendation_ids.*' => ['required', 'integer', 'distinct'],
+        ]);
+        $this->workflow->returnToVerifier($request->user(), $finding, $data);
+
+        return back()->with('success', 'Penilaian dikembalikan ke Verifikator.');
     }
 }

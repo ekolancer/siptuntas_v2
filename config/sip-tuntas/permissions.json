@@ -14,7 +14,9 @@
             "archive",
             "close",
             "reopen",
-            "export"
+            "export",
+            "statement_upload",
+            "statement_view"
         ],
         "findings": [
             "view",
@@ -90,7 +92,8 @@
                 "findings.update",
                 "findings.correct",
                 "findings.reassign",
-                "findings.finalize"
+                "findings.finalize",
+                "reports.statement_view"
             ]
         ],
         "pic": [
@@ -103,11 +106,12 @@
                 "reviews.view",
                 "finalizations.view",
                 "dashboards.view",
-                "evidence.submit"
+                "evidence.submit",
+                "reports.statement_view"
             ]
         ],
         "auditor": [
-            "Auditor",
+            "Verifikator",
             [
                 "reports.view",
                 "findings.view",
@@ -116,7 +120,8 @@
                 "reviews.view",
                 "finalizations.view",
                 "dashboards.view",
-                "evidence.review"
+                "evidence.review",
+                "reports.statement_view"
             ]
         ],
         "sekretariat": [
@@ -130,7 +135,8 @@
                 "finalizations.view",
                 "dashboards.view",
                 "reports.close",
-                "reports.export"
+                "reports.export",
+                "reports.statement_view"
             ]
         ],
         "irtama": [
@@ -144,7 +150,9 @@
                 "finalizations.view",
                 "dashboards.view",
                 "reports.reopen",
-                "reports.export"
+                "reports.export",
+                "reports.statement_view",
+                "reports.statement_upload"
             ]
         ],
         "inspektur": [
@@ -156,7 +164,8 @@
                 "evidence.download",
                 "reviews.view",
                 "finalizations.view",
-                "dashboards.view"
+                "dashboards.view",
+                "reports.statement_view"
             ]
         ],
         "unit_kerja": [
@@ -168,7 +177,8 @@
                 "evidence.download",
                 "reviews.view",
                 "finalizations.view",
-                "dashboards.view"
+                "dashboards.view",
+                "reports.statement_view"
             ]
         ],
         "content_manager": [

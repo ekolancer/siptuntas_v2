@@ -1,33 +1,37 @@
 # Rencana perbaikan alur temuan dan penutupan laporan
 
-> **Jenis dokumen:** Rencana implementasi dan kriteria penerimaan  
-> **Status:** Direncanakan; task belum dieksekusi  
-> **Pemilik:** [TBD: penanggung jawab implementasi]  
-> **Terakhir diperbarui:** 1 November 2026  
+> **Jenis dokumen:** Rencana implementasi dan kriteria penerimaan
+>
+> **Status:** Implementasi kode selesai; hasil verifikasi dan pekerjaan operasional tersisa ada pada dokumen 07
+>
+> **Pemilik:** [TBD: penanggung jawab implementasi]
+>
+> **Terakhir diperbarui:** 1 November 2026
+>
 > **Dokumen terkait:** [Flowchart target v2](05-flowchart-temuan-apip.md), [Rencana awal](04-rencana-implementasi-dan-penerimaan.md)
 
 ## 1. Tujuan dan batas pekerjaan
 
 Menerapkan satu peran Verifikator, satu status rekomendasi resmi hasil persetujuan Admin, dua tujuan pengembalian, dan surat Pernyataan Tuntas dari IRTAMA sebagai prasyarat penutupan oleh Sekretariat.
 
-Dokumen ini merupakan perubahan terhadap rancangan awal. Jika terdapat perbedaan pada area tersebut, flowchart v2 dan rencana ini menjadi acuan target. Dokumen ini tidak menyatakan kode sudah berubah atau pengujian sudah lulus. Penerapan pada sumber BPK/BPKP mengikuti mesin workflow bersama yang saat ini digunakan; pengujiannya harus mencakup ketiga sumber.
+Dokumen ini merupakan perubahan terhadap rancangan awal. Jika terdapat perbedaan pada area tersebut, flowchart v2 dan rencana ini menjadi acuan target. Hasil penerapan dan pengujian aktual dicatat terpisah dalam [laporan validasi](07-validasi-alur-temuan.md). Penerapan pada sumber BPK/BPKP mengikuti mesin workflow bersama yang saat ini digunakan; pengujiannya harus mencakup ketiga sumber.
 
 Tidak mencakup deployment produksi atau pengubahan data produksi. Estimasi tanggal belum ditetapkan karena kapasitas pelaksana belum diketahui.
 
 ## 2. Selisih implementasi saat ini
 
-| Area | Kondisi kode saat diperiksa | Target |
-|---|---|---|
-| Peran | Katalog seed menggunakan kode `auditor`, label Auditor. | Satu peran berlabel Verifikator, penugasan dan grant lama tetap terjaga. |
-| Penilaian | `review_items` menyimpan usulan status, nilai review, deskripsi. | Lengkapi arahan perbaikan BSS dan validasi nilai SS pada tahap Verifikator. |
-| Keputusan Admin | `finalize()` menerima status final dan nominal BSS terpisah. | Admin menyetujui penilaian terbaru; server menyalin status/nilai, tanpa input keputusan kedua. |
-| Pengembalian | Belum ada aksi tujuan dan riwayat pengembalian terstruktur. | Pengembalian ke Verifikator atau ke PIC dengan prasyarat dan alasan wajib. |
-| Daftar temuan | Status bisnis berasal dari finalisasi lama. | Satu kolom Status Rekomendasi dari persetujuan berlaku; tahap proses terpisah. |
-| Penutupan | `changeReport()` mensyaratkan semua temuan final SS. | Tambahkan surat Pernyataan Tuntas sah dari IRTAMA dan pemeriksaan versi. |
+| Area            | Kondisi kode saat diperiksa                                      | Target                                                                                         |
+| --------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Peran           | Katalog seed menggunakan kode `auditor`, label Auditor.          | Satu peran berlabel Verifikator, penugasan dan grant lama tetap terjaga.                       |
+| Penilaian       | `review_items` menyimpan usulan status, nilai review, deskripsi. | Lengkapi arahan perbaikan BSS dan validasi nilai SS pada tahap Verifikator.                    |
+| Keputusan Admin | `finalize()` menerima status final dan nominal BSS terpisah.     | Admin menyetujui penilaian terbaru; server menyalin status/nilai, tanpa input keputusan kedua. |
+| Pengembalian    | Belum ada aksi tujuan dan riwayat pengembalian terstruktur.      | Pengembalian ke Verifikator atau ke PIC dengan prasyarat dan alasan wajib.                     |
+| Daftar temuan   | Status bisnis berasal dari finalisasi lama.                      | Satu kolom Status Rekomendasi dari persetujuan berlaku; tahap proses terpisah.                 |
+| Penutupan       | `changeReport()` mensyaratkan semua temuan final SS.             | Tambahkan surat Pernyataan Tuntas sah dari IRTAMA dan pemeriksaan versi.                       |
 
 ## 3. Urutan task
 
-Semua task di bawah masih terbuka. Jalankan berurutan sesuai dependensi; setiap tahap menghasilkan perubahan yang bisa direview.
+Daftar di bawah mempertahankan rincian rencana awal. Status aktual per tahap tersedia pada laporan validasi; checklist yang belum ditandai bukan bukti bahwa implementasi belum dimulai. Penerapan produksi, UAT organisasi, dan latihan pemulihan belum dilakukan.
 
 ### T-01 — Sinkronkan kontrak proses dan dokumentasi
 
@@ -129,24 +133,24 @@ Dependensi: T-01 sampai T-07.
 
 ## 4. Kriteria penerimaan
 
-| ID | Skenario | Hasil yang wajib dibuktikan |
-|---|---|---|
-| AP-01 | Instalasi lama dan seed ulang | Label Verifikator tampil; assignment tidak hilang, role tidak terduplikasi, grant khusus tidak ditimpa. |
-| AP-02 | Verifikasi dengan status/deskripsi kosong atau BSS tanpa arahan | Ditolak tanpa penyimpanan sebagian. |
-| AP-03 | SS keuangan di bawah acuan; BSS nol/melebihi acuan; nonkeuangan berisi nominal | SS kurang dan BSS melebihi acuan ditolak; BSS nol sah; nominal nonkeuangan ditolak. |
-| AP-04 | Admin menyetujui penilaian; manipulasi status/nominal pada request | Status/nilai resmi identik dengan versi Verifikator yang disetujui; perubahan keputusan melalui request ditolak. |
-| AP-05 | Admin mengembalikan penilaian salah ke Verifikator | Alasan/target tercatat, tidak ada persetujuan baru, bukti tetap; penilaian ulang masuk validasi Admin. |
-| AP-06 | Admin menyetujui BSS dan mengembalikan ke PIC | BSS resmi tersimpan bersama pengembalian; bukti revisi membatalkan penilaian aktif dan wajib diverifikasi ulang. |
-| AP-07 | Temuan memiliki rekomendasi SS dan BSS | Satu status agregat BSS; target perbaikan jelas; SS hanya ketika seluruh rekomendasi SS berlaku. |
-| AP-08 | Pengajuan/penilaian direvisi saat Admin membuka halaman lama | Persetujuan versi lama ditolak; riwayat tetap; agregasi tidak memakai keputusan yang dibatalkan. |
-| AP-09 | Upload surat sebelum semua SS, oleh PIC, atau dengan scope parsial | Ditolak backend; unggah sah oleh IRTAMA tercatat dan berkas hanya dapat diakses pengguna berizin. |
+| ID    | Skenario                                                                       | Hasil yang wajib dibuktikan                                                                                           |
+| ----- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| AP-01 | Instalasi lama dan seed ulang                                                  | Label Verifikator tampil; assignment tidak hilang, role tidak terduplikasi, grant khusus tidak ditimpa.               |
+| AP-02 | Verifikasi dengan status/deskripsi kosong atau BSS tanpa arahan                | Ditolak tanpa penyimpanan sebagian.                                                                                   |
+| AP-03 | SS keuangan di bawah acuan; BSS nol/melebihi acuan; nonkeuangan berisi nominal | SS kurang dan BSS melebihi acuan ditolak; BSS nol sah; nominal nonkeuangan ditolak.                                   |
+| AP-04 | Admin menyetujui penilaian; manipulasi status/nominal pada request             | Status/nilai resmi identik dengan versi Verifikator yang disetujui; perubahan keputusan melalui request ditolak.      |
+| AP-05 | Admin mengembalikan penilaian salah ke Verifikator                             | Alasan/target tercatat, tidak ada persetujuan baru, bukti tetap; penilaian ulang masuk validasi Admin.                |
+| AP-06 | Admin menyetujui BSS dan mengembalikan ke PIC                                  | BSS resmi tersimpan bersama pengembalian; bukti revisi membatalkan penilaian aktif dan wajib diverifikasi ulang.      |
+| AP-07 | Temuan memiliki rekomendasi SS dan BSS                                         | Satu status agregat BSS; target perbaikan jelas; SS hanya ketika seluruh rekomendasi SS berlaku.                      |
+| AP-08 | Pengajuan/penilaian direvisi saat Admin membuka halaman lama                   | Persetujuan versi lama ditolak; riwayat tetap; agregasi tidak memakai keputusan yang dibatalkan.                      |
+| AP-09 | Upload surat sebelum semua SS, oleh PIC, atau dengan scope parsial             | Ditolak backend; unggah sah oleh IRTAMA tercatat dan berkas hanya dapat diakses pengguna berizin.                     |
 | AP-10 | Semua SS tetapi surat kosong, tidak valid, atau sudah kedaluwarsa secara versi | Close ditolak dengan syarat kurang yang jelas; semua SS dan surat berlaku memungkinkan close manual oleh Sekretariat. |
-| AP-11 | Surat telah diunggah lalu bukti/koreksi/temuan baru mengubah kondisi | Surat lama tersimpan tetapi tidak memenuhi gerbang close; surat baru wajib setelah penyelesaian pulih. |
-| AP-12 | Reopen memilih temuan B dari A/B/C | Hanya penilaian B dibatalkan; surat lama tidak berlaku; close ulang wajib menunggu B SS dan surat baru. |
-| AP-13 | Dua koneksi berlomba persetujuan, revisi, unggah surat, atau close | Tidak ada persetujuan stale, pengembalian ganda, atau laporan tertutup atas snapshot yang tidak berlaku. |
-| AP-14 | Akses melalui endpoint langsung dan unduh surat | Permission/scope diperiksa server; penolakan tidak menyimpan perubahan sebagian. |
-| AP-15 | Data finalisasi lama memiliki nominal BSS berbeda dari review | Nilai historis tidak diubah diam-diam; asal keputusan lama tetap dapat ditelusuri. |
-| AP-16 | Daftar, detail, dashboard, ekspor; sumber APIP/BPK/BPKP | Status/nilai konsisten, satu kolom status resmi, sumber berbeda tidak menghasilkan aturan penyelesaian berbeda. |
+| AP-11 | Surat telah diunggah lalu bukti/koreksi/temuan baru mengubah kondisi           | Surat lama tersimpan tetapi tidak memenuhi gerbang close; surat baru wajib setelah penyelesaian pulih.                |
+| AP-12 | Reopen memilih temuan B dari A/B/C                                             | Hanya penilaian B dibatalkan; surat lama tidak berlaku; close ulang wajib menunggu B SS dan surat baru.               |
+| AP-13 | Dua koneksi berlomba persetujuan, revisi, unggah surat, atau close             | Tidak ada persetujuan stale, pengembalian ganda, atau laporan tertutup atas snapshot yang tidak berlaku.              |
+| AP-14 | Akses melalui endpoint langsung dan unduh surat                                | Permission/scope diperiksa server; penolakan tidak menyimpan perubahan sebagian.                                      |
+| AP-15 | Data finalisasi lama memiliki nominal BSS berbeda dari review                  | Nilai historis tidak diubah diam-diam; asal keputusan lama tetap dapat ditelusuri.                                    |
+| AP-16 | Daftar, detail, dashboard, ekspor; sumber APIP/BPK/BPKP                        | Status/nilai konsisten, satu kolom status resmi, sumber berbeda tidak menghasilkan aturan penyelesaian berbeda.       |
 
 ## 5. Titik perubahan utama
 

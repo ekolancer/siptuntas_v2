@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Services\AccessService;
 use App\Services\FindingWorkflow;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -12,12 +11,12 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, AccessService $access): Response|RedirectResponse
+    public function __invoke(Request $request, AccessService $access): Response
     {
         if (! $access->permissionAllowed($request->user(), 'dashboards.view')) {
-            return $access->assignment($request->user())
-                ? Inertia::render('Dashboard')
-                : redirect('/settings/profile');
+            return Inertia::render('Dashboard', [
+                'accessPending' => $access->assignment($request->user()) === null,
+            ]);
         }
         $access->authorize($request->user(), 'dashboards.view');
         $base = $access->findings($request->user())->whereNull('findings.archived_at');

@@ -1,5 +1,7 @@
 # SIP-TUNTAS: Matriks Akses dan Transisi Proses
 
+> **Perubahan alur 1 November 2026:** Untuk peran Verifikator, persetujuan Admin, pengembalian, dan Pernyataan Tuntas, gunakan [flowchart v2](05-flowchart-temuan-apip.md) dan [rencana perubahan](06-rencana-perbaikan-alur-temuan.md). Bagian terkait dalam dokumen awal ini bersifat historis; kontrak baru dan hasil pemeriksaan tersedia pada [validasi implementasi](07-validasi-alur-temuan.md).
+
 Versi 1.0 | 27 Oktober 2026 | Status: aturan K dan rancangan penegakan U.
 
 Role penerima merupakan konfigurasi awal. Nama role tidak muncul sebagai kondisi pemberian izin dalam kode. Katalog permission di bawah adalah usulan kode stabil untuk implementasi; perubahan penerima dilakukan UI tanpa perubahan kode ketika tindakan bisnisnya tetap sama.
