@@ -40,7 +40,7 @@ function submit() {
         form.recommendation_ids = [...bssIds.value];
     }
     form.post(
-        `/findings/${props.finding.id}/${action.value === 'return_verifier' ? 'return-to-verifier' : 'finalize'}`,
+        `/temuan/${props.finding.id}/${action.value === 'return_verifier' ? 'return-to-verifier' : 'finalize'}`,
         {
             preserveScroll: true,
             onSuccess: () => {

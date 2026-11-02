@@ -45,7 +45,7 @@ const { can } = useAccess();
         description="Ringkasan data sesuai permission dan cakupan penugasan Anda."
         ><template #actions
             ><ActionButton variant="primary" as-child v-if="can('reports.view')"
-                ><Link href="/reports"
+                ><Link href="/laporan"
                     >Buka laporan pemeriksaan</Link
                 ></ActionButton
             ></template
@@ -97,7 +97,7 @@ const { can } = useAccess();
                     as-child
                     v-for="item in sources"
                     :key="item.source"
-                    ><Link :href="'/reports?source=' + item.source"
+                    ><Link :href="'/laporan?source=' + item.source"
                         >{{ item.source }} · {{ item.count }} temuan</Link
                     ></ActionButton
                 >
@@ -122,7 +122,7 @@ const { can } = useAccess();
                     <td>
                         <Link
                             class="sip-tuntas-link"
-                            :href="'/findings/' + item.id"
+                            :href="'/temuan/' + item.id"
                             >{{ item.title }}</Link
                         >
                         <p class="sip-tuntas-muted mt-1">

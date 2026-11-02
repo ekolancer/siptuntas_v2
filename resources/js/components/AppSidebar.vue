@@ -32,100 +32,100 @@ const { can } = useAccess();
 const entries = [
     {
         title: 'Dashboard',
-        href: '/dashboard',
+        href: '/dasbor',
         icon: LayoutGrid,
         permission: '',
     },
     {
         title: 'Laporan dan temuan',
-        href: '/reports',
+        href: '/laporan',
         icon: FileText,
         permission: 'reports.view',
     },
     {
         title: 'Organisasi',
-        href: '/admin/organizations',
+        href: '/administrasi/organizations',
         icon: Building2,
         permission: 'organizational_units.view',
     },
     {
         title: 'Pegawai',
-        href: '/admin/employees',
+        href: '/administrasi/employees',
         icon: Users,
         permission: 'employees.view',
     },
     {
         title: 'Diklat',
-        href: '/admin/trainings',
+        href: '/administrasi/trainings',
         icon: GraduationCap,
         permission: 'trainings.view',
     },
     {
         title: 'Akun pengguna',
-        href: '/admin/users',
+        href: '/administrasi/users',
         icon: Users,
         permission: 'users.view',
     },
     {
         title: 'Role dan permission',
-        href: '/admin/roles',
+        href: '/administrasi/roles',
         icon: ShieldCheck,
         permission: 'roles.view',
     },
     {
         title: 'Berita',
-        href: '/content/news',
+        href: '/konten/news',
         icon: BookOpen,
         permission: 'news.view',
     },
     {
         title: 'Dokumen',
-        href: '/content/documents',
+        href: '/konten/documents',
         icon: FolderOpen,
         permission: 'documents.view',
     },
     {
         title: 'Persuratan',
-        href: '/content/correspondence',
+        href: '/konten/correspondence',
         icon: Mail,
         permission: 'correspondence.view',
     },
     {
         title: 'Disposisi surat',
-        href: '/content/dispositions',
+        href: '/konten/dispositions',
         icon: Mail,
         permission: 'correspondence.view',
     },
     {
         title: 'Audit aktivitas',
-        href: '/operations/audit',
+        href: '/operasional/audit',
         icon: ShieldCheck,
         permission: 'audit_logs.view',
     },
     {
         title: 'Monitoring',
-        href: '/operations',
+        href: '/operasional',
         icon: Activity,
         permission: 'monitoring.view',
     },
     {
         title: 'Log operasional',
-        href: '/operations/logs',
+        href: '/operasional/logs',
         icon: FileText,
         permission: 'system_logs.view',
     },
 ];
 const navigationGroups = [
-    { label: 'Ringkasan', paths: ['/dashboard'] },
-    { label: 'Pengawasan', paths: ['/reports'] },
-    { label: 'Data master', paths: ['/admin/organizations', '/admin/employees', '/admin/trainings'] },
-    { label: 'Konten dan persuratan', paths: ['/content/news', '/content/documents', '/content/correspondence', '/content/dispositions'] },
-    { label: 'Administrasi sistem', paths: ['/admin/users', '/admin/roles', '/operations/audit', '/operations', '/operations/logs', '/platform/settings'] },
+    { label: 'Ringkasan', paths: ['/dasbor'] },
+    { label: 'Pengawasan', paths: ['/laporan'] },
+    { label: 'Data master', paths: ['/administrasi/organizations', '/administrasi/employees', '/administrasi/trainings'] },
+    { label: 'Konten dan persuratan', paths: ['/konten/news', '/konten/documents', '/konten/correspondence', '/konten/dispositions'] },
+    { label: 'Administrasi sistem', paths: ['/administrasi/users', '/administrasi/roles', '/operasional/audit', '/operasional', '/operasional/logs', '/pengaturan/aplikasi'] },
 ];
 const visibleNavigationGroups = computed(() => {
     const available: NavItem[] = entries.filter((e) => !e.permission || can(e.permission));
     if (settingsPermissions.some((permission) => can(permission))) {
-        available.push({ title: 'Pengaturan aplikasi', href: '/platform/settings', icon: Settings });
+        available.push({ title: 'Pengaturan aplikasi', href: '/pengaturan/aplikasi', icon: Settings });
     }
     return navigationGroups
         .map((group) => ({ label: group.label, items: available.filter((item) => group.paths.includes(item.href as string)) }))
@@ -146,7 +146,7 @@ const settingsPermissions = [
             ><SidebarMenu
                 ><SidebarMenuItem
                     ><SidebarMenuButton size="lg" as-child
-                        ><Link href="/dashboard"
+                        ><Link href="/dasbor"
                             ><AppLogo /></Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarHeader
         ><SidebarContent
             ><NavMain

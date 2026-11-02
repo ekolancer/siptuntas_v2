@@ -42,7 +42,7 @@ const page = usePage();
                     ><a href="#dokumen" class="sip-tuntas-button secondary"
                         >Dokumen</a
                     ><Link
-                        :href="page.props.auth?.user ? '/dashboard' : '/login'"
+                        :href="page.props.auth?.user ? '/dasbor' : '/login'"
                         class="sip-tuntas-button"
                         >{{
                             page.props.auth?.user

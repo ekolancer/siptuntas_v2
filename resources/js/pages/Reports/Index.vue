@@ -85,13 +85,13 @@ const form = useForm({
 });
 function search() {
     router.get(
-        '/reports',
+        '/laporan',
         { q: q.value, source: source.value },
         { preserveState: true, replace: true },
     );
 }
 function submit() {
-    form.post('/reports', {
+    form.post('/laporan', {
         onSuccess: () => {
             showCreate.value = false;
             form.reset();
@@ -272,7 +272,7 @@ function submit() {
                         <tr v-for="report in reports.data" :key="report.id">
                             <td>
                                 <Link
-                                    :href="'/reports/' + report.id"
+                                    :href="'/laporan/' + report.id"
                                     class="sip-tuntas-link"
                                     >{{ report.title }}</Link
                                 >

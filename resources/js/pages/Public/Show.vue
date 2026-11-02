@@ -30,7 +30,7 @@ defineProps<{
             </p>
             <a
                 v-if="record.file_asset_id"
-                :href="'/content/files/' + record.file_asset_id"
+                :href="'/berkas/' + record.file_asset_id"
                 class="sip-tuntas-button mt-6"
                 >Unduh dokumen</a
             ><a

@@ -62,7 +62,7 @@ function final(id: number) {
 }
 function submitCorrection() {
     correction.lock_version = props.finding.lock_version;
-    correction.post('/findings/' + props.finding.id + '/correct', {
+    correction.post('/temuan/' + props.finding.id + '/correct', {
         preserveScroll: true,
         onSuccess: () => (correcting.value = false),
     });
@@ -92,7 +92,7 @@ const sectionNames: Record<string, string> = {
         :errors="{ ...correction.errors, ...assignment.errors }"
         ><template #actions
             ><Link
-                :href="'/reports/' + finding.report.id"
+                :href="'/laporan/' + finding.report.id"
                 class="sip-tuntas-button secondary"
                 >Kembali ke laporan</Link
             ><button
@@ -230,7 +230,7 @@ const sectionNames: Record<string, string> = {
             <form
                 @submit.prevent="
                     assignment.lock_version = finding.lock_version;
-                    assignment.post('/findings/' + finding.id + '/reassign', {
+                    assignment.post('/temuan/' + finding.id + '/reassign', {
                         preserveScroll: true,
                         onSuccess: () => (reassigning = false),
                     });

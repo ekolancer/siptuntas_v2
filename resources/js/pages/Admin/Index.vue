@@ -240,14 +240,14 @@ async function submitAction() {
     if (activeAction.value === 'archive')
         action.post(`${props.baseUrl}/${id}/archive`, opts);
     else if (activeAction.value === 'permissions')
-        action.put(`/admin/roles/${id}/permissions`, opts);
+        action.put(`/administrasi/roles/${id}/permissions`, opts);
     else
         action.post(
             activeAction.value === 'access'
-                ? `/admin/users/${id}/access`
+                ? `/administrasi/users/${id}/access`
                 : activeAction.value === 'password'
-                  ? `/admin/users/${id}/reset-password`
-                  : `/admin/users/${id}/reset-totp`,
+                  ? `/administrasi/users/${id}/reset-password`
+                  : `/administrasi/users/${id}/reset-totp`,
             opts,
         );
 }
@@ -420,7 +420,7 @@ const actionTitles: Record<string, string> = {
                                 "
                                 class="sip-tuntas-link"
                                 :href="
-                                    '/content/files/' +
+                                    '/konten/files/' +
                                     String(
                                         row.file_asset_id ??
                                             row.photo_asset_id ??

@@ -120,7 +120,7 @@ const smtpTest = useForm({ recipient: '' });
         :errors="form.errors"
         ><form
             @submit.prevent="
-                form.put('/platform/settings', {
+                form.put('/pengaturan/aplikasi', {
                     preserveScroll: true,
                     onSuccess: () => {
                         if ('smtp.password' in form.settings)
@@ -229,7 +229,7 @@ const smtpTest = useForm({ recipient: '' });
             <form
                 class="sip-tuntas-actions"
                 @submit.prevent="
-                    smtpTest.post('/platform/settings/test-smtp', {
+                    smtpTest.post('/pengaturan/aplikasi/test-smtp', {
                         preserveScroll: true,
                     })
                 "

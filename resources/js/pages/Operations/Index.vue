@@ -32,14 +32,14 @@ const { can } = useAccess();
                 variant="secondary"
                 as-child
                 v-if="can('audit_logs.view')"
-                ><Link href="/operations/audit"
+                ><Link href="/operasional/audit"
                     >Audit aktivitas</Link
                 ></ActionButton
             ><ActionButton
                 variant="secondary"
                 as-child
                 v-if="can('system_logs.view')"
-                ><Link href="/operations/logs"
+                ><Link href="/operasional/log"
                     >Log operasional</Link
                 ></ActionButton
             ></template

@@ -78,7 +78,7 @@ const statement = useForm({
 });
 function uploadStatement() {
     statement.lock_version = props.report.lock_version;
-    statement.post(`/reports/${props.report.id}/statement`, {
+    statement.post(`/laporan/${props.report.id}/statement`, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => statement.reset(),
@@ -120,7 +120,7 @@ function openAction(value: 'close' | 'reopen') {
     dialog.value?.showModal();
 }
 function submitAction() {
-    lifecycle.post(`/reports/${props.report.id}/${operation.value}`, {
+    lifecycle.post(`/laporan/${props.report.id}/${operation.value}`, {
         preserveScroll: true,
         onSuccess: () => dialog.value?.close(),
     });
@@ -137,7 +137,7 @@ function submitAction() {
             ...statement.errors,
         }"
         ><template #actions
-            ><Link href="/reports" class="sip-tuntas-button secondary"
+            ><Link href="/laporan" class="sip-tuntas-button secondary"
                 >Daftar laporan</Link
             ><button
                 v-if="
@@ -225,7 +225,7 @@ function submitAction() {
                 >
                     <a
                         class="sip-tuntas-link inline-flex min-h-11 items-center"
-                        :href="`/reports/${report.id}/statements/${letter.id}/download`"
+                        :href="`/laporan/${report.id}/statements/${letter.id}/download`"
                         >{{ letter.original_name }}</a
                     >
                     <p class="sip-tuntas-muted">
@@ -318,7 +318,7 @@ function submitAction() {
             <form
                 @submit.prevent="
                     correction.lock_version = report.lock_version;
-                    correction.post('/reports/' + report.id + '/correct', {
+                    correction.post('/laporan/' + report.id + '/correct', {
                         onSuccess: () => (showCorrection = false),
                     });
                 "
@@ -398,7 +398,7 @@ function submitAction() {
                 class="mb-6"
                 @submit.prevent="
                     finding.lock_version = report.lock_version;
-                    finding.post('/reports/' + report.id + '/findings', {
+                    finding.post('/laporan/' + report.id + '/temuan', {
                         onSuccess: () => {
                             showNew = false;
                             finding.reset();
@@ -433,7 +433,7 @@ function submitAction() {
                             <td>
                                 <Link
                                     class="sip-tuntas-link"
-                                    :href="'/findings/' + item.id"
+                                    :href="'/temuan/' + item.id"
                                     >{{ item.title }}</Link
                                 >
                                 <p class="sip-tuntas-muted mt-1">
