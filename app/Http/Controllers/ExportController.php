@@ -6,6 +6,7 @@ use App\Jobs\BuildReportExport;
 use App\Services\AccessService;
 use App\Services\AuditService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,21 +24,37 @@ class ExportController extends Controller
         return DB::table('export_jobs')->where('requested_by', $request->user()->id)->latest()->paginate(20);
     }
 
-    public function store(Request $request, AccessService $access, AuditService $audit): RedirectResponse
+    public function store(Request $request, AccessService $access, AuditService $audit): RedirectResponse|JsonResponse
     {
         $access->authorize($request->user(), 'reports.export');
         $access->authorize($request->user(), 'findings.view');
         $filters = $request->validate(['source' => 'nullable|in:APIP,BPK,BPKP', 'q' => 'nullable|string|max:200']);
-        DB::transaction(function () use ($request, $access, $audit, $filters) {
+        $id = DB::transaction(function () use ($request, $access, $audit, $filters) {
             $id = DB::table('export_jobs')->insertGetId(['requested_by' => $request->user()->id,
                 'assignment_id' => $access->assignment($request->user())->id, 'resource_kind' => 'reports',
                 'filters' => json_encode($filters), 'status' => 'pending',
                 'request_id' => $request->attributes->get('request_id') ?? (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
             $audit->record('reports.export_requested', 'export', $id);
             BuildReportExport::dispatch($id)->afterCommit();
+
+            return $id;
         });
 
-        return back()->with('success', 'Ekspor masuk antrean. Jalankan worker untuk memprosesnya.');
+        if ($request->expectsJson()) {
+            return response()->json(['id' => $id], 202);
+        }
+
+        return back()->with('success', 'Ekspor sedang disiapkan.');
+    }
+
+    public function status(Request $request, int $export, AccessService $access): JsonResponse
+    {
+        $access->authorize($request->user(), 'reports.export');
+        $job = DB::table('export_jobs')->where('id', $export)->where('requested_by', $request->user()->id)->first();
+        abort_unless($job, 404);
+        abort_unless((int) $access->assignment($request->user())?->id === (int) $job->assignment_id, 403);
+
+        return response()->json(['id' => $job->id, 'status' => $job->status]);
     }
 
     public function download(Request $request, int $export, AccessService $access, AuditService $audit): StreamedResponse

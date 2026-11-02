@@ -86,6 +86,14 @@ class FindingController extends Controller
             }),
             'assignments' => DB::table('finding_assignment_histories')->where('finding_id', $finding->id)->orderByDesc('id')->get(),
         ];
+        $actorFields = ['versions' => 'recorded_by', 'submissions' => 'submitted_by', 'reviews' => 'reviewed_by', 'finalizations' => 'finalized_by', 'returns' => 'actor_id', 'invalidations' => 'actor_id', 'assignments' => 'changed_by'];
+        $actorIds = collect($history)->flatMap(fn ($events, $kind) => collect($events)->pluck($actorFields[$kind]))->filter()->unique();
+        $actorNames = DB::table('users')->whereIn('id', $actorIds)->pluck('name', 'id');
+        foreach ($history as $kind => $events) {
+            foreach ($events as $event) {
+                $event->actor_name = $actorNames[$event->{$actorFields[$kind]}] ?? null;
+            }
+        }
         foreach ($history['versions'] as $version) {
             $version->snapshot = json_decode($version->snapshot, true);
         }

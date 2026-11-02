@@ -2,6 +2,11 @@
 
 Implementasi aplikasi pengawasan dan tindak lanjut audit berbasis Laravel 13, Vue, TypeScript, Inertia, dan PostgreSQL. Paket ini disiapkan untuk integrasi database serta pengujian penerimaan di komputer/server pengembangan Anda.
 
+## Dokumentasi
+
+- [Indeks dokumentasi](docs/README.md)
+- [Panduan custom layout seluruh halaman](docs/panduan-custom-layout.md)
+
 ## Isi aplikasi
 
 - Portal berita dan dokumen publik, terpisah dari ruang kerja pegawai.
@@ -98,11 +103,11 @@ Pengaturan teknis sensitif meminta konfirmasi password. Sysadmin tidak otomatis 
 
 ## 4. Alur penggunaan
 
-Buat laporan dengan sumber, tanggal, dan judul. Kombinasi sumber/tanggal/judul yang dinormalisasi harus unik. Satu laporan dapat berisi beberapa temuan dan setiap temuan dapat memuat banyak saran.
+Buat laporan dengan sumber, tanggal, dan judul. Kombinasi sumber/tanggal/judul yang dinormalisasi harus unik. Satu laporan dapat berisi beberapa temuan dan setiap temuan wajib memiliki tepat satu saran aktif.
 
 Untuk saran keuangan, alokasi nilai harus cocok dengan nilai acuan temuan. Input nominal memakai titik desimal tanpa pemisah ribuan, misalnya `100000000.00`. Saran nonkeuangan memakai nominal kosong. Nilai asli/BTL awal tetap tersimpan ketika acuan dikoreksi.
 
-PIC mengirim nominal/deskripsi dan bukti untuk semua saran aktif. Verifikator menilai kiriman terbaru dengan usulan SS/BSS, nilai keuangan, deskripsi wajib, serta arahan perbaikan saat BSS. Admin menyetujui penilaian tanpa input status atau nominal kedua, atau mengembalikannya ke Verifikator. BSS yang disetujui dikembalikan ke PIC untuk perbaikan bukti. SS keuangan harus memenuhi acuan; BSS menerima nilai nol sampai acuan. Sisa nol sendiri tidak membuat SS.
+PIC mengirim nominal/deskripsi dan bukti untuk satu saran pada temuan terkait. Verifikator menilai kiriman terbaru dengan usulan SS/BSS, nilai keuangan, deskripsi wajib, serta arahan perbaikan saat BSS. Admin menyetujui penilaian tanpa input status atau nominal kedua, atau mengembalikannya ke Verifikator. BSS yang disetujui dikembalikan ke PIC untuk perbaikan bukti. SS keuangan harus memenuhi acuan; BSS menerima nilai nol sampai acuan. Sisa nol sendiri tidak membuat SS.
 
 Revisi bukti atau review membatalkan penilaian aktif temuan terkait. Riwayat lama tetap tersedia. Setelah seluruh temuan mempunyai SS yang disetujui Admin dan berlaku, IRTAMA mengunggah PDF Pernyataan Tuntas. Sekretariat berpermission close dan cakupan seluruh laporan baru dapat menutupnya dengan alasan jika surat tersebut masih berlaku. Laporan tidak ditutup otomatis. Laporan tertutup mengunci perubahan bisnis. Reopen memerlukan permission, alasan, dan pilihan temuan terdampak; penilaian temuan lain dipertahankan.
 

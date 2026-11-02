@@ -29,7 +29,7 @@ function files(event: Event) {
     form.file_recommendation_ids = form.files.map(() => []);
 }
 function submit() {
-    form.post('/temuan/' + props.finding.id + '/evidence', {
+    form.post('/temuan/' + props.finding.id + '/bukti', {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => form.reset(),

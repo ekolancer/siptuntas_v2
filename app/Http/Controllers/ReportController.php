@@ -31,7 +31,7 @@ class ReportController extends Controller
             $prefix.'audited_unit_id' => ['required', 'integer', 'exists:organizational_units,id'],
             $prefix.'handling_unit_id' => ['required', 'integer', 'exists:organizational_units,id'],
             $prefix.'initial_amount' => ['nullable', 'string', 'max:32'],
-            $prefix.'recommendations' => ['required', 'array', 'min:1', 'max:200'],
+            $prefix.'recommendations' => ['required', 'array', 'size:1'],
             $prefix.'recommendations.*.id' => ['nullable', 'integer'],
             $prefix.'recommendations.*.content' => ['required', 'string', 'max:20000'],
             $prefix.'recommendations.*.kind' => ['required', Rule::in(['financial', 'nonfinancial'])],
@@ -54,14 +54,20 @@ class ReportController extends Controller
             ->when($filter['source'] ?? null, fn ($q, $source) => $q->where('source', $source))
             ->when($filter['q'] ?? null, fn ($q, $term) => $q->where(function ($q) use ($term) {
                 $q->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($term).'%'])->orWhereRaw('LOWER(report_number) LIKE ?', ['%'.mb_strtolower($term).'%']);
-            }))
-            ->withCount(['findings' => fn ($q) => $q->whereIn('id', (clone $visible)->select('id'))])
+            }));
+        $summaryFindings = (clone $visible)->whereIn('audit_report_id', (clone $reports)->select('audit_reports.id'));
+        $summary = [
+            'reports' => (clone $reports)->count(),
+            'findings' => (clone $summaryFindings)->count(),
+            'recommendations' => DB::table('recommendations')->whereNull('archived_at')->whereIn('finding_id', (clone $summaryFindings)->select('findings.id'))->count(),
+            'open_reports' => (clone $reports)->where('lifecycle_status', 'open')->count(),
+        ];
+        $reports = $reports->withCount(['findings' => fn ($q) => $q->whereIn('id', (clone $visible)->select('id'))])
             ->orderByDesc('report_date')->orderByDesc('id')->paginate(20)->withQueryString();
 
         return Inertia::render('Reports/Index', [
-            'reports' => $reports, 'filters' => ['source' => $filter['source'] ?? '', 'q' => $filter['q'] ?? ''],
+            'reports' => $reports, 'summary' => $summary, 'filters' => ['source' => $filter['source'] ?? '', 'q' => $filter['q'] ?? ''],
             'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get(),
-            'exportJobs' => DB::table('export_jobs')->where('requested_by', $request->user()->id)->latest()->limit(10)->get(),
         ]);
     }
 

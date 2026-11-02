@@ -5,6 +5,10 @@
 - [ERD dan kamus data](02-erd-dan-kamus-data.md)
 - [Matriks akses dan transisi](03-matriks-akses-dan-transisi.md)
 - [Rencana implementasi dan penerimaan](04-rencana-implementasi-dan-penerimaan.md)
-- [Flowchart proses bisnis temuan APIP v2](05-flowchart-temuan-apip.md): alur target Verifikator, validasi Admin, pengembalian, dan Pernyataan Tuntas.
+- [Flowchart proses bisnis temuan APIP v3](05-flowchart-temuan-apip.md): satu laporan banyak temuan, tiap temuan tepat satu rekomendasi aktif; Verifikator, validasi Admin, pengembalian, dan Pernyataan Tuntas.
 - [Rencana perbaikan alur temuan](06-rencana-perbaikan-alur-temuan.md): task berurutan, dependensi, migrasi, dan kriteria penerimaan.
 - [Validasi implementasi alur v2](07-validasi-alur-temuan.md): perubahan kode/schema, hasil tes, batas validasi browser, dan langkah penerapan instalasi.
+
+- [Perubahan satu rekomendasi aktif per temuan](08-single-recommendation.md): aturan kardinalitas terbaru, migration, pemeriksaan data lama, dan tempat pencatatan hasil validasi aktual.
+
+Dokumen 01–04 dan 07 dipertahankan sebagai riwayat. Ketentuan banyak rekomendasi per temuan pada dokumen lama telah digantikan oleh aturan satu rekomendasi aktif dalam dokumen 05 dan 08; satu laporan tetap dapat memiliki banyak temuan.

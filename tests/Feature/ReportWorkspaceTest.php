@@ -1,0 +1,92 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Services\FindingWorkflow;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Inertia\Testing\AssertableInertia;
+use Tests\TestCase;
+
+class ReportWorkspaceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $actor;
+
+    private int $unit;
+
+    private int $inspectorate;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actor = User::factory()->create(['is_active' => true])->fresh();
+        $this->unit = DB::table('organizational_units')->insertGetId(['code' => 'WORK-U', 'name' => 'Unit', 'organization_level' => 'eselon2', 'classification' => 'general', 'is_active' => true]);
+        $this->inspectorate = DB::table('organizational_units')->insertGetId(['code' => 'WORK-I', 'name' => 'Inspektorat', 'organization_level' => 'eselon2', 'classification' => 'inspectorate', 'is_active' => true]);
+        $role = DB::table('roles')->insertGetId(['code' => 'workspace', 'name' => 'Workspace', 'is_active' => true, 'lock_version' => 0]);
+        foreach (['reports.view', 'reports.create', 'reports.export', 'findings.view', 'findings.create'] as $code) {
+            $permission = DB::table('permissions')->insertGetId(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'finding']);
+            DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
+        }
+        DB::table('user_access_assignments')->insert(['user_id' => $this->actor->id, 'role_id' => $role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Workspace test']);
+        $this->actingAs($this->actor);
+    }
+
+    public function test_finding_history_shows_the_account_name_and_handles_a_missing_actor(): void
+    {
+        $report = app(FindingWorkflow::class)->createReport($this->actor, [
+            'source' => 'APIP', 'report_date' => '2026-11-02', 'title' => 'Timeline account name',
+            'findings' => [['title' => 'Temuan', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
+                'recommendations' => [['content' => 'Saran', 'kind' => 'nonfinancial']]]],
+        ]);
+        $finding = $report->findings()->firstOrFail();
+        $this->get('/temuan/'.$finding->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('history.versions.0.actor_name', $this->actor->name));
+        DB::table('finding_versions')->where('finding_id', $finding->id)->update(['recorded_by' => null]);
+        $this->get('/temuan/'.$finding->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('history.versions.0.actor_name', null));
+    }
+
+    public function test_summary_counts_all_matching_pages_and_respects_access_scope(): void
+    {
+        for ($i = 0; $i < 22; $i++) {
+            app(FindingWorkflow::class)->createReport($this->actor, [
+                'source' => $i === 21 ? 'BPK' : 'APIP', 'report_date' => '2026-11-02', 'title' => 'Laporan '.$i,
+                'findings' => [['title' => 'Temuan', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
+                    'recommendations' => [['content' => 'Saran pertama', 'kind' => 'nonfinancial']]],
+                    ['title' => 'Temuan kedua', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
+                        'recommendations' => [['content' => 'Saran kedua', 'kind' => 'nonfinancial']]]],
+            ]);
+        }
+        DB::table('audit_reports')->where('title', 'Laporan 0')->update(['lifecycle_status' => 'closed']);
+        $this->get('/laporan?source=APIP')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('reports.data', 20)
+            ->where('summary', ['reports' => 21, 'findings' => 42, 'recommendations' => 42, 'open_reports' => 20]));
+        $this->get('/laporan?q=Laporan%2021')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('summary', ['reports' => 1, 'findings' => 2, 'recommendations' => 2, 'open_reports' => 1]));
+        DB::table('user_access_assignments')->where('user_id', $this->actor->id)->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->inspectorate]);
+        $this->get('/laporan')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('summary', ['reports' => 0, 'findings' => 0, 'recommendations' => 0, 'open_reports' => 0]));
+    }
+
+    public function test_background_export_returns_an_id_and_status_is_private_to_its_assignment(): void
+    {
+        Queue::fake();
+        $response = $this->postJson('/ekspor', ['source' => 'APIP']);
+        $response->assertAccepted();
+        $id = $response->json('id');
+        $this->assertDatabaseHas('export_jobs', ['id' => $id, 'requested_by' => $this->actor->id, 'status' => 'pending']);
+        $this->getJson('/ekspor/'.$id)->assertOk()->assertExactJson(['id' => $id, 'status' => 'pending']);
+        DB::table('export_jobs')->where('id', $id)->update(['status' => 'completed']);
+        $this->getJson('/ekspor/'.$id)->assertOk()->assertJsonPath('status', 'completed');
+        $other = User::factory()->create();
+        $assignment = DB::table('user_access_assignments')->insertGetId(['user_id' => $other->id, 'role_id' => DB::table('roles')->value('id'), 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Other assignment']);
+        DB::table('export_jobs')->where('id', $id)->update(['assignment_id' => $assignment]);
+        $this->getJson('/ekspor/'.$id)->assertForbidden();
+        DB::table('export_jobs')->where('id', $id)->update(['requested_by' => $other->id]);
+        $this->getJson('/ekspor/'.$id)->assertNotFound();
+    }
+}

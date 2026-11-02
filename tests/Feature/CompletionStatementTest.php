@@ -64,7 +64,7 @@ class CompletionStatementTest extends TestCase
 
     private function upload(): void
     {
-        $this->post('/reports/'.$this->report->id.'/statement', [
+        $this->post('/laporan/'.$this->report->id.'/surat-pernyataan', [
             'lock_version' => $this->report->fresh()->lock_version,
             'statement' => UploadedFile::fake()->create('pernyataan-tuntas.pdf', 10, 'application/pdf'),
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -73,7 +73,7 @@ class CompletionStatementTest extends TestCase
 
     public function test_upload_requires_all_findings_approved_ss(): void
     {
-        $this->postJson('/reports/'.$this->report->id.'/statement', [
+        $this->postJson('/laporan/'.$this->report->id.'/surat-pernyataan', [
             'lock_version' => $this->report->lock_version, 'statement' => UploadedFile::fake()->create('statement.pdf', 10, 'application/pdf'),
         ])->assertUnprocessable();
         $this->assertDatabaseCount('completion_statements', 0);
@@ -83,13 +83,13 @@ class CompletionStatementTest extends TestCase
     public function test_close_requires_current_statement_and_reopen_invalidates_it(): void
     {
         $this->complete();
-        $this->postJson('/reports/'.$this->report->id.'/close', ['lock_version' => $this->report->lock_version, 'reason' => 'All complete'])->assertUnprocessable()->assertJsonValidationErrors('statement');
+        $this->postJson('/laporan/'.$this->report->id.'/close', ['lock_version' => $this->report->lock_version, 'reason' => 'All complete'])->assertUnprocessable()->assertJsonValidationErrors('statement');
         $this->upload();
         $statement = app(CompletionStatementService::class)->current($this->report);
         $this->assertNotNull($statement);
-        $this->get('/reports/'.$this->report->id.'/statements/'.$statement->id.'/download')->assertOk();
-        $this->post('/reports/'.$this->report->id.'/close', ['lock_version' => $this->report->lock_version, 'reason' => 'All complete with statement'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->post('/reports/'.$this->report->id.'/reopen', ['lock_version' => $this->report->fresh()->lock_version, 'reason' => 'Revisit evidence', 'affected_finding_ids' => $this->report->findings()->pluck('id')->all()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/laporan/'.$this->report->id.'/surat-pernyataan/'.$statement->id.'/unduh')->assertOk();
+        $this->post('/laporan/'.$this->report->id.'/close', ['lock_version' => $this->report->lock_version, 'reason' => 'All complete with statement'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/laporan/'.$this->report->id.'/reopen', ['lock_version' => $this->report->fresh()->lock_version, 'reason' => 'Revisit evidence', 'affected_finding_ids' => $this->report->findings()->pluck('id')->all()])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertNull(app(CompletionStatementService::class)->current($this->report->fresh()));
         $this->assertNotNull(DB::table('completion_statements')->where('id', $statement->id)->value('invalidated_at'));
     }
@@ -99,7 +99,7 @@ class CompletionStatementTest extends TestCase
         $this->complete();
         $oldVersion = $this->report->lock_version;
         $this->upload();
-        $this->postJson('/reports/'.$this->report->id.'/statement', ['lock_version' => $oldVersion, 'statement' => UploadedFile::fake()->create('stale.pdf', 10, 'application/pdf')])->assertUnprocessable();
+        $this->postJson('/laporan/'.$this->report->id.'/surat-pernyataan', ['lock_version' => $oldVersion, 'statement' => UploadedFile::fake()->create('stale.pdf', 10, 'application/pdf')])->assertUnprocessable();
         $this->upload();
         $this->assertDatabaseCount('completion_statements', 2);
         $this->assertSame(1, DB::table('completion_statements')->whereNull('invalidated_at')->count());
@@ -123,13 +123,13 @@ class CompletionStatementTest extends TestCase
     public function test_upload_rejects_non_pdf_and_partial_report_scope(): void
     {
         $this->complete();
-        $this->postJson('/reports/'.$this->report->id.'/statement', [
+        $this->postJson('/laporan/'.$this->report->id.'/surat-pernyataan', [
             'lock_version' => $this->report->lock_version,
             'statement' => UploadedFile::fake()->create('statement.txt', 10, 'text/plain'),
         ])->assertUnprocessable()->assertJsonValidationErrors('statement');
         $otherUnit = DB::table('organizational_units')->insertGetId(['code' => 'OTHER', 'name' => 'Other unit', 'organization_level' => 'eselon2', 'classification' => 'general', 'is_active' => true]);
         DB::table('user_access_assignments')->where('user_id', $this->actor->id)->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $otherUnit]);
-        $this->postJson('/reports/'.$this->report->id.'/statement', [
+        $this->postJson('/laporan/'.$this->report->id.'/surat-pernyataan', [
             'lock_version' => $this->report->lock_version,
             'statement' => UploadedFile::fake()->create('statement.pdf', 10, 'application/pdf'),
         ])->assertForbidden();
@@ -153,7 +153,7 @@ class CompletionStatementTest extends TestCase
         $statement = app(CompletionStatementService::class)->current($this->report);
         $other = User::factory()->create(['is_active' => true]);
         $this->actingAs($other);
-        $this->postJson('/reports/'.$this->report->id.'/statement', ['lock_version' => $this->report->lock_version, 'statement' => UploadedFile::fake()->create('unauthorized.pdf', 10, 'application/pdf')])->assertForbidden();
-        $this->get('/reports/'.$this->report->id.'/statements/'.$statement->id.'/download')->assertForbidden();
+        $this->postJson('/laporan/'.$this->report->id.'/surat-pernyataan', ['lock_version' => $this->report->lock_version, 'statement' => UploadedFile::fake()->create('unauthorized.pdf', 10, 'application/pdf')])->assertForbidden();
+        $this->get('/laporan/'.$this->report->id.'/surat-pernyataan/'.$statement->id.'/unduh')->assertForbidden();
     }
 }

@@ -46,7 +46,7 @@ class VerificationApprovalTest extends TestCase
     private function createReport(int $count = 1, bool $financial = true): AuditReport
     {
         $title = 'Report '.uniqid();
-        $this->post('/reports', [
+        $this->post('/laporan', [
             'source' => 'BPK', 'report_date' => '2026-10-27', 'title' => $title,
             'findings' => array_fill(0, $count, [
                 'title' => 'Test finding', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
@@ -61,10 +61,10 @@ class VerificationApprovalTest extends TestCase
     private function submit(Finding $finding): Finding
     {
         $rec = $finding->recommendations()->firstOrFail();
-        $this->post('/findings/'.$finding->id.'/evidence', [
+        $this->post('/temuan/'.$finding->id.'/bukti', [
             'lock_version' => $finding->lock_version, 'content_version' => $finding->content_version,
             'items' => [['recommendation_id' => $rec->id, 'claimed_amount' => $rec->kind === 'financial' ? '100000000' : null, 'followup_description' => 'Implementation evidence description']],
-            'links' => [['url' => 'https://example.org/evidence', 'description' => 'Synthetic supporting evidence', 'recommendation_ids' => [$rec->id]]],
+            'links' => [['url' => 'https://example.org/bukti', 'description' => 'Synthetic supporting evidence', 'recommendation_ids' => [$rec->id]]],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         return $finding->fresh();
@@ -73,7 +73,7 @@ class VerificationApprovalTest extends TestCase
     private function review(Finding $finding, string $amount = '100000000'): Finding
     {
         $rec = $finding->recommendations()->firstOrFail();
-        $this->post('/findings/'.$finding->id.'/review', [
+        $this->post('/temuan/'.$finding->id.'/review', [
             'lock_version' => $finding->lock_version, 'content_version' => $finding->content_version, 'submission_id' => $finding->current_submission_id,
             'items' => [['recommendation_id' => $rec->id, 'recommended_status' => 'SS', 'reviewed_amount' => $rec->kind === 'financial' ? $amount : null, 'review_description' => 'Substance and evidence examined']],
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -83,7 +83,7 @@ class VerificationApprovalTest extends TestCase
 
     private function finalize(Finding $finding): Finding
     {
-        $this->post('/findings/'.$finding->id.'/finalize', $this->decision($finding) + ['action' => 'approve', 'reason' => '', 'recommendation_ids' => []])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/temuan/'.$finding->id.'/finalize', $this->decision($finding) + ['action' => 'approve', 'reason' => '', 'recommendation_ids' => []])->assertRedirect()->assertSessionHasNoErrors();
 
         return $finding->fresh();
     }
@@ -96,7 +96,7 @@ class VerificationApprovalTest extends TestCase
     public function test_admin_cannot_supply_a_second_status_or_amount(): void
     {
         $f = $this->review($this->submit($this->createReport()->findings()->firstOrFail()));
-        $this->postJson('/findings/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'approve', 'items' => [['final_status' => 'BSS', 'recognized_amount' => '1']]])->assertUnprocessable();
+        $this->postJson('/temuan/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'approve', 'items' => [['final_status' => 'BSS', 'recognized_amount' => '1']]])->assertUnprocessable();
         $this->assertNull($f->fresh()->current_finalization_id);
         $f = $this->finalize($f);
         $this->assertSame('SS', $f->business_status);
@@ -110,11 +110,11 @@ class VerificationApprovalTest extends TestCase
         $rec = $f->recommendations()->firstOrFail();
         $submission = $f->current_submission_id;
         $payload = $this->decision($f) + ['reason' => 'Periksa kembali dasar penilaian', 'recommendation_ids' => [$rec->id]];
-        $this->post('/findings/'.$f->id.'/return-to-verifier', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/temuan/'.$f->id.'/kembalikan-verifikator', $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('verifier_revision', $f->fresh()->workflow_stage);
         $this->assertSame($submission, $f->fresh()->current_submission_id);
         $this->assertDatabaseHas('finding_returns', ['finding_id' => $f->id, 'destination' => 'verifier']);
-        $this->postJson('/findings/'.$f->id.'/finalize', $payload + ['action' => 'approve'])->assertUnprocessable();
+        $this->postJson('/temuan/'.$f->id.'/finalize', $payload + ['action' => 'approve'])->assertUnprocessable();
         $f = $this->finalize($this->review($f->fresh()));
         $this->assertSame('SS', $f->business_status);
     }
@@ -125,18 +125,18 @@ class VerificationApprovalTest extends TestCase
         $rec = $f->recommendations()->firstOrFail();
         $payload = ['lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id,
             'items' => [['recommendation_id' => $rec->id, 'recommended_status' => 'BSS', 'reviewed_amount' => '75000000', 'review_description' => 'Sebagian bukti belum sesuai']]];
-        $this->postJson('/findings/'.$f->id.'/review', $payload)->assertUnprocessable();
+        $this->postJson('/temuan/'.$f->id.'/review', $payload)->assertUnprocessable();
         $payload['items'][0]['improvement_guidance'] = 'Lengkapi bukti pelunasan';
-        $this->post('/findings/'.$f->id.'/review', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/temuan/'.$f->id.'/review', $payload)->assertRedirect()->assertSessionHasNoErrors();
         $f = $f->fresh();
-        $this->postJson('/findings/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'return_pic', 'reason' => 'Lengkapi bukti'])->assertUnprocessable();
+        $this->postJson('/temuan/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'return_pic', 'reason' => 'Lengkapi bukti'])->assertUnprocessable();
         $this->assertNull($f->fresh()->current_finalization_id);
-        $this->post('/findings/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'return_pic', 'reason' => 'Lengkapi bukti', 'recommendation_ids' => [$rec->id]])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/temuan/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'return_pic', 'reason' => 'Lengkapi bukti', 'recommendation_ids' => [$rec->id]])->assertRedirect()->assertSessionHasNoErrors();
         $f = $f->fresh();
         $this->assertSame('BSS', $f->business_status);
         $this->assertSame('pic_revision', $f->workflow_stage);
         $this->assertEquals('75000000', DB::table('finalization_items')->where('finalization_batch_id', $f->current_finalization_id)->value('recognized_amount'));
-        $this->postJson('/findings/'.$f->id.'/review', array_replace($payload, ['lock_version' => $f->lock_version]))->assertUnprocessable();
+        $this->postJson('/temuan/'.$f->id.'/review', array_replace($payload, ['lock_version' => $f->lock_version]))->assertUnprocessable();
         $f = $this->submit($f);
         $this->assertSame('BTL', $f->business_status);
         $this->assertNull($f->current_review_id);
@@ -148,7 +148,7 @@ class VerificationApprovalTest extends TestCase
     {
         $f = $this->submit($this->createReport()->findings()->firstOrFail());
         $rec = $f->recommendations()->firstOrFail();
-        $this->postJson('/findings/'.$f->id.'/review', ['lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id,
+        $this->postJson('/temuan/'.$f->id.'/review', ['lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id,
             'items' => [['recommendation_id' => $rec->id, 'recommended_status' => 'SS', 'reviewed_amount' => '1', 'review_description' => 'Belum memenuhi acuan']]])->assertUnprocessable();
         $this->assertNull($f->fresh()->current_review_id);
     }
@@ -160,11 +160,11 @@ class VerificationApprovalTest extends TestCase
         $role = DB::table('user_access_assignments')->where('user_id', $this->actor->id)->value('role_id');
         $permission = DB::table('permissions')->where('code', 'findings.finalize')->value('id');
         DB::table('role_permissions')->where('role_id', $role)->where('permission_id', $permission)->delete();
-        $this->postJson('/findings/'.$f->id.'/finalize', $payload)->assertForbidden();
-        $this->postJson('/findings/'.$f->id.'/return-to-verifier', $this->decision($f) + ['reason' => 'Tidak berwenang', 'recommendation_ids' => [$f->recommendations()->firstOrFail()->id]])->assertForbidden();
+        $this->postJson('/temuan/'.$f->id.'/finalize', $payload)->assertForbidden();
+        $this->postJson('/temuan/'.$f->id.'/kembalikan-verifikator', $this->decision($f) + ['reason' => 'Tidak berwenang', 'recommendation_ids' => [$f->recommendations()->firstOrFail()->id]])->assertForbidden();
         DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
         DB::table('user_access_assignments')->where('user_id', $this->actor->id)->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->otherUnit]);
-        $this->postJson('/findings/'.$f->id.'/finalize', $payload)->assertNotFound();
+        $this->postJson('/temuan/'.$f->id.'/finalize', $payload)->assertNotFound();
         $this->assertNull($f->fresh()->current_finalization_id);
         $this->assertDatabaseCount('finding_returns', 0);
     }
@@ -174,41 +174,41 @@ class VerificationApprovalTest extends TestCase
         $f = $this->review($this->submit($this->createReport()->findings()->firstOrFail()));
         $old = $this->decision($f);
         $f = $this->review($f);
-        $this->postJson('/findings/'.$f->id.'/finalize', array_replace($old, ['lock_version' => $f->lock_version, 'action' => 'approve']))->assertUnprocessable();
+        $this->postJson('/temuan/'.$f->id.'/finalize', array_replace($old, ['lock_version' => $f->lock_version, 'action' => 'approve']))->assertUnprocessable();
         $f = $this->finalize($f);
-        $this->postJson('/findings/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'approve'])->assertUnprocessable();
+        $this->postJson('/temuan/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'approve'])->assertUnprocessable();
         $this->assertDatabaseCount('finalization_batches', 1);
     }
 
-    public function test_mixed_recommendations_keep_one_aggregate_status_across_apip_and_bpkp(): void
+    public function test_financial_and_nonfinancial_findings_are_independent_across_apip_and_bpkp(): void
     {
         foreach (['APIP', 'BPKP'] as $source) {
             $title = $source.' mixed '.uniqid();
-            $this->post('/reports', [
+            $this->post('/laporan', [
                 'source' => $source, 'report_date' => '2026-11-01', 'title' => $title,
-                'findings' => [['title' => 'Mixed', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate, 'initial_amount' => '100',
-                    'recommendations' => [['content' => 'Keuangan', 'kind' => 'financial', 'amount' => '100'], ['content' => 'Administrasi', 'kind' => 'nonfinancial', 'amount' => null]]]],
+                'findings' => [
+                    ['title' => 'Keuangan', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate, 'initial_amount' => '100000000', 'recommendations' => [['content' => 'Pelunasan', 'kind' => 'financial', 'amount' => '100000000']]],
+                    ['title' => 'Administrasi', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate, 'initial_amount' => null, 'recommendations' => [['content' => 'Dokumen', 'kind' => 'nonfinancial', 'amount' => null]]],
+                ],
             ])->assertRedirect()->assertSessionHasNoErrors();
-            $f = AuditReport::where('title', $title)->firstOrFail()->findings()->firstOrFail();
-            [$financial, $nonfinancial] = $f->recommendations()->get()->all();
-            $this->post('/findings/'.$f->id.'/evidence', [
-                'lock_version' => $f->lock_version, 'content_version' => $f->content_version,
-                'items' => [['recommendation_id' => $financial->id, 'claimed_amount' => '100', 'followup_description' => 'Bukti bayar'], ['recommendation_id' => $nonfinancial->id, 'claimed_amount' => null, 'followup_description' => 'Bukti administrasi']],
-                'links' => [['url' => 'https://example.org/mixed', 'description' => 'Bukti bersama', 'recommendation_ids' => [$financial->id, $nonfinancial->id]]],
+            [$financial, $nonfinancial] = AuditReport::where('title', $title)->firstOrFail()->findings()->orderBy('id')->get()->all();
+            $financial = $this->finalize($this->review($this->submit($financial)));
+            $nonfinancial = $this->submit($nonfinancial);
+            $rec = $nonfinancial->recommendations()->firstOrFail();
+            $this->post('/temuan/'.$nonfinancial->id.'/review', [
+                'lock_version' => $nonfinancial->lock_version, 'content_version' => $nonfinancial->content_version, 'submission_id' => $nonfinancial->current_submission_id,
+                'items' => [['recommendation_id' => $rec->id, 'recommended_status' => 'BSS', 'reviewed_amount' => null, 'review_description' => 'Administrasi belum sesuai', 'improvement_guidance' => 'Lengkapi dokumen administrasi']],
             ])->assertRedirect()->assertSessionHasNoErrors();
-            $f = $f->fresh();
-            $this->post('/findings/'.$f->id.'/review', [
-                'lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id,
-                'items' => [['recommendation_id' => $financial->id, 'recommended_status' => 'SS', 'reviewed_amount' => '100', 'review_description' => 'Pembayaran sesuai'], ['recommendation_id' => $nonfinancial->id, 'recommended_status' => 'BSS', 'reviewed_amount' => null, 'review_description' => 'Administrasi belum sesuai', 'improvement_guidance' => 'Lengkapi dokumen administrasi']],
-            ])->assertRedirect()->assertSessionHasNoErrors();
-            $f = $f->fresh();
-            $payload = $this->decision($f) + ['action' => 'return_pic', 'reason' => 'Perbaiki administrasi', 'recommendation_ids' => [$nonfinancial->id]];
-            $this->postJson('/findings/'.$f->id.'/finalize', array_replace($payload, ['recommendation_ids' => [$financial->id]]))->assertUnprocessable();
-            $this->post('/findings/'.$f->id.'/finalize', $payload)->assertRedirect()->assertSessionHasNoErrors();
-            $this->assertSame('BSS', $f->fresh()->business_status);
-            $this->assertSame('pic_revision', $f->fresh()->workflow_stage);
-            $this->assertDatabaseHas('finalization_items', ['finalization_batch_id' => $f->fresh()->current_finalization_id, 'recommendation_id' => $financial->id, 'final_status' => 'SS']);
-            $this->assertDatabaseHas('finalization_items', ['finalization_batch_id' => $f->fresh()->current_finalization_id, 'recommendation_id' => $nonfinancial->id, 'final_status' => 'BSS', 'recognized_amount' => null]);
+            $nonfinancial = $nonfinancial->fresh();
+            $payload = $this->decision($nonfinancial) + ['action' => 'return_pic', 'reason' => 'Perbaiki administrasi', 'recommendation_ids' => [$rec->id]];
+            $this->postJson('/temuan/'.$nonfinancial->id.'/finalize', array_replace($payload, ['recommendation_ids' => [$financial->recommendations()->firstOrFail()->id]]))->assertUnprocessable();
+            $this->post('/temuan/'.$nonfinancial->id.'/finalize', $payload)->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame('SS', $financial->fresh()->business_status);
+            $this->assertSame('BSS', $nonfinancial->fresh()->business_status);
+            $this->assertSame('pic_revision', $nonfinancial->fresh()->workflow_stage);
+            $this->assertSame(1, $financial->recommendations()->count());
+            $this->assertSame(1, $nonfinancial->recommendations()->count());
+            $this->assertDatabaseHas('finalization_items', ['finalization_batch_id' => $nonfinancial->fresh()->current_finalization_id, 'recommendation_id' => $rec->id, 'final_status' => 'BSS', 'recognized_amount' => null]);
         }
     }
 
@@ -217,19 +217,19 @@ class VerificationApprovalTest extends TestCase
         Storage::fake('local');
         $f = $this->submit($this->createReport()->findings()->firstOrFail());
         $rec = $f->recommendations()->firstOrFail();
-        $this->post('/findings/'.$f->id.'/review', [
+        $this->post('/temuan/'.$f->id.'/review', [
             'lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id,
             'items' => [['recommendation_id' => $rec->id, 'recommended_status' => 'BSS', 'reviewed_amount' => '75000000', 'review_description' => 'Sebagian sudah sesuai', 'improvement_guidance' => 'Lengkapi sisa bukti']],
         ])->assertRedirect()->assertSessionHasNoErrors();
         $f = $f->fresh();
-        $this->post('/findings/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'return_pic', 'reason' => 'Lengkapi sisa bukti', 'recommendation_ids' => [$rec->id]])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/temuan/'.$f->id.'/finalize', $this->decision($f) + ['action' => 'return_pic', 'reason' => 'Lengkapi sisa bukti', 'recommendation_ids' => [$rec->id]])->assertRedirect()->assertSessionHasNoErrors();
         $f = $f->fresh();
-        $this->get('/findings/'.$f->id)->assertInertia(fn (AssertableInertia $page) => $page
+        $this->get('/temuan/'.$f->id)->assertInertia(fn (AssertableInertia $page) => $page
             ->where('finding.business_status', 'BSS')->where('finalization.items.0.final_status', 'BSS')
             ->where('financialSummary.recognized', '75000000.00')->where('financialSummary.remaining', '25000000.00'));
-        $this->get('/reports/'.$f->audit_report_id)->assertInertia(fn (AssertableInertia $page) => $page
+        $this->get('/laporan/'.$f->audit_report_id)->assertInertia(fn (AssertableInertia $page) => $page
             ->where('report.findings.0.business_status', 'BSS')->where('financialSummary.recognized', '75000000.00')->where('financialSummary.remaining', '25000000.00'));
-        $this->get('/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+        $this->get('/dasbor')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('recentFindings.0.business_status', 'BSS')->where('summary.recognized', '75000000.00')->where('summary.remaining', '25000000.00')->where('summary.completed', 0));
         $csv = $this->exportRow();
         $this->assertSame('BSS', $csv['Status Rekomendasi']);
@@ -237,12 +237,12 @@ class VerificationApprovalTest extends TestCase
         $this->assertSame('25000000.00', $csv['Sisa final']);
 
         $f = $this->submit($f);
-        $this->get('/findings/'.$f->id)->assertInertia(fn (AssertableInertia $page) => $page
+        $this->get('/temuan/'.$f->id)->assertInertia(fn (AssertableInertia $page) => $page
             ->where('finding.business_status', 'BTL')->where('finalization', null)
             ->where('financialSummary.recognized', '0.00')->where('financialSummary.unfinalized', 1));
-        $this->get('/reports/'.$f->audit_report_id)->assertInertia(fn (AssertableInertia $page) => $page
+        $this->get('/laporan/'.$f->audit_report_id)->assertInertia(fn (AssertableInertia $page) => $page
             ->where('report.findings.0.business_status', 'BTL')->where('financialSummary.recognized', '0.00')->where('financialSummary.unfinalized', 1));
-        $this->get('/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+        $this->get('/dasbor')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('recentFindings.0.business_status', 'BTL')->where('summary.recognized', '0.00')->where('summary.unfinalized', 1));
         $csv = $this->exportRow();
         $this->assertSame('BTL', $csv['Status Rekomendasi']);
@@ -253,7 +253,7 @@ class VerificationApprovalTest extends TestCase
     /** @return array<string, string> */
     private function exportRow(): array
     {
-        $this->post('/exports', [])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/ekspor', [])->assertRedirect()->assertSessionHasNoErrors();
         $id = DB::table('export_jobs')->orderByDesc('id')->value('id');
         (new BuildReportExport($id))->handle(app(AccessService::class), app(AuditService::class));
         $asset = DB::table('file_assets')->where('id', DB::table('export_jobs')->where('id', $id)->value('result_asset_id'))->first();

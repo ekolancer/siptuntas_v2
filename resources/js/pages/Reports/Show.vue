@@ -4,7 +4,7 @@ import FileUpload from '@/components/sip-tuntas/FileUpload.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
-import Page from '@/components/sip-tuntas/Page.vue';
+import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
 import type {
@@ -78,7 +78,7 @@ const statement = useForm({
 });
 function uploadStatement() {
     statement.lock_version = props.report.lock_version;
-    statement.post(`/laporan/${props.report.id}/statement`, {
+    statement.post(`/laporan/${props.report.id}/surat-pernyataan`, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => statement.reset(),
@@ -127,8 +127,16 @@ function submitAction() {
 }
 </script>
 <template>
-    <Page
+    <ReportPage
         :title="report.title"
+        eyebrow="Berkas pemeriksaan"
+        :reference="
+            report.source +
+            ' / ' +
+            (report.report_number || 'Nomor belum dicatat')
+        "
+        back-href="/laporan"
+        back-label="Register laporan"
         :description="`${report.source} · ${report.report_number || 'Nomor belum dicatat'} · ${report.report_date.slice(0, 10)}`"
         :errors="{
             ...finding.errors,
@@ -137,8 +145,6 @@ function submitAction() {
             ...statement.errors,
         }"
         ><template #actions
-            ><Link href="/laporan" class="sip-tuntas-button secondary"
-                >Daftar laporan</Link
             ><button
                 v-if="
                     can('reports.correct') &&
@@ -146,6 +152,8 @@ function submitAction() {
                     report.lifecycle_status === 'open'
                 "
                 class="sip-tuntas-button secondary"
+                :aria-expanded="showCorrection"
+                aria-controls="report-correction"
                 @click="showCorrection = !showCorrection"
             >
                 Koreksi laporan</button
@@ -172,27 +180,6 @@ function submitAction() {
                 Buka kembali
             </button></template
         >
-        <div class="sip-tuntas-notice">
-            <strong>{{
-                report.lifecycle_status === 'closed'
-                    ? 'Laporan ditutup. Perubahan bisnis terkunci.'
-                    : eligible
-                      ? 'Seluruh temuan memenuhi syarat penutupan.'
-                      : 'Laporan masih terbuka.'
-            }}</strong>
-            <p v-if="!covers_report" class="mt-1">
-                Rincian dan angka di halaman ini terbatas pada cakupan penugasan
-                Anda. Penutupan memerlukan cakupan seluruh laporan.
-            </p>
-            <p
-                v-else-if="!eligible && report.lifecycle_status === 'open'"
-                class="mt-1"
-            >
-                Penutupan tersedia setelah seluruh saran pada seluruh temuan
-                memperoleh SS yang disetujui Admin dan surat Pernyataan Tuntas
-                dari IRTAMA tersedia serta berlaku.
-            </p>
-        </div>
         <section
             v-if="
                 covers_report &&
@@ -202,11 +189,6 @@ function submitAction() {
             class="sip-tuntas-section"
         >
             <h2>Surat Pernyataan Tuntas</h2>
-            <p class="sip-tuntas-muted mb-4">
-                IRTAMA mengunggah surat setelah seluruh rekomendasi memperoleh
-                SS yang disetujui Admin. Surat baru diperlukan setelah laporan
-                dibuka kembali atau kondisi penyelesaian berubah.
-            </p>
             <p class="sip-tuntas-notice">
                 {{
                     statement_current
@@ -225,7 +207,7 @@ function submitAction() {
                 >
                     <a
                         class="sip-tuntas-link inline-flex min-h-11 items-center"
-                        :href="`/laporan/${report.id}/statements/${letter.id}/download`"
+                        :href="`/laporan/${report.id}/surat-pernyataan/${letter.id}/unduh`"
                         >{{ letter.original_name }}</a
                     >
                     <p class="sip-tuntas-muted">
@@ -292,28 +274,95 @@ function submitAction() {
                 berlaku.
             </p>
         </section>
-        <section v-if="financialSummary" class="sip-tuntas-section">
-            <h2>Rekap keuangan dalam cakupan Anda</h2>
-            <dl class="sip-tuntas-definition">
+         <section
+            v-if="financialSummary"
+            class="sip-tuntas-section report-financial report-financial-panel"
+            aria-labelledby="report-financial-title"
+        >
+            <div class="report-panel-heading">
                 <div>
-                    <dt>Nilai diakui final berlaku</dt>
-                    <dd>{{ money(financialSummary.recognized) }}</dd>
+                    <p class="report-kicker">Posisi nilai</p>
+                    <h2 id="report-financial-title">
+                        Rekap keuangan dalam cakupan Anda
+                    </h2>
+                </div>
+            </div>
+            <dl class="report-financial-data">
+                <div>
+                    <dt>Nilai Sesuai Saran</dt>
+                    <dd>
+                        {{ money(financialSummary.recognized)
+                        }}<small>Total nilai yang sudah sesuai saran</small>
+                    </dd>
                 </div>
                 <div>
-                    <dt>Sisa dari final berlaku</dt>
-                    <dd>{{ money(financialSummary.remaining) }}</dd>
+                    <dt>Nilai Belum Sesuai Saran</dt>
+                    <dd>
+                        {{ money(financialSummary.remaining)
+                        }}<small>Total nilai yang belum sesuai saran</small>
+                    </dd>
                 </div>
                 <div>
                     <dt>Temuan belum final</dt>
-                    <dd>{{ financialSummary.unfinalized }}</dd>
+                    <dd>
+                        {{ financialSummary.unfinalized
+                        }}<small>Memerlukan keputusan final</small>
+                    </dd>
                 </div>
             </dl>
-            <p class="sip-tuntas-muted mt-4">
-                Bagian belum final ditampilkan terpisah. Rekap hanya menghitung
-                temuan yang dapat Anda akses.
-            </p>
         </section>
-        <section v-if="showCorrection" class="sip-tuntas-section">
+        <section
+            class="sip-tuntas-section report-identity"
+            aria-labelledby="report-identity-title"
+        >
+            <div class="report-panel-heading">
+                <div>
+                    <p class="report-kicker">Dokumen pemeriksaan</p>
+                    <h2 id="report-identity-title">Identitas pemeriksaan</h2>
+                </div>
+                <StatusBadge
+                    :status="report.lifecycle_status"
+                    :label="
+                        report.lifecycle_status === 'closed'
+                            ? 'Ditutup'
+                            : 'Terbuka'
+                    "
+                />
+            </div>
+            <p v-if="!covers_report" class="sip-tuntas-muted mb-4">
+                Rincian dan nilai terbatas pada cakupan penugasan Anda.
+                Penutupan memerlukan cakupan seluruh laporan.
+            </p>
+            <dl class="report-identity-data">
+                <div>
+                    <dt>Sumber</dt>
+                    <dd>
+                        <span class="report-source-mark">{{
+                            report.source
+                        }}</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Nomor laporan</dt>
+                    <dd>
+                        {{ report.report_number || 'Belum dicatat' }}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Tanggal laporan</dt>
+                    <dd>{{ report.report_date.slice(0, 10) }}</dd>
+                </div>
+                <div>
+                    <dt>Penerbit</dt>
+                    <dd>{{ report.issuer || 'Belum dicatat' }}</dd>
+                </div>
+            </dl>
+        </section>
+        <section
+            v-if="showCorrection"
+            id="report-correction"
+            class="sip-tuntas-section"
+        >
             <h2>Koreksi metadata laporan</h2>
             <form
                 @submit.prevent="
@@ -373,10 +422,15 @@ function submitAction() {
                 </button>
             </form>
         </section>
-        <section class="sip-tuntas-section">
-            <div class="sip-tuntas-heading">
+        <section
+            class="sip-tuntas-section report-registry report-followup"
+            aria-labelledby="report-findings-title"
+        >
+            <div class="report-panel-heading">
                 <div>
-                    <h2>Temuan dalam laporan</h2>
+                    <h2 id="report-findings-title">
+                        List Temuan
+                    </h2>
                     <p class="sip-tuntas-muted">
                         Setiap temuan dapat diselesaikan tanpa menunggu temuan
                         lainnya.
@@ -388,6 +442,8 @@ function submitAction() {
                         report.lifecycle_status === 'open'
                     "
                     class="sip-tuntas-button"
+                    :aria-expanded="showNew"
+                    aria-controls="report-new-finding"
                     @click="showNew = !showNew"
                 >
                     {{ showNew ? 'Tutup formulir' : 'Tambah temuan' }}
@@ -395,6 +451,7 @@ function submitAction() {
             </div>
             <form
                 v-if="showNew"
+                id="report-new-finding"
                 class="mb-6"
                 @submit.prevent="
                     finding.lock_version = report.lock_version;
@@ -417,40 +474,46 @@ function submitAction() {
                     Simpan temuan
                 </button>
             </form>
-            <div class="sip-tuntas-table-wrap">
-                <table class="sip-tuntas-table">
-                    <thead>
-                        <tr>
-                            <th>Temuan</th>
-                            <th>Unit diperiksa</th>
-                            <th>Penanggung jawab</th>
-                            <th>Nilai acuan</th>
-                            <th>Status Rekomendasi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="item in report.findings" :key="item.id">
-                            <td>
+            <div class="report-findings-list">
+                <article
+                    v-for="(item, index) in report.findings"
+                    :key="item.id"
+                    class="report-finding-record"
+                >
+                    <div class="report-record-heading">
+                        <div class="report-record-identity">
+                            <span class="report-record-number">{{
+                                String(index + 1).padStart(2, '0')
+                            }}</span>
+                            <div>
                                 <Link
-                                    class="sip-tuntas-link"
+                                    class="sip-tuntas-link report-record-title"
                                     :href="'/temuan/' + item.id"
-                                    >{{ item.title }}</Link
+                                    ><span>{{ item.title }}</span
+                                    ><span
+                                        class="report-record-arrow"
+                                        aria-hidden="true"
+                                        >→</span
+                                    ></Link
                                 >
                                 <p class="sip-tuntas-muted mt-1">
                                     {{ item.recommendations?.length ?? 0 }}
-                                    rekomendasi
+                                    rekomendasi<span v-if="item.workflow_stage">
+                                        ·
+                                        {{
+                                            stageNames[item.workflow_stage] ??
+                                            item.workflow_stage
+                                        }}</span
+                                    >
                                 </p>
-                                <p
-                                    v-if="item.workflow_stage"
-                                    class="sip-tuntas-muted mt-1"
-                                >
-                                    {{
-                                        stageNames[item.workflow_stage] ??
-                                        item.workflow_stage
-                                    }}
-                                </p>
-                            </td>
-                            <td>
+                            </div>
+                        </div>
+                        <StatusBadge :status="item.business_status" />
+                    </div>
+                    <dl class="report-record-details">
+                        <div>
+                            <dt>Unit diperiksa</dt>
+                            <dd>
                                 {{
                                     item.audited_unit?.name ??
                                     units.find(
@@ -460,8 +523,11 @@ function submitAction() {
                                     )?.name ??
                                     'Belum tersedia'
                                 }}
-                            </td>
-                            <td>
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Penanggung jawab</dt>
+                            <dd>
                                 {{
                                     item.handling_unit?.name ??
                                     units.find(
@@ -471,20 +537,20 @@ function submitAction() {
                                     )?.name ??
                                     'Belum tersedia'
                                 }}
-                            </td>
-                            <td>{{ money(item.effective_baseline_amount) }}</td>
-                            <td>
-                                <StatusBadge :status="item.business_status" />
-                            </td>
-                        </tr>
-                        <tr v-if="!report.findings.length">
-                            <td colspan="5" class="sip-tuntas-empty">
-                                Tidak ada temuan yang dapat ditampilkan dalam
-                                cakupan Anda.
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Nilai acuan</dt>
+                            <dd class="report-record-amount">
+                                {{ money(item.effective_baseline_amount) }}
+                            </dd>
+                        </div>
+                    </dl>
+                </article>
+                <p v-if="!report.findings.length" class="report-empty">
+                    <strong>Belum ada temuan yang dapat ditampilkan.</strong
+                    >Daftar mengikuti cakupan akses Anda.
+                </p>
             </div>
         </section>
         <section
@@ -512,15 +578,20 @@ function submitAction() {
                 </li>
             </ol>
         </section>
-        <dialog ref="dialog" class="sip-tuntas-dialog">
-            <h2>
+        <dialog
+            ref="dialog"
+            class="sip-tuntas-dialog"
+            aria-labelledby="lifecycle-title"
+            aria-describedby="lifecycle-description"
+        >
+            <h2 id="lifecycle-title">
                 {{
                     operation === 'close'
                         ? 'Tutup laporan'
                         : 'Buka kembali laporan'
                 }}
             </h2>
-            <p class="sip-tuntas-muted mb-4">
+            <p id="lifecycle-description" class="sip-tuntas-muted mb-4">
                 {{
                     operation === 'close'
                         ? 'Seluruh perubahan bisnis akan dikunci. Sistem memeriksa ulang seluruh temuan dan Pernyataan Tuntas saat penyimpanan.'
@@ -586,5 +657,190 @@ function submitAction() {
                 </div>
             </form>
         </dialog>
-    </Page>
+    </ReportPage>
 </template>
+
+<style scoped>
+.report-panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+.report-panel-heading .report-kicker {
+    margin-bottom: 0.375rem;
+}
+.report-panel-heading h2 {
+    margin-bottom: 0.375rem;
+}
+.report-identity {
+    border-top: 0;
+}
+.report-identity-data {
+    display: grid;
+    grid-template-columns:
+        minmax(5rem, 0.6fr) minmax(0, 1.4fr) minmax(0, 1fr)
+        minmax(0, 1.2fr);
+    border-top: 1px solid var(--report-line);
+    padding-top: 1.5rem;
+    gap: 1.5rem;
+}
+.report-identity-data > div {
+    min-width: 0;
+}
+.report-identity-data dt,
+.report-financial-data dt {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    margin-bottom: 0.625rem;
+}
+.report-identity-data dd {
+    font-size: 0.9375rem;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+}
+.report-source-mark {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0.25rem 0.625rem;
+    border-left: 3px solid var(--primary);
+    background: var(--muted);
+    color: var(--primary);
+    font-size: 0.8125rem;
+    font-weight: 650;
+}
+.report-financial-data {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(10rem, 0.65fr);
+    border: 1px solid var(--report-line);
+    border-radius: 0.625rem;
+    overflow: hidden;
+}
+.report-financial-data > div {
+    min-width: 0;
+    padding: 1.5rem;
+}
+.report-financial-data > div + div {
+    border-left: 1px solid var(--report-line);
+}
+.report-financial-data > div:first-child {
+    background: color-mix(in srgb, var(--primary) 6%, var(--card));
+}
+.report-financial-data dd {
+    font-size: clamp(1.5rem, 2.5vw, 2.25rem) !important;
+    line-height: 1.2;
+    letter-spacing: -0.045em;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.report-financial-data small {
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.5;
+    display: block;
+    margin-top: 0.875rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+.report-followup .report-count {
+    margin-left: 0.5rem;
+    vertical-align: middle;
+    letter-spacing: normal;
+}
+.report-followup .report-findings-list {
+    display: grid;
+    gap: 1rem;
+}
+.report-followup .report-finding-record {
+    padding: 1.25rem;
+    border: 1px solid var(--report-line);
+    border-radius: 0.625rem;
+    transition: border-color 150ms;
+}
+.report-followup .report-finding-record:focus-within {
+    border-color: var(--primary);
+}
+.report-followup .report-record-number {
+    display: grid;
+    place-items: center;
+    flex: 0 0 2rem;
+    height: 2rem;
+    padding: 0;
+    border-radius: 0.375rem;
+    background: var(--muted);
+    color: var(--primary);
+    font-weight: 650;
+}
+.report-followup .report-record-title {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    margin-block: -0.375rem;
+    padding-block: 0.375rem;
+    color: var(--foreground);
+    text-decoration: none;
+    font-size: 1rem;
+}
+.report-followup .report-record-title:hover {
+    color: var(--primary);
+}
+.report-record-arrow {
+    flex-shrink: 0;
+    color: var(--primary);
+}
+.report-followup .report-record-details {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--report-line);
+}
+.report-followup .report-record-details dd {
+    font-size: 0.875rem;
+}
+.report-followup .report-record-amount {
+    font-weight: 650;
+}
+@media (max-width: 60rem) {
+    .report-identity-data {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .report-financial-data {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .report-financial-data > div:last-child {
+        grid-column: 1 / -1;
+        border-left: 0;
+        border-top: 1px solid var(--report-line);
+    }
+}
+@media (max-width: 42rem) {
+    .report-identity-data {
+        gap: 1.25rem;
+    }
+    .report-financial-data {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .report-financial-data > div {
+        padding: 1.25rem;
+    }
+    .report-financial-data > div + div {
+        border-left: 0;
+        border-top: 1px solid var(--report-line);
+    }
+    .report-followup .report-finding-record {
+        padding: 1rem;
+    }
+    .report-followup .report-count {
+        margin-left: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .report-followup .report-finding-record {
+        transition: none;
+    }
+}
+</style>

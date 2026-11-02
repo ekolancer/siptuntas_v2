@@ -44,7 +44,7 @@ class WorkflowSmokeTest extends TestCase
     private function createReport(int $count = 1, bool $financial = true): AuditReport
     {
         $title = 'Report '.uniqid();
-        $this->post('/reports', [
+        $this->post('/laporan', [
             'source' => 'BPK', 'report_date' => '2026-10-27', 'title' => $title,
             'findings' => array_fill(0, $count, [
                 'title' => 'Test finding', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
@@ -59,7 +59,7 @@ class WorkflowSmokeTest extends TestCase
     private function submit(Finding $finding): Finding
     {
         $rec = $finding->recommendations()->firstOrFail();
-        $this->post('/findings/'.$finding->id.'/evidence', [
+        $this->post('/temuan/'.$finding->id.'/bukti', [
             'lock_version' => $finding->lock_version, 'content_version' => $finding->content_version,
             'items' => [['recommendation_id' => $rec->id, 'claimed_amount' => $rec->kind === 'financial' ? '100000000' : null, 'followup_description' => 'Implementation evidence description']],
             'links' => [['url' => 'https://example.org/evidence', 'description' => 'Synthetic supporting evidence', 'recommendation_ids' => [$rec->id]]],
@@ -71,7 +71,7 @@ class WorkflowSmokeTest extends TestCase
     private function review(Finding $finding, string $amount = '100000000'): Finding
     {
         $rec = $finding->recommendations()->firstOrFail();
-        $this->post('/findings/'.$finding->id.'/review', [
+        $this->post('/temuan/'.$finding->id.'/review', [
             'lock_version' => $finding->lock_version, 'content_version' => $finding->content_version, 'submission_id' => $finding->current_submission_id,
             'items' => [['recommendation_id' => $rec->id, 'recommended_status' => 'SS', 'reviewed_amount' => $rec->kind === 'financial' ? $amount : null, 'review_description' => 'Substance and evidence examined']],
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -82,7 +82,7 @@ class WorkflowSmokeTest extends TestCase
     private function finalize(Finding $finding): Finding
     {
         $rec = $finding->recommendations()->firstOrFail();
-        $this->post('/findings/'.$finding->id.'/finalize', [
+        $this->post('/temuan/'.$finding->id.'/finalize', [
             'lock_version' => $finding->lock_version, 'content_version' => $finding->content_version,
             'submission_id' => $finding->current_submission_id, 'review_id' => $finding->current_review_id,
             'action' => 'approve',
@@ -94,21 +94,21 @@ class WorkflowSmokeTest extends TestCase
     public function test_http_workflow_closes_report_and_reopens_only_selected_finding(): void
     {
         $report = $this->createReport(2);
-        $this->get('/reports')->assertOk();
-        $this->get('/reports/'.$report->id)->assertOk();
+        $this->get('/laporan')->assertOk();
+        $this->get('/laporan/'.$report->id)->assertOk();
         $findings = $report->findings()->orderBy('id')->get();
         $this->assertSame('BTL', $findings[0]->business_status);
         $a = $this->finalize($this->review($this->submit($findings[0])));
         $this->assertSame('BTL', $findings[1]->fresh()->business_status);
-        $this->get('/findings/'.$a->id)->assertOk();
+        $this->get('/temuan/'.$a->id)->assertOk();
         $this->assertSame('100000000', (string) DB::table('finalization_items')->where('finalization_batch_id', $a->current_finalization_id)->value('recognized_amount'));
-        $this->postJson('/reports/'.$report->id.'/close', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Attempt while finding B pending'])->assertUnprocessable();
+        $this->postJson('/laporan/'.$report->id.'/close', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Attempt while finding B pending'])->assertUnprocessable();
         $b = $this->finalize($this->review($this->submit($findings[1]->fresh())));
-        $this->post('/reports/'.$report->id.'/statement', ['lock_version' => $report->fresh()->lock_version, 'statement' => UploadedFile::fake()->createWithContent('tuntas.pdf', '%PDF-1.4 synthetic statement')])->assertRedirect()->assertSessionHasNoErrors();
-        $this->post('/reports/'.$report->id.'/close', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'All findings complete'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/laporan/'.$report->id.'/surat-pernyataan', ['lock_version' => $report->fresh()->lock_version, 'statement' => UploadedFile::fake()->createWithContent('tuntas.pdf', '%PDF-1.4 synthetic statement')])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/laporan/'.$report->id.'/close', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'All findings complete'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('closed', $report->fresh()->lifecycle_status);
-        $this->postJson('/findings/'.$a->id.'/review', ['lock_version' => $a->lock_version, 'content_version' => $a->content_version, 'submission_id' => $a->current_submission_id, 'items' => [['recommendation_id' => $a->recommendations()->first()->id, 'recommended_status' => 'SS', 'reviewed_amount' => '100000000', 'review_description' => 'Cannot change closed report']]])->assertUnprocessable();
-        $this->post('/reports/'.$report->id.'/reopen', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Revisit finding A only', 'affected_finding_ids' => [$a->id]])->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson('/temuan/'.$a->id.'/review', ['lock_version' => $a->lock_version, 'content_version' => $a->content_version, 'submission_id' => $a->current_submission_id, 'items' => [['recommendation_id' => $a->recommendations()->first()->id, 'recommended_status' => 'SS', 'reviewed_amount' => '100000000', 'review_description' => 'Cannot change closed report']]])->assertUnprocessable();
+        $this->post('/laporan/'.$report->id.'/reopen', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Revisit finding A only', 'affected_finding_ids' => [$a->id]])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertNull($a->fresh()->current_finalization_id);
         $this->assertSame('SS', $b->fresh()->business_status);
         $this->assertNotNull($b->fresh()->current_finalization_id);
@@ -128,16 +128,16 @@ class WorkflowSmokeTest extends TestCase
     {
         $finding = $this->createReport()->findings()->firstOrFail();
         DB::table('user_access_assignments')->where('user_id', $this->actor->id)->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->otherUnit]);
-        $this->get('/findings/'.$finding->id)->assertNotFound();
-        $this->postJson('/findings/'.$finding->id.'/reassign', ['lock_version' => 0, 'handling_unit_id' => $this->inspectorate, 'reason' => 'Out of scope action'])->assertNotFound();
-        $this->get('/reports/'.$finding->audit_report_id)->assertNotFound();
+        $this->get('/temuan/'.$finding->id)->assertNotFound();
+        $this->postJson('/temuan/'.$finding->id.'/reassign', ['lock_version' => 0, 'handling_unit_id' => $this->inspectorate, 'reason' => 'Out of scope action'])->assertNotFound();
+        $this->get('/laporan/'.$finding->audit_report_id)->assertNotFound();
     }
 
     public function test_forced_totp_enrollment_blocks_direct_business_endpoints(): void
     {
         app(SettingsService::class)->put('security.totp_required', true, $this->actor->id);
-        $this->withSession(['totp_required_at_login' => true])->get('/reports')->assertRedirect('/settings/security');
-        $this->withSession(['totp_required_at_login' => true])->getJson('/reports')->assertForbidden();
+        $this->withSession(['totp_required_at_login' => true])->get('/laporan')->assertRedirect('/settings/security');
+        $this->withSession(['totp_required_at_login' => true])->getJson('/laporan')->assertForbidden();
         $this->withSession(['totp_required_at_login' => true])->delete('/user/two-factor-authentication')->assertForbidden();
     }
 
@@ -146,7 +146,7 @@ class WorkflowSmokeTest extends TestCase
         $finding = $this->createReport()->findings()->firstOrFail();
         $rec = $finding->recommendations()->firstOrFail();
         $this->submit($finding);
-        $this->postJson('/findings/'.$finding->id.'/evidence', ['lock_version' => 0, 'content_version' => 1, 'items' => [['recommendation_id' => $rec->id, 'claimed_amount' => '100000000', 'followup_description' => 'Stale attempt']], 'links' => [['url' => 'https://example.org/stale', 'description' => 'Stale', 'recommendation_ids' => [$rec->id]]]])->assertUnprocessable();
+        $this->postJson('/temuan/'.$finding->id.'/bukti', ['lock_version' => 0, 'content_version' => 1, 'items' => [['recommendation_id' => $rec->id, 'claimed_amount' => '100000000', 'followup_description' => 'Stale attempt']], 'links' => [['url' => 'https://example.org/stale', 'description' => 'Stale', 'recommendation_ids' => [$rec->id]]]])->assertUnprocessable();
         $this->assertSame(1, DB::table('evidence_submissions')->where('finding_id', $finding->id)->count());
     }
 }

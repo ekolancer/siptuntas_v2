@@ -129,6 +129,9 @@ class FindingWorkflow
      */
     private function baseline(array $data): ?string
     {
+        if (! isset($data['recommendations']) || ! is_array($data['recommendations']) || count($data['recommendations']) !== 1) {
+            $this->problem('Setiap temuan wajib memiliki tepat satu saran. Buat temuan terpisah untuk saran lainnya.', 'recommendations');
+        }
         $sum = '0.00';
         $financial = false;
         foreach ($data['recommendations'] as $i => $item) {
@@ -160,6 +163,11 @@ class FindingWorkflow
     private function writeRecommendations(User $user, Finding $finding, array $items, string $reason): void
     {
         $existing = $finding->recommendations()->get()->keyBy('id');
+        if (count($items) !== 1 || $existing->count() > 1) {
+            $this->problem('Setiap temuan wajib memiliki tepat satu saran. Data lama perlu ditata tanpa menghapus riwayat.', 'recommendations');
+        }
+        $retainedIds = array_filter(array_column($items, 'id'));
+        $finding->recommendations()->whereNotIn('id', $retainedIds)->update(['archived_at' => now()]);
         $kept = [];
         foreach ($items as $i => $item) {
             $amount = $item['kind'] === 'financial' ? self::amount($item['amount'], "recommendations.$i.amount") : null;
@@ -253,6 +261,9 @@ class FindingWorkflow
     {
         return $this->mutate($user, $finding, $data, 'findings.correct', function (Finding $f) use ($user, $data) {
             $reason = $this->reason($data);
+            if ($f->recommendations()->count() !== 1) {
+                $this->problem('Temuan lama harus ditata menjadi satu saran sebelum dikoreksi; riwayat tidak boleh dihapus.', 'recommendations');
+            }
             $this->validateUnits($data);
             $amount = $this->baseline($data);
             if ((int) $data['handling_unit_id'] !== (int) $f->handling_unit_id) {
@@ -289,8 +300,8 @@ class FindingWorkflow
     {
         $recommendations = $finding->recommendations()->get()->keyBy('id');
         $ids = array_map(fn ($i) => (int) ($i['recommendation_id'] ?? 0), $items);
-        if ($recommendations->isEmpty() || count($ids) !== $recommendations->count() || count(array_unique($ids)) !== count($ids) || array_diff($ids, $recommendations->keys()->all())) {
-            $this->problem('Setiap saran aktif harus diisi tepat satu kali.', 'items');
+        if ($recommendations->count() !== 1 || count($ids) !== $recommendations->count() || count(array_unique($ids)) !== count($ids) || array_diff($ids, $recommendations->keys()->all())) {
+            $this->problem('Temuan wajib memiliki tepat satu saran aktif dan saran tersebut harus diisi tepat satu kali.', 'items');
         }
 
         return [$recommendations, collect($items)->keyBy('recommendation_id')];
@@ -456,7 +467,7 @@ class FindingWorkflow
             $review = $this->pendingReview($f, $data);
             $recommendations = $f->recommendations()->get();
             $reviews = DB::table('review_items')->where('review_batch_id', $review->id)->get()->keyBy('recommendation_id');
-            if ($recommendations->isEmpty() || $reviews->count() !== $recommendations->count()) {
+            if ($recommendations->count() !== 1 || $reviews->count() !== $recommendations->count()) {
                 $this->problem('Verifikasi seluruh rekomendasi belum lengkap.');
             }
             $sum = '0.00';
@@ -516,7 +527,7 @@ class FindingWorkflow
         }
         $recommendations = $finding->recommendations()->get();
         $items = DB::table('finalization_items')->where('finalization_batch_id', $final->id)->get()->keyBy('recommendation_id');
-        if ($recommendations->isEmpty() || $recommendations->count() !== $items->count()) {
+        if ($recommendations->count() !== 1 || $recommendations->count() !== $items->count()) {
             return false;
         }
         foreach ($recommendations as $rec) {

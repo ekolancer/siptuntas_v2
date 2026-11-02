@@ -37,6 +37,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/temuan/{finding}/bukti', [EvidenceController::class, 'store'])->whereNumber('finding')->name('evidence.store');
     Route::get('/bukti/{attachment}/unduh', [EvidenceController::class, 'download'])->whereNumber('attachment')->name('evidence.download');
     Route::get('/ekspor', [ExportController::class, 'index'])->name('exports.index');
+    Route::get('/ekspor/{export}', [ExportController::class, 'status'])->whereNumber('export')->name('exports.status');
     Route::post('/ekspor', [ExportController::class, 'store'])->name('exports.store');
     Route::get('/ekspor/{export}/unduh', [ExportController::class, 'download'])->whereNumber('export')->name('exports.download');
     Route::get('/administrasi/{resource}', [AdministrationController::class, 'index'])->name('admin.index');

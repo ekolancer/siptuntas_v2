@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
-import { Link, useForm } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
-import Page from '@/components/sip-tuntas/Page.vue';
+import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
+import FindingTimeline from '@/components/sip-tuntas/FindingTimeline.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import EvidenceForm from '@/components/sip-tuntas/EvidenceForm.vue';
 import ReviewForm from '@/components/sip-tuntas/ReviewForm.vue';
@@ -86,21 +87,23 @@ const sectionNames: Record<string, string> = {
 };
 </script>
 <template>
-    <Page
+    <ReportPage
         :title="finding.title"
+        eyebrow="Berkas temuan"
+        :reference="'Temuan #' + finding.id"
+        :back-href="'/laporan/' + finding.report.id"
+        back-label="Kembali ke laporan"
         :description="`Laporan: ${finding.report.title}`"
         :errors="{ ...correction.errors, ...assignment.errors }"
         ><template #actions
-            ><Link
-                :href="'/laporan/' + finding.report.id"
-                class="sip-tuntas-button secondary"
-                >Kembali ke laporan</Link
             ><button
                 v-if="
                     can('findings.correct') &&
                     finding.report.lifecycle_status === 'open'
                 "
                 class="sip-tuntas-button secondary"
+                :aria-expanded="correcting"
+                aria-controls="finding-correction"
                 @click="correcting = !correcting"
             >
                 Koreksi temuan</button
@@ -110,11 +113,70 @@ const sectionNames: Record<string, string> = {
                     finding.report.lifecycle_status === 'open'
                 "
                 class="sip-tuntas-button secondary"
+                :aria-expanded="reassigning"
+                aria-controls="finding-assignment"
                 @click="reassigning = !reassigning"
             >
                 Alihkan inspektorat
             </button></template
         >
+        <FindingTimeline :finding="finding" :history="history" />
+        <section
+            class="sip-tuntas-section finding-identity"
+            aria-labelledby="finding-identity-title"
+        >
+            <div class="finding-panel-heading">
+                <div>
+                    <p class="report-kicker">Konteks temuan</p>
+                    <h2 id="finding-identity-title">
+                        Identitas dan tanggung jawab
+                    </h2>
+                </div>
+                <div class="finding-status">
+                    <span>Status rekomendasi</span
+                    ><StatusBadge :status="finding.business_status" />
+                </div>
+            </div>
+            <dl class="finding-responsibility">
+                <div>
+                    <dt>Unit diperiksa</dt>
+                    <dd>{{ unit(finding.audited_unit_id) }}</dd>
+                </div>
+                <div>
+                    <dt>Inspektorat penanggung jawab</dt>
+                    <dd>{{ unit(finding.handling_unit_id) }}</dd>
+                </div>
+            </dl>
+            <dl class="finding-reference-values">
+                <div>
+                    <dt>Nilai temuan pertama dicatat</dt>
+                    <dd>{{ money(finding.original_amount) }}</dd>
+                </div>
+                <div class="finding-current-baseline">
+                    <dt>Nilai acuan berlaku</dt>
+                    <dd>{{ money(finding.effective_baseline_amount) }}</dd>
+                </div>
+                <div class="finding-stage">
+                    <dt>Keberlakuan penilaian</dt>
+                    <dd>
+                        <span
+                            class="finding-stage-dot"
+                            aria-hidden="true"
+                        ></span
+                        >{{
+                            stageNames[finding.workflow_stage ?? ''] ??
+                            (finalization
+                                ? 'Selesai'
+                                : review
+                                  ? 'Menunggu validasi Admin'
+                                  : submission
+                                    ? 'Menunggu Verifikator'
+                                    : 'Menunggu bukti PIC')
+                        }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
         <p
             v-if="finding.report.lifecycle_status === 'closed'"
             class="sip-tuntas-notice"
@@ -145,54 +207,12 @@ const sectionNames: Record<string, string> = {
                 dan arahan Verifikator pada bagian penilaian.
             </p>
         </section>
-        <section class="sip-tuntas-section">
-            <dl class="sip-tuntas-definition">
-                <div>
-                    <dt>Status Rekomendasi</dt>
-                    <dd>
-                        <StatusBadge :status="finding.business_status" />
-                    </dd>
-                </div>
-                <div>
-                    <dt>Unit diperiksa</dt>
-                    <dd>{{ unit(finding.audited_unit_id) }}</dd>
-                </div>
-                <div>
-                    <dt>Inspektorat penanggung jawab</dt>
-                    <dd>{{ unit(finding.handling_unit_id) }}</dd>
-                </div>
-                <div>
-                    <dt>Nilai temuan pertama dicatat</dt>
-                    <dd>{{ money(finding.original_amount) }}</dd>
-                </div>
-                <div>
-                    <dt>Nilai acuan berlaku</dt>
-                    <dd>{{ money(finding.effective_baseline_amount) }}</dd>
-                </div>
-                <div>
-                    <dt>Keberlakuan penilaian</dt>
-                    <dd>
-                        {{
-                            stageNames[finding.workflow_stage ?? ''] ??
-                            (finalization
-                                ? 'Selesai'
-                                : review
-                                  ? 'Menunggu validasi Admin'
-                                  : submission
-                                    ? 'Menunggu Verifikator'
-                                    : 'Menunggu bukti PIC')
-                        }}
-                    </dd>
-                </div>
-            </dl>
-            <p
-                v-if="finding.description"
-                class="mt-5 text-sm whitespace-pre-wrap"
-            >
-                {{ finding.description }}
-            </p>
-        </section>
-        <section v-if="correcting" class="sip-tuntas-section">
+
+        <section
+            v-if="correcting"
+            id="finding-correction"
+            class="sip-tuntas-section"
+        >
             <h2>Koreksi substansi dan acuan</h2>
             <p class="sip-tuntas-notice">
                 Koreksi membatalkan penilaian aktif temuan ini. Nilai awal dan
@@ -221,7 +241,11 @@ const sectionNames: Record<string, string> = {
                 </button>
             </form>
         </section>
-        <section v-if="reassigning" class="sip-tuntas-section">
+        <section
+            v-if="reassigning"
+            id="finding-assignment"
+            class="sip-tuntas-section"
+        >
             <h2>Pengalihan penanggung jawab</h2>
             <p class="sip-tuntas-muted mb-4">
                 Pengalihan inspektorat mengubah cakupan akses dan tidak otomatis
@@ -273,75 +297,94 @@ const sectionNames: Record<string, string> = {
                 </button>
             </form>
         </section>
-        <nav class="sip-tuntas-actions mb-4" aria-label="Bagian temuan">
+        <nav class="report-tabs finding-section-nav" aria-label="Bagian temuan">
             <button
                 v-for="tab in [
                     { id: 'overview', name: 'Saran dan penilaian' },
                     { id: 'evidence', name: 'Bukti dan pengajuan' },
-                    { id: 'assessment', name: 'Verifikasi dan validasi Admin' },
+                    { id: 'assessment', name: 'Verifikasi & validasi' },
                     { id: 'history', name: 'Riwayat' },
                 ]"
                 :key="tab.id"
-                :class="['sip-tuntas-button', { secondary: active !== tab.id }]"
+                class="report-tab"
                 :aria-pressed="active === tab.id"
                 @click="active = tab.id"
             >
                 {{ tab.name }}
             </button>
         </nav>
-        <section v-if="active === 'overview'" class="sip-tuntas-section">
-            <h2>Saran dan keputusan aktif</h2>
-            <div class="sip-tuntas-table-wrap">
-                <table class="sip-tuntas-table">
-                    <thead>
-                        <tr>
-                            <th>Saran</th>
-                            <th>Acuan</th>
-                            <th>Status Rekomendasi</th>
-                            <th>Nilai diakui</th>
-                            <th>Sisa</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="(rec, index) in finding.recommendations"
-                            :key="rec.id"
-                        >
-                            <td>
-                                <strong
-                                    >{{ index + 1 }}. {{ rec.content }}</strong
-                                >
-                                <p class="sip-tuntas-muted mt-1">
-                                    {{
-                                        rec.kind === 'financial'
-                                            ? 'Keuangan'
-                                            : 'Nonkeuangan'
-                                    }}
-                                </p>
-                            </td>
-                            <td>{{ money(rec.effective_baseline_amount) }}</td>
-                            <td>
-                                <StatusBadge
-                                    :status="
-                                        final(rec.id)?.final_status ?? 'pending'
-                                    "
-                                    :label="
-                                        final(rec.id)?.final_status ??
-                                        'Belum disetujui'
-                                    "
-                                />
-                                <p
-                                    v-if="
-                                        final(rec.id)?.verification_description
-                                    "
-                                    class="mt-2"
-                                >
-                                    {{
-                                        final(rec.id)?.verification_description
-                                    }}
-                                </p>
-                            </td>
-                            <td>
+        <section
+            v-if="active === 'overview'"
+            class="sip-tuntas-section finding-decisions"
+            aria-labelledby="finding-decisions-title"
+        >
+            <div class="report-section-heading">
+                <div>
+                    <p class="report-kicker">Keputusan yang berlaku</p>
+                    <h2 id="finding-decisions-title">
+                        Saran dan keputusan aktif
+                    </h2>
+                </div>
+                <span class="report-count"
+                    >{{ finding.recommendations.length }} rekomendasi</span
+                >
+            </div>
+            <div
+                v-if="finding.description"
+                class="report-description-panel report-finding-description"
+            >
+                <h3>Uraian temuan</h3>
+                <p v-if="finding.description" class="finding-description-copy">
+                    {{ finding.description }}
+                </p>
+            </div>
+            <div class="report-recommendations">
+                <article
+                    v-for="(rec, index) in finding.recommendations"
+                    :key="rec.id"
+                    class="report-recommendation"
+                >
+                    <div class="report-record-heading">
+                        <p class="report-recommendation-label">
+                            Saran
+                            {{ String(index + 1).padStart(2, '0') }}
+                            <span
+                                >·
+                                {{
+                                    rec.kind === 'financial'
+                                        ? 'Keuangan'
+                                        : 'Nonkeuangan'
+                                }}</span
+                            >
+                        </p>
+                        <StatusBadge
+                            :status="final(rec.id)?.final_status ?? 'pending'"
+                            :label="
+                                final(rec.id)?.final_status ?? 'Belum disetujui'
+                            "
+                        />
+                    </div>
+                    <h3 class="finding-recommendation-content">
+                        {{ rec.content }}
+                    </h3>
+                    <p
+                        v-if="final(rec.id)?.verification_description"
+                        class="report-decision-note"
+                    >
+                        {{ final(rec.id)?.verification_description }}
+                    </p>
+                    <dl
+                        class="report-record-details report-recommendation-values"
+                    >
+                        <div>
+                            <dt>Nilai acuan</dt>
+                            <dd>
+                                {{ money(rec.effective_baseline_amount) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Nilai diakui final</dt>
+                            <dd>
                                 {{
                                     finalization
                                         ? money(
@@ -349,8 +392,11 @@ const sectionNames: Record<string, string> = {
                                           )
                                         : 'Belum disetujui'
                                 }}
-                            </td>
-                            <td>
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Sisa</dt>
+                            <dd>
                                 {{
                                     rec.kind === 'nonfinancial'
                                         ? 'Tidak berlaku'
@@ -358,10 +404,13 @@ const sectionNames: Record<string, string> = {
                                           ? money(rec.remaining_amount)
                                           : 'Belum disetujui'
                                 }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </dd>
+                        </div>
+                    </dl>
+                </article>
+                <p v-if="!finding.recommendations.length" class="report-empty">
+                    Belum ada rekomendasi yang dapat ditampilkan.
+                </p>
             </div>
             <p class="sip-tuntas-muted mt-4">
                 Sisa dihitung dari keputusan final yang masih berlaku. Nilai
@@ -402,11 +451,13 @@ const sectionNames: Record<string, string> = {
                             :key="file.id"
                             class="sip-tuntas-item"
                         >
-                            <p class="font-medium">{{ file.description }}</p>
+                            <p class="font-medium">
+                                {{ file.description }}
+                            </p>
                             <a
                                 v-if="can('evidence.download')"
                                 class="sip-tuntas-link inline-flex min-h-11 items-center"
-                                :href="'/evidence/' + file.id + '/download'"
+                                :href="'/bukti/' + file.id + '/unduh'"
                                 target="_blank"
                                 rel="noopener"
                                 >{{
@@ -481,7 +532,7 @@ const sectionNames: Record<string, string> = {
                 "
                 class="sip-tuntas-section"
             >
-                <h2>Verifikasi seluruh rekomendasi</h2>
+                <h2>Verifikasi rekomendasi</h2>
                 <ReviewForm
                     :key="`review-${finding.id}-${finding.content_version}-${finding.lock_version}-${submission.id}`"
                     :finding="finding"
@@ -551,5 +602,212 @@ const sectionNames: Record<string, string> = {
                 </details>
             </div>
         </section>
-    </Page>
+    </ReportPage>
 </template>
+
+<style scoped>
+.finding-panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: start;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+.finding-panel-heading h2 {
+    margin-bottom: 0;
+}
+.finding-panel-heading .report-kicker {
+    margin-bottom: 0.375rem;
+}
+.finding-status {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.finding-status > span {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+}
+.finding-responsibility {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    padding-block: 1.5rem;
+    border-top: 1px solid var(--report-line);
+}
+.finding-responsibility dt,
+.finding-reference-values dt {
+    margin-bottom: 0.625rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+.finding-responsibility dd {
+    font-size: 1rem;
+    font-weight: 550;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+.finding-reference-values {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: 1px solid var(--report-line);
+    border-radius: 0.625rem;
+    overflow: hidden;
+}
+.finding-reference-values > div {
+    min-width: 0;
+    padding: 1.25rem;
+}
+.finding-reference-values > div + div {
+    border-left: 1px solid var(--report-line);
+}
+.finding-reference-values dd {
+    font-size: clamp(1.25rem, 2vw, 1.75rem);
+    font-weight: 550;
+    line-height: 1.35;
+    letter-spacing: -0.035em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.finding-current-baseline {
+    background: color-mix(in srgb, var(--primary) 6%, var(--card));
+}
+.finding-stage dd {
+    display: flex;
+    align-items: baseline;
+    gap: 0.625rem;
+    font-size: 0.9375rem;
+    letter-spacing: normal;
+}
+.finding-stage-dot {
+    flex: 0 0 0.5rem;
+    height: 0.5rem;
+    background: var(--primary);
+    border-radius: 50%;
+}
+.finding-section-nav {
+    padding: 0.5rem;
+    border: 1px solid var(--report-line);
+    border-radius: 0.625rem;
+    background: var(--card);
+    gap: 0.375rem;
+}
+.finding-section-nav .report-tab {
+    flex: 1 1 auto;
+    text-align: center;
+}
+.finding-decisions .report-section-heading {
+    margin-bottom: 1.5rem;
+}
+.finding-decisions .report-section-heading .report-kicker {
+    margin-bottom: 0.375rem;
+}
+.finding-decisions .report-section-heading h2 {
+    margin-bottom: 0;
+}
+.finding-decisions .report-finding-description {
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    border: 0;
+    border-left: 3px solid var(--report-line);
+    border-radius: 0 0.5rem 0.5rem 0;
+    background: var(--background);
+}
+.finding-decisions .report-finding-description h3 {
+    font-size: 0.75rem;
+    font-weight: 550;
+    color: var(--muted-foreground);
+    margin-bottom: 0.625rem;
+}
+.finding-description-copy {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.finding-decisions .report-recommendations {
+    display: grid;
+    gap: 1rem;
+}
+.finding-decisions .report-recommendation {
+    padding: 1.25rem;
+    border: 1px solid var(--report-line);
+    border-radius: 0.625rem;
+}
+.finding-decisions .report-recommendation-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+.finding-decisions .finding-recommendation-content {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.7;
+    margin: 1.25rem 0;
+}
+.finding-decisions .report-recommendation-values {
+    padding: 0;
+    border: 1px solid var(--report-line);
+    border-radius: 0.5rem;
+    gap: 0;
+    overflow: hidden;
+}
+.finding-decisions .report-recommendation-values > div {
+    padding: 1.25rem;
+    min-width: 0;
+}
+.finding-decisions .report-recommendation-values > div + div {
+    border-left: 1px solid var(--report-line);
+}
+.finding-decisions .report-recommendation-values dt {
+    margin-bottom: 0.625rem;
+}
+.finding-decisions .report-recommendation-values dd {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: -0.025em;
+}
+.finding-decisions .report-decision-note {
+    padding: 0.75rem 0;
+    color: var(--foreground);
+}
+@media (max-width: 60rem) {
+    .finding-reference-values {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .finding-reference-values .finding-stage {
+        grid-column: 1 / -1;
+        border-left: 0;
+        border-top: 1px solid var(--report-line);
+    }
+}
+@media (max-width: 42rem) {
+    .finding-responsibility,
+    .finding-reference-values {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .finding-reference-values > div + div {
+        border-left: 0;
+        border-top: 1px solid var(--report-line);
+    }
+    .finding-section-nav .report-tab {
+        flex: 1 1 40%;
+        font-size: 0.75rem;
+    }
+    .finding-decisions .report-recommendation {
+        padding: 1rem;
+    }
+    .finding-decisions .report-recommendation-values > div {
+        display: block;
+        padding: 1rem;
+    }
+    .finding-decisions .report-recommendation-values > div + div {
+        border-left: 0;
+        border-top: 1px solid var(--report-line);
+    }
+}
+</style>
