@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Finding;
+use App\Models\User;
+use App\Notifications\BusinessNotification;
+use Illuminate\Support\Facades\DB;
+
+class BusinessNotificationService
+{
+    public function finding(string $event, Finding $finding, User $actor, string $key, ?string $destination = null): void
+    {
+        [$permission, $title, $next] = match ($event) {
+            'created' => ['evidence.submit', 'Temuan baru perlu ditindaklanjuti', 'Tinjau saran dan siapkan bukti tindak lanjut.'],
+            'reassigned' => ['evidence.review', 'Penanggung jawab temuan diperbarui', 'Tinjau temuan yang kini berada dalam cakupan penanganan Anda.'],
+            'submitted' => ['evidence.review', 'Bukti tindak lanjut menunggu pemeriksaan', 'Periksa bukti terbaru dan berikan penilaian.'],
+            'reviewed' => ['findings.finalize', 'Penilaian temuan menunggu persetujuan', 'Tinjau hasil penilaian Verifikator dan tentukan keputusan.'],
+            'returned' => [$destination === 'verifier' ? 'evidence.review' : 'evidence.submit', 'Temuan dikembalikan untuk diperbaiki', $destination === 'verifier' ? 'Tinjau catatan pengembalian dan perbaiki penilaian.' : 'Tinjau catatan pengembalian dan lengkapi bukti tindak lanjut.'],
+            'finalized' => ['evidence.submit', 'Keputusan akhir temuan telah ditetapkan', 'Lihat keputusan dan status tindak lanjut terbaru.'],
+            'corrected' => ['evidence.submit', 'Isi temuan diperbarui', 'Tinjau perubahan saran sebelum melanjutkan tindak lanjut.'],
+            default => [null, '', ''],
+        };
+        if ($permission === null) return;
+        $action = match ($event) {
+            'created' => 'mencatat', 'reassigned' => 'mengubah penanggung jawab',
+            'submitted' => 'mengajukan bukti untuk', 'reviewed' => 'memberikan penilaian pada',
+            'returned' => 'mengembalikan', 'finalized' => 'menetapkan keputusan akhir untuk',
+            default => 'memperbarui',
+        };
+        $access = app(AccessService::class);
+        User::where('is_active', true)->whereKeyNot($actor->id)->chunkById(100, function ($users) use ($access, $permission, $title, $next, $finding, $actor, $event, $key, $action) {
+            foreach ($users as $user) {
+                if (! $access->permissionAllowed($user, $permission) || ! $access->findings($user)->whereKey($finding->id)->exists()) continue;
+                $eventKey = "finding:{$finding->id}:{$event}:{$key}";
+                $hash = md5($eventKey.':'.$user->id);
+                $id = substr($hash, 0, 8).'-'.substr($hash, 8, 4).'-'.substr($hash, 12, 4).'-'.substr($hash, 16, 4).'-'.substr($hash, 20);
+                DB::table('notifications')->insertOrIgnore([
+                    'id' => $id, 'type' => BusinessNotification::class,
+                    'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id,
+                    'data' => json_encode(['title' => $title, 'message' => "{$actor->name} {$action} temuan “{$finding->title}”. {$next}", 'url' => route('findings.show', $finding, false), 'event_key' => $eventKey], JSON_THROW_ON_ERROR),
+                    'read_at' => null, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        });
+    }
+}

@@ -7,6 +7,7 @@ use App\Http\Controllers\EvidenceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FindingController;
 use App\Http\Controllers\OperationsController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PublicPortalController;
 use App\Http\Controllers\ReportController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,9 @@ Route::get('/konten-publik/{resource}/{id}', [ContentController::class, 'publicS
 Route::get('/berkas/{asset}', [ContentController::class, 'download'])->whereNumber('asset')->name('content.download');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('/notifikasi/{notification}/dibaca', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::patch('/notifikasi/baca-semua', [NotificationController::class, 'readAll'])->name('notifications.read_all');
     Route::redirect('/dashboard', '/dasbor');
     Route::get('/dasbor', DashboardController::class)->name('dashboard');
     Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');

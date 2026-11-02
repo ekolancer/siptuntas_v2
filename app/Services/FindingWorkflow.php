@@ -120,6 +120,7 @@ class FindingWorkflow
         $this->writeRecommendations($user, $finding, $data['recommendations'], 'Pencatatan awal');
         $this->snapshot($user, $finding, 'Pencatatan awal');
         $this->audit->record('findings.created', 'finding', $finding->id, ['report_id' => $report->id, 'business_status' => 'BTL']);
+        app(BusinessNotificationService::class)->finding('created', $finding, $user, 'initial');
 
         return $finding;
     }
@@ -275,6 +276,7 @@ class FindingWorkflow
             $this->writeRecommendations($user, $f, $data['recommendations'], $reason);
             $this->snapshot($user, $f, $reason);
             $this->audit->record('findings.corrected', 'finding', $f->id, ['content_version' => $f->content_version], $reason);
+            app(BusinessNotificationService::class)->finding('corrected', $f, $user, (string) $f->content_version);
         });
     }
 
@@ -289,6 +291,7 @@ class FindingWorkflow
             DB::table('finding_assignment_histories')->insert(['finding_id' => $f->id, 'old_handling_unit_id' => $f->handling_unit_id, 'new_handling_unit_id' => $data['handling_unit_id'], 'changed_by' => $user->id, 'reason' => $reason, 'created_at' => now()]);
             $f->update(['handling_unit_id' => $data['handling_unit_id']]);
             $this->audit->record('findings.reassigned', 'finding', $f->id, ['handling_unit_id' => $f->handling_unit_id], $reason);
+            app(BusinessNotificationService::class)->finding('reassigned', $f, $user, (string) $f->lock_version);
         });
     }
 
@@ -351,6 +354,7 @@ class FindingWorkflow
             $this->invalidate($user, $f, 'evidence.revised', $id, 'Pengajuan bukti versi baru');
             $f->update(['current_submission_id' => $id, 'workflow_stage' => 'awaiting_verification']);
             $this->audit->record('evidence.submitted', 'finding', $f->id, ['submission_id' => $id, 'revision_no' => $revision]);
+            app(BusinessNotificationService::class)->finding('submitted', $f, $user, (string) $id);
         });
     }
 
@@ -403,6 +407,7 @@ class FindingWorkflow
             $this->invalidate($user, $f, 'review.revised', $id, 'Review versi baru', false);
             $f->update(['current_review_id' => $id, 'workflow_stage' => 'awaiting_validation']);
             $this->audit->record('evidence.reviewed', 'finding', $f->id, ['review_id' => $id, 'revision_no' => $revision]);
+            app(BusinessNotificationService::class)->finding('reviewed', $f, $user, (string) $id);
         });
     }
 
@@ -442,6 +447,7 @@ class FindingWorkflow
         ]);
         $f->update(['workflow_stage' => $destination === 'pic' ? 'pic_revision' : 'verifier_revision']);
         $this->audit->record('findings.returned', 'finding', $f->id, ['return_id' => $id, 'destination' => $destination, 'recommendation_ids' => $ids], $reason);
+        app(BusinessNotificationService::class)->finding('returned', $f, $user, (string) $id, $destination);
     }
 
     /** @param array<array-key, mixed> $data */
@@ -511,6 +517,7 @@ class FindingWorkflow
                 $this->recordReturn($user, $f, $data, 'pic', $id);
             }
             $this->audit->record('findings.finalized', 'finding', $f->id, ['finalization_id' => $id, 'business_status' => $f->business_status, 'decision_source' => 'verifier']);
+            app(BusinessNotificationService::class)->finding('finalized', $f, $user, (string) $id);
         });
     }
 
