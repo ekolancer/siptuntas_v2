@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     LayoutGrid,
     FileText,
@@ -29,6 +29,13 @@ import {
 import { useAccess } from '@/composables/useAccess';
 import type { NavItem } from '@/types';
 const { can } = useAccess();
+const page = usePage();
+const modernMobile = computed(
+    () =>
+        page.component !== 'Dashboard' &&
+        !page.component.startsWith('Reports/') &&
+        !page.component.startsWith('Findings/'),
+);
 const entries = [
     {
         title: 'Dashboard',
@@ -118,17 +125,53 @@ const entries = [
 const navigationGroups = [
     { label: 'Ringkasan', paths: ['/dasbor'] },
     { label: 'Pengawasan', paths: ['/laporan'] },
-    { label: 'Data master', paths: ['/administrasi/organizations', '/administrasi/employees', '/administrasi/trainings'] },
-    { label: 'Konten dan persuratan', paths: ['/konten/news', '/konten/documents', '/konten/correspondence', '/konten/dispositions'] },
-    { label: 'Administrasi sistem', paths: ['/administrasi/users', '/administrasi/roles', '/operasional/audit', '/operasional', '/operasional/log', '/pengaturan/aplikasi'] },
+    {
+        label: 'Data master',
+        paths: [
+            '/administrasi/organizations',
+            '/administrasi/employees',
+            '/administrasi/trainings',
+        ],
+    },
+    {
+        label: 'Konten dan persuratan',
+        paths: [
+            '/konten/news',
+            '/konten/documents',
+            '/konten/correspondence',
+            '/konten/dispositions',
+        ],
+    },
+    {
+        label: 'Administrasi sistem',
+        paths: [
+            '/administrasi/users',
+            '/administrasi/roles',
+            '/operasional/audit',
+            '/operasional',
+            '/operasional/log',
+            '/pengaturan/aplikasi',
+        ],
+    },
 ];
 const visibleNavigationGroups = computed(() => {
-    const available: NavItem[] = entries.filter((e) => !e.permission || can(e.permission));
+    const available: NavItem[] = entries.filter(
+        (e) => !e.permission || can(e.permission),
+    );
     if (settingsPermissions.some((permission) => can(permission))) {
-        available.push({ title: 'Pengaturan aplikasi', href: '/pengaturan/aplikasi', icon: Settings });
+        available.push({
+            title: 'Pengaturan aplikasi',
+            href: '/pengaturan/aplikasi',
+            icon: Settings,
+        });
     }
     return navigationGroups
-        .map((group) => ({ label: group.label, items: available.filter((item) => group.paths.includes(item.href as string)) }))
+        .map((group) => ({
+            label: group.label,
+            items: available.filter((item) =>
+                group.paths.includes(item.href as string),
+            ),
+        }))
         .filter((group) => group.items.length > 0);
 });
 const settingsPermissions = [
@@ -141,7 +184,7 @@ const settingsPermissions = [
 ];
 </script>
 <template>
-    <Sidebar collapsible="icon" variant="inset"
+    <Sidebar :modern-mobile="modernMobile" collapsible="icon" variant="inset"
         ><SidebarHeader
             ><SidebarMenu
                 ><SidebarMenuItem
@@ -153,8 +196,7 @@ const settingsPermissions = [
                 v-for="group in visibleNavigationGroups"
                 :key="group.label"
                 :label="group.label"
-                :items="group.items"
-            /></SidebarContent
+                :items="group.items" /></SidebarContent
         ><SidebarFooter
             ><SidebarMenu
                 ><SidebarMenuItem

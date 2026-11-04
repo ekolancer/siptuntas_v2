@@ -313,6 +313,9 @@ const labels: Record<string, string> = {
     instructions: 'Instruksi',
     body: 'Isi berita',
     updated_at: 'Terakhir diubah',
+    permission_ids: 'Permission role',
+    id: 'ID data',
+    lock_version: 'Versi data',
 };
 const columns = computed(() =>
     props.fields
@@ -373,11 +376,24 @@ function organizationIsActive(row: Row) {
         row.is_active === 't'
     );
 }
+const detailEntries = computed(() => {
+    const priority = ['name', 'title', 'code', 'description'];
+    return Object.entries(details.value ?? {}).sort(([left], [right]) => {
+        const rank = (key: string) => priority.includes(key) ? priority.indexOf(key) : priority.length;
+        return rank(left) - rank(right);
+    });
+});
 function openDetails(row: Row) {
     const detail = { ...row };
     if (isOrganizationDirectory.value) {
         detail.parent_id = organizationParent(row);
         delete detail.parent_name;
+    }
+    if (isRoleDirectory.value && Array.isArray(row.permission_ids)) {
+        detail.permission_ids = row.permission_ids.map(id => {
+            const permission = (props.options?.permissions ?? []).find(item => String(item.id) === String(id));
+            return permission ? permissionLabel(permission) : `Permission #${String(id)}`;
+        });
     }
     details.value = detail;
     detailDialog.value?.showModal();
@@ -2037,9 +2053,9 @@ function handleRecordAction(key: string, row: Row) {
                 </div>
                 <footer class="admin-dialog-footer account-detail-footer"><p>Informasi akun dan penugasan yang tercatat.</p><div class="sip-tuntas-actions"><ActionButton variant="secondary" type="button" @click="detailDialog?.close()">Tutup</ActionButton><ActionButton v-if="permissions.assignAccess" variant="secondary" type="button" @click="assignDetailedAccount"><KeyRound :size="16" aria-hidden="true" />Atur akses</ActionButton><ActionButton v-if="permissions.update" type="button" @click="editDetailedAccount"><SquarePen :size="16" aria-hidden="true" />Ubah akun</ActionButton></div></footer>
             </template>
-            <dl v-else class="workspace-detail-grid">
-                <template v-for="(value, key) in details" :key="key"
-                    ><div :class="{ 'workspace-detail-wide': typeof value === 'object' || ['body', 'description', 'message', 'instructions'].includes(String(key)) }">
+            <dl v-else class="record-detail-facts">
+                <template v-for="[key, value] in detailEntries" :key="key"
+                    ><div :class="{ 'record-detail-wide': typeof value === 'object' || ['body', 'description', 'message', 'instructions'].includes(String(key)) }">
                         <dt class="sip-tuntas-label">
                             {{
                                 labels[key] ?? fields.find(field => field.name === String(key))?.label ?? String(key).replaceAll('_', ' ')
@@ -2048,24 +2064,35 @@ function handleRecordAction(key: string, row: Row) {
                         <dd
                             class="mt-1 text-sm break-words whitespace-pre-wrap"
                         >
-                            <WorkspaceValue :value="value !== null && typeof value === 'object' ? value : value == null ? null : display(details as Row, String(key))" :labels="labels" />
+                            <ul v-if="key === 'permission_ids' && Array.isArray(value)" class="record-permission-list"><li v-for="(permission, index) in value" :key="index"><ShieldCheck :size="15" aria-hidden="true" />{{ permission }}</li><li v-if="!value.length">Belum ada permission yang ditetapkan.</li></ul>
+                            <WorkspaceValue v-else :value="value !== null && typeof value === 'object' ? value : value == null ? null : display(details as Row, String(key))" :labels="labels" />
                         </dd>
                     </div></template
                 >
             </dl>
-            <ActionButton
-                v-if="!isUserDirectory"
-                variant="secondary"
-                class="mt-5"
-                @click="detailDialog?.close()"
-            >
-                Tutup
-            </ActionButton>
+            <footer v-if="!isUserDirectory" class="admin-dialog-footer record-detail-footer">
+                <p>Detail data yang tercatat dalam sistem.</p>
+                <ActionButton variant="secondary" type="button" @click="detailDialog?.close()">Tutup detail</ActionButton>
+            </footer>
         </ModalDialog>
     </Page>
 </template>
 
 <style scoped>
+.record-detail-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
+.record-detail-facts > div { min-width: 0; padding: 1rem 0; border-bottom: 1px solid var(--border); }
+.record-detail-facts > div:first-child { grid-column: 1 / -1; padding-top: 0; }
+.record-detail-facts > div:first-child dd { font-size: 1.05rem; font-weight: 650; }
+.record-detail-facts .record-detail-wide { grid-column: 1 / -1; }
+.record-permission-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1rem; }
+.record-permission-list li { display: flex; gap: 0.5rem; align-items: start; min-width: 0; font-size: 0.8rem; }
+.record-permission-list svg { flex-shrink: 0; margin-top: 0.2rem; color: var(--primary); }
+@media (max-width: 639px) { .record-permission-list { grid-template-columns: minmax(0, 1fr); } }
+.record-detail-facts dt { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); }
+.record-detail-facts dd { margin-top: 0.5rem; line-height: 1.7; }
+.record-detail-footer p { font-size: 0.75rem; color: var(--muted-foreground); }
+@media (max-width: 639px) { .record-detail-facts { grid-template-columns: minmax(0, 1fr); } }
+
 .account-detail-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 2rem; align-items: start; }
 .account-detail-identity { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 1.4rem; border: 1px solid var(--border); border-radius: 14px; background: var(--muted); }
 .account-detail-monogram { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 1.3rem; border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border)); border-radius: 20px; background: var(--accent); color: var(--accent-foreground); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.05em; }

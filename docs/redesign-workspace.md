@@ -97,3 +97,24 @@ Detail akun memakai layout khusus: panel identitas/status/tanggal dibuat, rincia
 Kerangka WorkspaceDialog mempertahankan header, area gulir, fokus dan tombol tutup aksesibel, dengan ikon sesuai konteks. Dialog setup authenticator kini memakai kerangka custom yang sama dalam ukuran compact; kalender dan palet pencarian tetap memakai tampilan custom yang sudah tersedia. Modal laporan/temuan serta dashboard tidak diubah.
 
 Browser memeriksa detail pada 1440px dan 390px, tema terang dan gelap, perpindahan ke editor serta alasan yang bersih. Pada ponsel, lebar dokumen 390px dan modal 374px. Build client/SSR dan pemeriksaan tipe lulus; 12 tes AdministrationSmokeTest/SecurityTest lulus dengan 140 assertion. Aktivasi TOTP dan perubahan data/akses tidak dijalankan pada akun operasional selama pengujian visual.
+
+
+### Inventaris seluruh modal dan penyempurnaan custom
+
+Batas lingkup ditegaskan kembali oleh pengguna: laporan, temuan, dan dashboard tidak diubah.
+
+| Permukaan aktif | Implementasi dan hasil pemeriksaan |
+| --- | --- |
+| Editor, aksi, detail administrasi/master/konten | WorkspaceDialog custom yang sudah dipakai bersama; detail umum disusun ulang dengan nama/judul di awal, metadata dua kolom, isi panjang selebar panel, dan footer. Detail akun mempertahankan desain khusus. |
+| Detail role | Permission ditampilkan dengan label kewenangan, bukan daftar angka; ID yang tidak tersedia dalam opsi tetap ditampilkan sebagai fallback. Data penyimpanan tidak diubah. |
+| Pencarian halaman | WorkspacePageSearch memakai kerangka custom, kelompok menu, hasil kosong, jumlah hasil, serta navigasi panah/Enter. Palet lama tetap pada tiga kelompok halaman yang dikecualikan. |
+| Kalender dalam formulir | Preview tanggal, pilihan bulan/tahun melalui dropdown custom, hari, waktu opsional, dan footer. Dropdown berada di dalam dialog kalender agar tetap interaktif pada modal bertingkat. |
+| Navigasi mobile | Drawer custom dengan judul, petunjuk, tombol tutup, sudut dan margin terukur; menutup setelah memilih tautan. Perubahan aktif hanya di luar halaman yang dikecualikan. |
+| Setup authenticator | Sudah menggunakan WorkspaceDialog compact custom; tidak menjalankan aktivasi maupun mengganti credential selama tugas ini. |
+| Dialog laporan | Reports/Show.vue tetap tanpa perubahan sesuai pengecualian. |
+
+ModalDialog lama dan layout AppHeader alternatif tidak dipakai oleh layout aplikasi aktif. Komponen ui/dialog dan ui/sheet adalah primitive internal, bukan modal fitur tambahan. Tidak ditemukan pemanggilan alert/confirm/prompt browser dalam Vue aplikasi.
+
+Verifikasi browser: role detail pada 1440px/390px, drawer 390px (x=8, lebar=320, tinggi=828 pada viewport 844), pencarian tanpa hasil, filter role, panah dan Enter, kalender dalam editor diklat, penggantian bulan ke Februari, pemilihan 14 Februari 2026 mengisi 2026-02-14. Draf dibatalkan tanpa penyimpanan. Viewport dikembalikan setelah pemeriksaan. Pemeriksaan tema pada tugas ini memakai tema gelap sesi pengguna; pengujian terang pada detail akun tercatat dalam pekerjaan sebelumnya.
+
+Pemeriksaan akhir: build client/SSR, vue-tsc, lint file berubah, dan git diff --check lulus. AdministrationSmokeTest: 7 tes lulus, 99 assertion. Tidak ada perubahan source pada Reports, Findings, atau Dashboard; varian komponen bersama tetap mempertahankan tampilan lama pada halaman yang dikecualikan.

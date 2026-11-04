@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { X, Compass } from "@lucide/vue"
 import type { SidebarProps } from "."
 import { cn } from "@/lib/utils"
 import { Sheet, SheetContent } from '@/components/ui/sheet'
@@ -36,16 +37,22 @@ const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
       data-slot="sidebar"
       data-mobile="true"
       :side="side"
+      :class="{ 'premium-surface workspace-mobile-navigation': modernMobile }"
       class="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
       :style="{
         '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
       }"
     >
-      <SheetHeader class="sr-only">
+      <SheetHeader v-if="modernMobile" class="workspace-mobile-navigation-heading">
+        <div><Compass :size="18" aria-hidden="true" /><SheetTitle>Navigasi ruang kerja</SheetTitle></div>
+        <SheetDescription>Pilih halaman sesuai tugas dan akses Anda.</SheetDescription>
+        <button type="button" aria-label="Tutup navigasi" @click="setOpenMobile(false)"><X :size="18" aria-hidden="true" /></button>
+      </SheetHeader>
+      <SheetHeader v-else class="sr-only">
         <SheetTitle>Sidebar</SheetTitle>
         <SheetDescription>Displays the mobile sidebar.</SheetDescription>
       </SheetHeader>
-      <div class="flex h-full w-full flex-col">
+      <div class="flex h-full min-h-0 w-full flex-col" @click="modernMobile && ($event.target as HTMLElement).closest('a[href]') && setOpenMobile(false)">
         <slot />
       </div>
     </SheetContent>
@@ -94,3 +101,15 @@ const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
     </div>
   </div>
 </template>
+
+<style scoped>
+:global(.workspace-mobile-navigation) { margin: 0.5rem; height: calc(100dvh - 1rem); max-width: calc(100vw - 1rem); width: 320px; border: 1px solid var(--border); border-radius: 18px; background: var(--card); gap: 0; overflow: hidden; box-shadow: 0 24px 80px rgb(0 0 0 / 0.22); }
+.workspace-mobile-navigation-heading { position: relative; padding: 1.25rem 3.5rem 1.1rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--muted); gap: 0.55rem; }
+.workspace-mobile-navigation-heading > div { display: flex; gap: 0.55rem; align-items: center; }
+.workspace-mobile-navigation-heading > div > svg { color: var(--primary); flex-shrink: 0; }
+.workspace-mobile-navigation-heading :deep(h2) { font-size: 0.85rem; letter-spacing: -0.02em; }
+.workspace-mobile-navigation-heading :deep(p) { font-size: 0.72rem; line-height: 1.6; }
+.workspace-mobile-navigation-heading > button { position: absolute; right: 0.65rem; top: 0.65rem; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.workspace-mobile-navigation-heading > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { :global(.workspace-mobile-navigation) { animation: none; transition: none; } }
+</style>

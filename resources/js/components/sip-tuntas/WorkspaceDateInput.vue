@@ -1,6 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useAttrs, useId, watchEffect } from 'vue';
+import {
+    computed,
+    nextTick,
+    provide,
+    ref,
+    useAttrs,
+    useId,
+    watchEffect,
+} from 'vue';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from '@lucide/vue';
+import WorkspaceSelect from './WorkspaceSelect.vue';
 import { Input } from '@/components/ui/input';
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ withTime?: boolean }>();
@@ -8,6 +17,26 @@ const model = defineModel<string | number | null>();
 const attrs = useAttrs();
 const dialog = ref<HTMLDialogElement>();
 const calendarOpen = ref(false);
+provide('sip-tuntas-dialog-container', dialog);
+const monthOptions = Array.from({ length: 12 }, (_, index) => ({
+    value: index,
+    label: new Date(2026, index, 1).toLocaleDateString('id-ID', {
+        month: 'long',
+    }),
+}));
+const yearOptions = computed(() =>
+    Array.from({ length: 121 }, (_, index) => year.value - 60 + index),
+);
+const selectedLabel = computed(() =>
+    selected.value
+        ? new Date(selected.value + 'T12:00:00').toLocaleDateString('id-ID', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+          })
+        : 'Pilih tanggal pada kalender',
+);
 const input = ref<InstanceType<typeof Input>>();
 const generatedId = useId();
 const headingId = computed(() => `${attrs.id ?? generatedId}-calendar-title`);
@@ -105,7 +134,7 @@ function choose(day: number) {
     if (!props.withTime) apply();
 }
 function apply() {
-    if (!selected.value) return;
+    if (!selected.value || outsideBounds(selected.value)) return;
     const hour = Math.max(0, Math.min(23, Number(hours.value) || 0));
     const minute = Math.max(0, Math.min(59, Number(minutes.value) || 0));
     model.value =
@@ -179,6 +208,45 @@ function onEnter(event: KeyboardEvent) {
                     <X :size="18" aria-hidden="true" />
                 </button>
             </header>
+            <div class="workspace-calendar-selection">
+                <CalendarDays :size="22" aria-hidden="true" />
+                <div>
+                    <span>{{
+                        withTime ? 'Tanggal & waktu' : 'Tanggal pilihan'
+                    }}</span
+                    ><strong>{{ selectedLabel }}</strong>
+                </div>
+            </div>
+            <div class="workspace-calendar-jump">
+                <label
+                    >Bulan<WorkspaceSelect
+                        v-model="month"
+                        :disabled="!calendarOpen"
+                        aria-label="Pilih bulan"
+                        ><option
+                            v-for="item in monthOptions"
+                            :key="item.value"
+                            :value="item.value"
+                        >
+                            {{ item.label }}
+                        </option></WorkspaceSelect
+                    ></label
+                >
+                <label
+                    >Tahun<WorkspaceSelect
+                        v-model="year"
+                        :disabled="!calendarOpen"
+                        aria-label="Pilih tahun"
+                        ><option
+                            v-for="item in yearOptions"
+                            :key="item"
+                            :value="item"
+                        >
+                            {{ item }}
+                        </option></WorkspaceSelect
+                    ></label
+                >
+            </div>
             <div class="workspace-calendar-month">
                 <button
                     type="button"
@@ -246,6 +314,11 @@ function onEnter(event: KeyboardEvent) {
                 <button
                     type="button"
                     class="sip-tuntas-button secondary"
+                    :disabled="
+                        outsideBounds(
+                            `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+                        )
+                    "
                     @click="
                         selected = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
                         year = now.getFullYear();
@@ -256,7 +329,7 @@ function onEnter(event: KeyboardEvent) {
                 ><button
                     type="button"
                     class="sip-tuntas-button"
-                    :disabled="!selected"
+                    :disabled="!selected || outsideBounds(selected)"
                     @click="apply"
                 >
                     Gunakan tanggal
@@ -266,6 +339,54 @@ function onEnter(event: KeyboardEvent) {
     </div>
 </template>
 <style scoped>
+.workspace-calendar-selection {
+    display: flex;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 1rem;
+    margin-top: 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--muted);
+}
+.workspace-calendar-selection > svg {
+    color: var(--primary);
+    flex-shrink: 0;
+}
+.workspace-calendar-selection > div {
+    display: grid;
+    gap: 0.25rem;
+}
+.workspace-calendar-selection span {
+    font-size: 0.7rem;
+    color: var(--muted-foreground);
+}
+.workspace-calendar-selection strong {
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+.workspace-calendar-jump {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 0.65rem;
+    margin-top: 1rem;
+}
+.workspace-calendar-jump label {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+    font-size: 0.7rem;
+    color: var(--muted-foreground);
+}
+.workspace-calendar button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+.workspace-calendar button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
 .workspace-date-control {
     position: relative;
 }

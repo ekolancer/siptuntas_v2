@@ -3,6 +3,7 @@ import type { HTMLAttributes } from "vue"
 import { cva } from "class-variance-authority"
 
 export interface SidebarProps {
+  modernMobile?: boolean
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
