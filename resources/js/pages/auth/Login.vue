@@ -50,7 +50,6 @@ defineProps<{
                     name="email"
                     required
                     v-focus
-                    :tabindex="1"
                     autocomplete="username"
                     placeholder="Email atau username"
                 />
@@ -64,7 +63,6 @@ defineProps<{
                         v-if="canResetPassword"
                         :href="request()"
                         class="text-sm"
-                        :tabindex="5"
                     >
                         Lupa password?
                     </TextLink>
@@ -73,7 +71,6 @@ defineProps<{
                     id="password"
                     name="password"
                     required
-                    :tabindex="2"
                     autocomplete="current-password"
                     placeholder="Password"
                 />
@@ -82,7 +79,7 @@ defineProps<{
 
             <div class="flex items-center justify-between">
                 <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" :tabindex="3" />
+                    <Checkbox id="remember" name="remember" />
                     <span>Ingat saya</span>
                 </Label>
             </div>
@@ -90,12 +87,11 @@ defineProps<{
             <Button
                 type="submit"
                 class="mt-4 w-full"
-                :tabindex="4"
                 :disabled="processing"
                 data-test="login-button"
             >
                 <Spinner v-if="processing" />
-                Masuk
+                {{ processing ? 'Memverifikasi…' : 'Masuk' }}
             </Button>
         </div>
     </Form>

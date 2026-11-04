@@ -83,7 +83,7 @@ class AdministrationController extends Controller
             } elseif ($resource === 'employees') {
                 $q->whereIn('organizational_unit_id', $units);
             } elseif ($resource === 'trainings') {
-                $q->whereIn('employee_id', DB::table('employees')->whereIn('organizational_unit_id', $units)->select('id'));
+                $q->whereIn('employee_trainings.employee_id', DB::table('employees')->whereIn('organizational_unit_id', $units)->select('id'));
             } else {
                 abort(403);
             }
@@ -103,15 +103,56 @@ class AdministrationController extends Controller
         if ($resource === 'organizations') {
             $q->leftJoin('organizational_units as parent_unit', 'parent_unit.id', '=', 'organizational_units.parent_id')
                 ->select('organizational_units.*', 'parent_unit.name as parent_name');
+        } elseif ($resource === 'employees') {
+            $q->leftJoin('organizational_units as work_unit', 'work_unit.id', '=', 'employees.organizational_unit_id')
+                ->select('employees.*', 'work_unit.name as organizational_unit_name');
+        } elseif ($resource === 'trainings') {
+            $q->leftJoin('employees as training_employee', 'training_employee.id', '=', 'employee_trainings.employee_id')
+                ->select('employee_trainings.*', 'training_employee.name as employee_name');
+        }
+        if (in_array($resource, ['users', 'roles'], true) && in_array($request->input('status'), ['active', 'inactive'], true)) {
+            $q->where($resource.'.is_active', $request->input('status') === 'active');
+        }
+        if ($resource === 'users' && ($request->filled('role_id') || $request->filled('scope_unit_id'))) {
+            $q->whereExists(function (Builder $sub) use ($request) {
+                $sub->selectRaw('1')->from('user_access_assignments as account_filter')
+                    ->whereColumn('account_filter.user_id', 'users.id')
+                    ->whereNull('account_filter.revoked_at')
+                    ->where('account_filter.valid_from', '<=', now());
+                if ($request->filled('role_id')) {
+                    $sub->where('account_filter.role_id', $request->input('role_id'));
+                }
+                if ($request->filled('scope_unit_id')) {
+                    $sub->where('account_filter.scope_unit_id', $request->input('scope_unit_id'));
+                }
+            });
+        }
+        if ($resource === 'roles' && $request->filled('permission_module')) {
+            $q->whereExists(function (Builder $sub) use ($request) {
+                $sub->selectRaw('1')->from('role_permissions as filtered_role_permissions')
+                    ->join('permissions as filtered_permissions', 'filtered_permissions.id', '=', 'filtered_role_permissions.permission_id')
+                    ->whereColumn('filtered_role_permissions.role_id', 'roles.id')
+                    ->where('filtered_permissions.module', $request->input('permission_module'));
+            });
         }
         if ($request->filled('search')) {
             $search = '%'.mb_substr((string) $request->input('search'), 0, 100).'%';
             $q->where(function (Builder $sub) use ($columns, $search, $resource) {
-                foreach (array_intersect($columns, ['name', 'code', 'employee_number', 'username', 'email', 'organizer', 'description']) as $col) {
-                    $sub->orWhere($resource === 'organizations' ? 'organizational_units.'.$col : $col, 'ilike', $search);
+                foreach (array_intersect($columns, ['name', 'code', 'employee_number', 'username', 'email', 'organizer', 'description', 'position']) as $col) {
+                    $qualifiedTable = match ($resource) {
+                        'organizations' => 'organizational_units',
+                        'employees' => 'employees',
+                        'trainings' => 'employee_trainings',
+                        default => null,
+                    };
+                    $sub->orWhere($qualifiedTable ? $qualifiedTable.'.'.$col : $col, 'ilike', $search);
                 }
                 if ($resource === 'organizations') {
                     $sub->orWhere('parent_unit.name', 'ilike', $search);
+                } elseif ($resource === 'employees') {
+                    $sub->orWhere('work_unit.name', 'ilike', $search);
+                } elseif ($resource === 'trainings') {
+                    $sub->orWhere('training_employee.name', 'ilike', $search);
                 }
             });
         }
@@ -120,7 +161,11 @@ class AdministrationController extends Controller
                 ->orderByRaw('CASE WHEN organizational_units.parent_id IS NULL THEN 0 ELSE 1 END ASC')
                 ->orderBy('organizational_units.name');
         } else {
-            $q->orderByDesc('id');
+            $q->orderByDesc(match ($resource) {
+                'employees' => 'employees.id',
+                'trainings' => 'employee_trainings.id',
+                default => 'id',
+            });
         }
         $records = $q->paginate(20)->withQueryString();
         $units = in_array($resource, ['organizations', 'employees', 'users', 'trainings'], true) ? $this->query($request, 'organizations')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
@@ -136,14 +181,25 @@ class AdministrationController extends Controller
             }
             if ($resource === 'users') {
                 foreach ($records as $row) {
-                    $row->assignment = DB::table('user_access_assignments')->where('user_id', $row->id)->whereNull('revoked_at')->first();
+                    $row->assignment = DB::table('user_access_assignments as account_assignment')
+                        ->leftJoin('roles as assignment_role', 'assignment_role.id', '=', 'account_assignment.role_id')
+                        ->leftJoin('organizational_units as assignment_unit', 'assignment_unit.id', '=', 'account_assignment.scope_unit_id')
+                        ->where('account_assignment.user_id', $row->id)
+                        ->whereNull('account_assignment.revoked_at')
+                        ->first(['account_assignment.*', 'assignment_role.name as role_name', 'assignment_unit.name as scope_unit_name']);
                 }
             }
         }
         $fields = $this->fields($resource, $options);
 
         return Inertia::render('Admin/Index', compact('resource', 'title', 'records', 'fields', 'options') + [
-            'baseUrl' => '/administrasi/'.$resource, 'filters' => ['search' => $request->input('search', '')],
+            'baseUrl' => '/administrasi/'.$resource, 'filters' => [
+                'search' => $request->input('search', ''),
+                'role_id' => $request->input('role_id', ''),
+                'scope_unit_id' => $request->input('scope_unit_id', ''),
+                'status' => $request->input('status', ''),
+                'permission_module' => $request->input('permission_module', ''),
+            ],
             'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [
                 'assignAccess' => $this->access->permissionAllowed($request->user(), 'access_assignments.manage'),
                 'rolePermissions' => $this->access->permissionAllowed($request->user(), 'roles.manage'),

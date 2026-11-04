@@ -52,6 +52,37 @@ class AdministrationSmokeTest extends TestCase
         $this->assertDatabaseHas('organizational_units', ['id' => $child, 'is_active' => false]);
     }
 
+    public function test_role_permission_changes_are_saved_and_returned_only_after_password_confirmation(): void
+    {
+        $role = DB::table('roles')->where('code', 'sysadmin')->value('id');
+        $initial = DB::table('role_permissions')->where('role_id', $role)->pluck('permission_id')->all();
+        $auditView = DB::table('permissions')->where('code', 'audit_logs.view')->value('id');
+        $permissions = array_values(array_unique([...$initial, $auditView]));
+        $payload = ['permissions' => $permissions, 'reason' => 'Tambahkan akses baca audit pada role pengelola'];
+        $version = DB::table('roles')->where('id', $role)->value('lock_version');
+        $this->withSession(['auth.password_confirmed_at' => 0]);
+
+        $this->from('/administrasi/roles')->put('/administrasi/peran/'.$role.'/izin', $payload)
+            ->assertRedirect(route('password.confirm'));
+        $this->assertDatabaseMissing('role_permissions', ['role_id' => $role, 'permission_id' => $auditView]);
+        $this->assertSame($version, DB::table('roles')->where('id', $role)->value('lock_version'));
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'roles.permissions_changed', 'resource_id' => $role]);
+
+        $this->postJson('/user/confirm-password', ['password' => 'incorrect'])->assertUnprocessable();
+        $this->assertDatabaseMissing('role_permissions', ['role_id' => $role, 'permission_id' => $auditView]);
+        $this->postJson('/user/confirm-password', ['password' => 'password'])->assertCreated();
+        $this->from('/administrasi/roles')->put('/administrasi/peran/'.$role.'/izin', $payload)
+            ->assertRedirect('/administrasi/roles')->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Permission diperbarui.');
+        $this->assertDatabaseHas('role_permissions', ['role_id' => $role, 'permission_id' => $auditView]);
+        $this->assertEqualsCanonicalizing($permissions, DB::table('role_permissions')->where('role_id', $role)->pluck('permission_id')->all());
+        $this->assertDatabaseHas('roles', ['id' => $role, 'lock_version' => $version + 1]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'roles.permissions_changed', 'resource_id' => $role, 'reason' => $payload['reason']]);
+        $this->get('/administrasi/roles')->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Admin/Index')
+            ->where('records.data', fn ($records) => collect($records)->contains(fn ($record) => (int) $record['id'] === (int) $role && in_array($auditView, $record['permission_ids'], true))));
+    }
+
     public function test_employee_backed_account_assignment_and_private_fields(): void
     {
         $this->post('/administrasi/employees', ['name' => 'Pegawai fixture', 'organizational_unit_id' => $this->unit, 'is_active' => true])->assertRedirect();

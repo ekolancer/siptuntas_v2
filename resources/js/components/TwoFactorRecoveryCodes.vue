@@ -42,11 +42,11 @@ onMounted(async () => {
     <Card class="w-full">
         <CardHeader>
             <CardTitle class="flex gap-3">
-                <LockKeyhole class="size-4" />2FA recovery codes
+                <LockKeyhole class="size-4" />Kode pemulihan akun
             </CardTitle>
             <CardDescription>
-                Recovery codes let you regain access if you lose your 2FA
-                device. Store them in a secure password manager.
+                Gunakan kode pemulihan jika perangkat authenticator tidak
+                tersedia. Simpan kode di pengelola password yang aman.
             </CardDescription>
         </CardHeader>
         <CardContent>
@@ -58,8 +58,11 @@ onMounted(async () => {
                         :is="isRecoveryCodesVisible ? EyeOff : Eye"
                         class="size-4"
                     />
-                    {{ isRecoveryCodesVisible ? 'Hide' : 'View' }} recovery
-                    codes
+                    {{
+                        isRecoveryCodesVisible
+                            ? 'Sembunyikan kode'
+                            : 'Lihat kode pemulihan'
+                    }}
                 </Button>
 
                 <Form
@@ -75,7 +78,7 @@ onMounted(async () => {
                         type="submit"
                         :disabled="processing"
                     >
-                        <RefreshCw /> Regenerate codes
+                        <RefreshCw /> Buat kode baru
                     </Button>
                 </Form>
             </div>
@@ -111,10 +114,9 @@ onMounted(async () => {
                         </div>
                     </div>
                     <p class="text-xs text-muted-foreground select-none">
-                        Each recovery code can be used once to access your
-                        account and will be removed after use. If you need more,
-                        click
-                        <span class="font-bold">Regenerate codes</span> above.
+                        Setiap kode hanya dapat digunakan sekali. Pilih
+                        <span class="font-bold">Buat kode baru</span> jika Anda
+                        memerlukan pengganti.
                     </p>
                 </div>
             </div>

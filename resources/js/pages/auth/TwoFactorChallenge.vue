@@ -19,18 +19,18 @@ const code = ref<string>('');
 const authConfigContent = computed<TwoFactorConfigContent>(() => {
     if (showRecoveryInput.value) {
         return {
-            title: 'Recovery code',
+            title: 'Kode pemulihan',
             description:
-                'Please confirm access to your account by entering one of your emergency recovery codes.',
-            buttonText: 'login using an authentication code',
+                'Masukkan salah satu kode pemulihan yang Anda simpan saat mengaktifkan autentikasi dua faktor.',
+            buttonText: 'Gunakan kode authenticator',
         };
     }
 
     return {
-        title: 'Authentication code',
+        title: 'Verifikasi dua faktor',
         description:
-            'Enter the authentication code provided by your authenticator application.',
-        buttonText: 'login using a recovery code',
+            'Masukkan kode enam digit dari aplikasi authenticator Anda.',
+        buttonText: 'Gunakan kode pemulihan',
     };
 });
 
@@ -49,7 +49,7 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
 </script>
 
 <template>
-    <Head title="Two-factor authentication" />
+    <Head title="Verifikasi dua faktor" />
 
     <div class="space-y-6">
         <template v-if="!showRecoveryInput">
@@ -67,6 +67,7 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                     <div class="flex w-full items-center justify-center">
                         <InputOTP
                             id="otp"
+                            aria-label="Kode autentikasi enam digit"
                             v-model="code"
                             :maxlength="6"
                             :disabled="processing"
@@ -83,11 +84,10 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                     </div>
                     <InputError :message="errors.code" />
                 </div>
-                <Button type="submit" class="w-full" :disabled="processing"
-                    >Continue</Button
-                >
+                <Button type="submit" class="w-full" :disabled="processing">{{
+                    processing ? 'Memverifikasi…' : 'Verifikasi'
+                }}</Button>
                 <div class="text-center text-sm text-muted-foreground">
-                    <span>or you can </span>
                     <button
                         type="button"
                         class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
@@ -106,20 +106,23 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                 reset-on-error
                 #default="{ errors, processing, clearErrors }"
             >
+                <label for="recovery-code" class="sip-tuntas-label"
+                    >Kode pemulihan</label
+                >
                 <Input
+                    id="recovery-code"
                     name="recovery_code"
                     type="text"
-                    placeholder="Enter recovery code"
+                    placeholder="Masukkan kode pemulihan"
                     v-focus
                     required
                 />
                 <InputError :message="errors.recovery_code" />
-                <Button type="submit" class="w-full" :disabled="processing"
-                    >Continue</Button
-                >
+                <Button type="submit" class="w-full" :disabled="processing">{{
+                    processing ? 'Memverifikasi…' : 'Verifikasi'
+                }}</Button>
 
                 <div class="text-center text-sm text-muted-foreground">
-                    <span>or you can </span>
                     <button
                         type="button"
                         class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"

@@ -39,7 +39,6 @@ defineOptions({
 <template>
     <Head title="Keamanan akun" />
 
-    <h1 class="sr-only">Keamanan akun</h1>
     <p
         v-if="security?.enrollment_required"
         class="sip-tuntas-notice"
@@ -108,12 +107,13 @@ defineOptions({
                 <InputError :message="errors.password_confirmation" />
             </div>
 
-            <div class="flex items-center gap-4">
+            <div class="workspace-save">
+                <p>Gunakan password yang tidak dipakai pada layanan lain.</p>
                 <Button
                     :disabled="processing"
                     data-test="update-password-button"
                 >
-                    Simpan
+                    {{ processing ? 'Menyimpan…' : 'Simpan password' }}
                 </Button>
             </div>
         </Form>

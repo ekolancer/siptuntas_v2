@@ -1,27 +1,32 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import Heading from '@/components/Heading.vue';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import { UserRound, ShieldCheck, Palette } from '@lucide/vue';
+import '../../../css/premium-workspace.css';
+import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
-import type { NavItem } from '@/types';
 
-const sidebarNavItems: NavItem[] = [
+const sidebarNavItems = [
     {
         title: 'Profil',
         href: editProfile(),
+        icon: UserRound,
+        description: 'Identitas akun Anda',
     },
     {
         title: 'Keamanan',
         href: editSecurity(),
+        icon: ShieldCheck,
+        description: 'Password dan autentikasi',
     },
     {
         title: 'Tampilan',
         href: editAppearance(),
+        icon: Palette,
+        description: 'Preferensi tema',
     },
 ];
 
@@ -29,43 +34,40 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>
 
 <template>
-    <div class="px-4 py-6">
-        <Heading
-            title="Pengaturan akun"
-            description="Kelola profil, password, dan keamanan akun Anda."
-        />
-
-        <div class="flex flex-col lg:flex-row lg:space-x-12">
-            <aside class="w-full max-w-xl lg:w-48">
+    <main class="premium-surface workspace-settings">
+        <header class="workspace-settings-header">
+            <h1>Pengaturan akun</h1>
+            <p>Kelola identitas, keamanan, dan kenyamanan ruang kerja Anda.</p>
+        </header>
+        <div class="workspace-settings-grid">
+            <aside>
                 <nav
-                    class="flex flex-col space-y-1 space-x-0"
-                    aria-label="Settings"
+                    class="workspace-settings-nav"
+                    aria-label="Pengaturan akun"
                 >
-                    <Button
+                    <Link
                         v-for="item in sidebarNavItems"
                         :key="toUrl(item.href)"
-                        variant="ghost"
-                        :class="[
-                            'w-full justify-start',
-                            { 'bg-muted': isCurrentOrParentUrl(item.href) },
-                        ]"
-                        as-child
+                        :href="item.href"
+                        :aria-current="
+                            isCurrentOrParentUrl(item.href) ? 'page' : undefined
+                        "
                     >
-                        <Link :href="item.href">
-                            <component :is="item.icon" class="h-4 w-4" />
-                            {{ item.title }}
-                        </Link>
-                    </Button>
+                        <component
+                            :is="item.icon"
+                            :size="19"
+                            aria-hidden="true"
+                        />
+                        <span
+                            ><strong>{{ item.title }}</strong
+                            ><small>{{ item.description }}</small></span
+                        >
+                    </Link>
                 </nav>
             </aside>
-
-            <Separator class="my-6 lg:hidden" />
-
-            <div class="flex-1 md:max-w-2xl">
-                <section class="max-w-xl space-y-12">
-                    <slot />
-                </section>
-            </div>
+            <section class="workspace-settings-content">
+                <WorkspaceValidation><slot /></WorkspaceValidation>
+            </section>
         </div>
-    </div>
+    </main>
 </template>

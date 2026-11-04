@@ -6,6 +6,7 @@ import StatItem from '@/components/sip-tuntas/StatItem.vue';
 import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
 import { useAccess, dateTime } from '@/composables/useAccess';
+import { Activity, RefreshCw } from '@lucide/vue';
 defineProps<{
     checks: {
         name: string;
@@ -27,7 +28,8 @@ const { can } = useAccess();
         description="Kondisi dependensi dan pekerjaan latar belakang berdasarkan pemeriksaan terakhir."
         ><template #actions
             ><ActionButton variant="secondary" @click="router.reload()">
-                Periksa ulang</ActionButton
+                <RefreshCw :size="16" aria-hidden="true" />Periksa
+                ulang</ActionButton
             ><ActionButton
                 variant="secondary"
                 as-child
@@ -50,7 +52,16 @@ const { can } = useAccess();
             <StatItem label="Peristiwa audit" :value="metrics.audit_events" />
         </div>
         <section class="sip-tuntas-section">
-            <h2>Kesehatan dependensi</h2>
+            <header class="workspace-section-heading">
+                <Activity aria-hidden="true" />
+                <div>
+                    <h2>Kesehatan dependensi</h2>
+                    <p>
+                        Mulai dari status, lalu periksa waktu dan detail
+                        dependensi yang memerlukan perhatian.
+                    </p>
+                </div>
+            </header>
             <DataTable
                 caption="Kesehatan dependensi"
                 :column-count="4"

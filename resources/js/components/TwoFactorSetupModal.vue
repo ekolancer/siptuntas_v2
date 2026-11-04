@@ -47,26 +47,27 @@ const pinInputContainerRef = useTemplateRef('pinInputContainerRef');
 const modalConfig = computed<TwoFactorConfigContent>(() => {
     if (props.twoFactorEnabled) {
         return {
-            title: 'Two-factor authentication enabled',
+            title: 'Autentikasi dua faktor aktif',
             description:
-                'Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.',
-            buttonText: 'Close',
+                'Autentikasi dua faktor sudah aktif. Gunakan aplikasi authenticator Anda saat masuk.',
+            buttonText: 'Tutup',
         };
     }
 
     if (showVerificationStep.value) {
         return {
-            title: 'Verify authentication code',
-            description: 'Enter the 6-digit code from your authenticator app',
-            buttonText: 'Continue',
+            title: 'Verifikasi kode authenticator',
+            description:
+                'Masukkan kode enam digit dari aplikasi authenticator Anda.',
+            buttonText: 'Lanjutkan',
         };
     }
 
     return {
-        title: 'Enable two-factor authentication',
+        title: 'Hubungkan aplikasi authenticator',
         description:
-            'To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app',
-        buttonText: 'Continue',
+            'Pindai kode QR atau masukkan kunci penyiapan di aplikasi authenticator, lalu lanjutkan verifikasi.',
+        buttonText: 'Lanjutkan',
     };
 });
 
@@ -112,39 +113,11 @@ watch(
 
 <template>
     <Dialog :open="isOpen" @update:open="isOpen = $event">
-        <DialogContent class="sm:max-w-md">
-            <DialogHeader class="flex items-center justify-center">
-                <div
-                    class="mb-3 w-auto rounded-full border border-border bg-card p-0.5 shadow-sm"
-                >
-                    <div
-                        class="relative overflow-hidden rounded-full border border-border bg-muted p-2.5"
-                    >
-                        <div
-                            class="absolute inset-0 grid grid-cols-5 opacity-50"
-                        >
-                            <div
-                                v-for="i in 5"
-                                :key="`col-${i}`"
-                                class="border-r border-border last:border-r-0"
-                            />
-                        </div>
-                        <div
-                            class="absolute inset-0 grid grid-rows-5 opacity-50"
-                        >
-                            <div
-                                v-for="i in 5"
-                                :key="`row-${i}`"
-                                class="border-b border-border last:border-b-0"
-                            />
-                        </div>
-                        <ScanLine
-                            class="relative z-20 size-6 text-foreground"
-                        />
-                    </div>
-                </div>
+        <DialogContent class="premium-surface sm:max-w-md">
+            <DialogHeader class="text-left">
+                <ScanLine class="mb-3 size-8 text-primary" aria-hidden="true" />
                 <DialogTitle>{{ modalConfig.title }}</DialogTitle>
-                <DialogDescription class="text-center">
+                <DialogDescription>
                     {{ modalConfig.description }}
                 </DialogDescription>
             </DialogHeader>
@@ -198,7 +171,7 @@ watch(
                                 class="absolute inset-0 top-1/2 h-px w-full bg-border"
                             />
                             <span class="relative bg-card px-2 py-1"
-                                >or, enter the code manually</span
+                                >atau masukkan kunci secara manual</span
                             >
                         </div>
 
@@ -216,12 +189,19 @@ watch(
                                 </div>
                                 <template v-else>
                                     <FormInput
+                                        aria-label="Kunci penyiapan authenticator"
                                         type="text"
                                         readonly
                                         :value="manualSetupKey"
                                         class="h-full w-full bg-background p-3 text-foreground"
                                     />
                                     <button
+                                        type="button"
+                                        :aria-label="
+                                            copied
+                                                ? 'Kunci tersalin'
+                                                : 'Salin kunci penyiapan'
+                                        "
                                         @click="copy(manualSetupKey || '')"
                                         class="relative block h-auto border-l border-border px-3 hover:bg-muted"
                                     >
@@ -256,6 +236,7 @@ watch(
                             >
                                 <InputOTP
                                     id="otp"
+                                    aria-label="Kode autentikasi enam digit"
                                     v-model="code"
                                     :maxlength="6"
                                     :disabled="processing"
@@ -280,14 +261,18 @@ watch(
                                     @click="showVerificationStep = false"
                                     :disabled="processing"
                                 >
-                                    Back
+                                    Kembali
                                 </Button>
                                 <Button
                                     type="submit"
                                     class="w-auto flex-1"
                                     :disabled="processing || code.length < 6"
                                 >
-                                    Confirm
+                                    {{
+                                        processing
+                                            ? 'Memverifikasi…'
+                                            : 'Verifikasi'
+                                    }}
                                 </Button>
                             </div>
                         </div>

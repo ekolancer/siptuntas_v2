@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
+import { Layers } from '@lucide/vue';
+import '../../../css/premium-workspace.css';
+import WorkspaceValidation from './WorkspaceValidation.vue';
+defineOptions({ inheritAttrs: false });
 defineProps<{
     title: string;
     description?: string;
@@ -16,11 +20,15 @@ onUnmounted(() => {
 </script>
 <template>
     <Head :title="title" />
-    <main class="sip-tuntas-page" :aria-busy="loading">
+    <main
+        v-bind="$attrs"
+        class="sip-tuntas-page premium-surface"
+        :aria-busy="loading"
+    >
         <div class="sip-tuntas-heading">
             <div>
-                <p class="sip-tuntas-eyebrow">
-                    SIP-TUNTAS · Pengawasan dan tindak lanjut
+                <p class="workspace-context">
+                    <Layers aria-hidden="true" /> Ruang kerja SIP-TUNTAS
                 </p>
                 <h1>{{ title }}</h1>
                 <p v-if="description" class="sip-tuntas-muted">
@@ -29,9 +37,10 @@ onUnmounted(() => {
             </div>
             <div class="sip-tuntas-actions"><slot name="actions" /></div>
         </div>
-        <p v-if="loading" class="sip-tuntas-notice" role="status">
-            Memuat dan menyimpan data…
-        </p>
+        <div v-if="loading" class="workspace-loading" role="status">
+            <span aria-hidden="true" />
+            <p>Memproses permintaan Anda…</p>
+        </div>
         <div
             v-if="errors && Object.keys(errors).length"
             class="sip-tuntas-notice danger"
@@ -43,6 +52,6 @@ onUnmounted(() => {
                 <li v-for="(error, key) in errors" :key="key">{{ error }}</li>
             </ul>
         </div>
-        <slot />
+        <WorkspaceValidation><slot /></WorkspaceValidation>
     </main>
 </template>

@@ -3,6 +3,15 @@ import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import {
+    Building2,
+    Palette,
+    Mail,
+    ShieldCheck,
+    Database,
+    Activity,
+    Save,
+} from '@lucide/vue';
 import Page from '@/components/sip-tuntas/Page.vue';
 import { useAccess } from '@/composables/useAccess';
 const props = defineProps<{
@@ -112,13 +121,55 @@ const form = useForm({
     reason: '',
 });
 const smtpTest = useForm({ recipient: '' });
+const groupDetails = [
+    {
+        icon: Building2,
+        description: 'Identitas yang ditampilkan kepada pengguna aplikasi.',
+    },
+    {
+        icon: Palette,
+        description: 'Warna merek untuk tindakan utama di dalam aplikasi.',
+    },
+    {
+        icon: Mail,
+        description: 'Koneksi server dan identitas pengirim email aplikasi.',
+    },
+    {
+        icon: ShieldCheck,
+        description: 'Kebijakan autentikasi yang berlaku untuk pengguna.',
+    },
+    {
+        icon: Database,
+        description: 'Jangka penyimpanan catatan audit dan log operasional.',
+    },
+    {
+        icon: Activity,
+        description: 'Ambang kejadian error untuk pemantauan sistem.',
+    },
+];
+function detailsFor(name: string) {
+    return groupDetails[groups.findIndex((group) => group.name === name)];
+}
 </script>
 <template>
     <Page
         title="Pengaturan aplikasi"
         description="Perubahan konfigurasi dicatat dalam audit. Pengaturan rahasia tidak ditampilkan kembali."
         :errors="form.errors"
-        ><form
+    >
+        <nav class="workspace-index" aria-label="Bagian pengaturan aplikasi">
+            <a
+                v-for="group in visibleGroups"
+                :key="group.name"
+                :href="'#config-' + groups.indexOf(group)"
+                ><component
+                    :is="detailsFor(group.name)?.icon"
+                    :size="16"
+                    aria-hidden="true"
+                />{{ group.name }}</a
+            >
+        </nav>
+        <form
             @submit.prevent="
                 form.put('/pengaturan/aplikasi', {
                     preserveScroll: true,
@@ -132,9 +183,19 @@ const smtpTest = useForm({ recipient: '' });
             <section
                 v-for="group in visibleGroups"
                 :key="group.name"
-                class="sip-tuntas-section"
+                :id="'config-' + groups.indexOf(group)"
+                class="sip-tuntas-section workspace-config-section"
             >
-                <h2>{{ group.name }}</h2>
+                <header class="workspace-section-heading">
+                    <component
+                        :is="detailsFor(group.name)?.icon"
+                        aria-hidden="true"
+                    />
+                    <div>
+                        <h2>{{ group.name }}</h2>
+                        <p>{{ detailsFor(group.name)?.description }}</p>
+                    </div>
+                </header>
                 <p
                     v-if="group.permission === 'security_policy.manage'"
                     class="sip-tuntas-notice"
@@ -176,7 +237,33 @@ const smtpTest = useForm({ recipient: '' });
                                         $event.target as HTMLTextAreaElement
                                     ).value
                                 "
-                            /><FormInput
+                            />
+                            <div
+                                v-else-if="field.type === 'color'"
+                                class="workspace-color"
+                            >
+                                <span
+                                    :style="{
+                                        backgroundColor: /^#[0-9a-f]{6}$/i.test(
+                                            String(form.settings[field.key]),
+                                        )
+                                            ? String(form.settings[field.key])
+                                            : 'transparent',
+                                    }"
+                                    aria-hidden="true"
+                                />
+                                <FormInput
+                                    :id="field.key"
+                                    v-model="form.settings[field.key]"
+                                    type="text"
+                                    pattern="#[0-9a-fA-F]{6}"
+                                    maxlength="7"
+                                    spellcheck="false"
+                                    placeholder="#7627e8"
+                                    aria-describedby="theme-color-hint"
+                                />
+                            </div>
+                            <FormInput
                                 v-else
                                 :id="field.key"
                                 v-model="form.settings[field.key]"
@@ -187,6 +274,13 @@ const smtpTest = useForm({ recipient: '' });
                                         : 'off'
                                 "
                             />
+                            <p
+                                v-if="field.type === 'color'"
+                                id="theme-color-hint"
+                                class="sip-tuntas-muted"
+                            >
+                                Gunakan kode hex enam digit, misalnya #7627e8.
+                            </p>
                             <p
                                 v-if="field.type === 'password'"
                                 class="sip-tuntas-muted"
@@ -212,12 +306,18 @@ const smtpTest = useForm({ recipient: '' });
                         maxlength="2000"
                     />
                 </div>
-                <button
-                    class="sip-tuntas-button mt-4"
-                    :disabled="form.processing"
-                >
-                    {{ form.processing ? 'Menyimpan…' : 'Simpan pengaturan' }}
-                </button>
+                <div class="workspace-save">
+                    <p>Perubahan disimpan bersama alasan untuk jejak audit.</p>
+                    <button
+                        class="sip-tuntas-button"
+                        :disabled="form.processing"
+                    >
+                        <Save :size="16" class="mr-2" aria-hidden="true" />
+                        {{
+                            form.processing ? 'Menyimpan…' : 'Simpan pengaturan'
+                        }}
+                    </button>
+                </div>
             </section>
         </form>
         <section v-if="can('settings.smtp.test')" class="sip-tuntas-section">

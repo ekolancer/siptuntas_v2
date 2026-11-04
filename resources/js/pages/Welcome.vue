@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
+import { FileText, ArrowUpRight, FolderOpen } from '@lucide/vue';
+import PublicLayout from '@/layouts/PublicLayout.vue';
 import { dateTime } from '@/composables/useAccess';
+import { index as portalIndex, show as portalShow } from '@/routes/portal';
 withDefaults(
     defineProps<{
         articles?: {
@@ -23,119 +26,104 @@ withDefaults(
 );
 const page = usePage();
 </script>
+
 <template>
     <Head title="Portal informasi" />
-    <div class="min-h-dvh">
-        <header class="border-b border-border bg-card">
-            <div
-                class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5"
-            >
-                <Link href="/" class="text-xl font-bold tracking-tight"
-                    >SIP-TUNTAS<span
-                        class="mt-1 block text-xs font-normal tracking-normal text-muted-foreground"
-                        >Sistem informasi pengawasan dan tindak lanjut</span
-                    ></Link
-                >
-                <nav aria-label="Navigasi portal" class="sip-tuntas-actions">
-                    <a href="#berita" class="sip-tuntas-button secondary"
-                        >Berita</a
-                    ><a href="#dokumen" class="sip-tuntas-button secondary"
-                        >Dokumen</a
-                    ><Link
-                        :href="page.props.auth?.user ? '/dasbor' : '/login'"
-                        class="sip-tuntas-button"
-                        >{{
-                            page.props.auth?.user
-                                ? 'Buka ruang kerja'
-                                : 'Masuk pegawai'
-                        }}</Link
-                    >
-                </nav>
-            </div>
-        </header>
-        <main class="mx-auto max-w-6xl px-5 py-10">
-            <section class="border-b border-border pb-10">
-                <p class="sip-tuntas-eyebrow">PORTAL INFORMASI</p>
-                <h1
-                    class="max-w-3xl text-3xl leading-tight font-bold tracking-tight sm:text-4xl"
-                >
-                    Pengawasan yang tercatat.<br />Tindak lanjut yang dapat
-                    ditelusuri.
-                </h1>
-                <p class="mt-5 max-w-2xl leading-relaxed text-muted-foreground">
-                    Akses informasi dan dokumen yang diterbitkan. Pegawai dapat
-                    masuk ke ruang kerja untuk mengelola laporan pemeriksaan,
-                    bukti tindak lanjut, dan pemantauan sesuai kewenangan.
+    <PublicLayout>
+        <section class="workspace-portal-hero">
+            <div>
+                <h1>Informasi pengawasan dalam satu tempat.</h1>
+                <p>
+                    Akses berita dan dokumen publik SIP-TUNTAS. Ikuti informasi
+                    yang diterbitkan dan temukan referensi yang Anda perlukan.
                 </p>
-            </section>
-            <section id="berita" class="py-8">
-                <div class="sip-tuntas-heading">
-                    <h2 class="text-xl font-semibold">Berita dan informasi</h2>
-                    <Link class="sip-tuntas-link" href="/portal/news"
-                        >Semua berita</Link
-                    >
-                </div>
-                <div
-                    v-if="!articles.length"
-                    class="sip-tuntas-section sip-tuntas-empty"
-                >
-                    Belum ada berita yang diterbitkan.
-                </div>
-                <article
-                    v-for="article in articles"
-                    :key="article.id"
-                    class="border-b border-border py-6"
-                >
-                    <p class="sip-tuntas-muted">
-                        {{ dateTime(article.published_at) }}
-                    </p>
-                    <h3 class="mt-2 text-lg font-semibold">
-                        <Link
-                            class="sip-tuntas-link"
-                            :href="'/portal/news/' + article.id"
-                            >{{ article.title }}</Link
-                        >
-                    </h3>
-                    <p
-                        class="mt-3 max-w-3xl leading-relaxed text-muted-foreground"
-                    >
-                        {{ article.excerpt || article.body?.slice(0, 240) }}
-                    </p>
-                </article>
-            </section>
-            <section id="dokumen" class="py-8">
-                <div class="sip-tuntas-heading">
-                    <h2 class="text-xl font-semibold">Dokumen publik</h2>
-                    <Link class="sip-tuntas-link" href="/portal/documents"
-                        >Semua dokumen</Link
-                    >
-                </div>
-                <div class="sip-tuntas-section">
-                    <p v-if="!documents.length" class="sip-tuntas-empty">
-                        Belum ada dokumen publik yang diterbitkan.
-                    </p>
+            </div>
+            <aside class="workspace-portal-access">
+                <FolderOpen aria-hidden="true" />
+                <h2>Ruang kerja pegawai</h2>
+                <p>
+                    Kelola laporan, bukti tindak lanjut, dan pemantauan sesuai
+                    role serta cakupan akses Anda.
+                </p>
+                <Link
+                    :href="page.props.auth?.user ? '/dasbor' : '/login'"
+                    class="sip-tuntas-link inline-flex min-h-11 items-center"
+                    >{{ page.props.auth?.user ? 'Ruang kerja' : 'Masuk pegawai'
+                    }}<ArrowUpRight :size="16" class="ml-2" aria-hidden="true"
+                /></Link>
+            </aside>
+        </section>
+        <div class="workspace-portal-columns">
+            <section id="berita" class="workspace-portal-section">
+                <header>
+                    <h2>Berita dan informasi</h2>
+                    <Link :href="portalIndex('news')">Semua berita</Link>
+                </header>
+                <p v-if="!articles.length" class="sip-tuntas-empty">
+                    Belum ada berita yang diterbitkan. Informasi terbaru akan
+                    tampil di sini.
+                </p>
+                <div v-else>
                     <article
-                        v-for="document in documents"
-                        :key="document.id"
-                        class="sip-tuntas-item first:mt-0 first:border-0 first:pt-0"
+                        v-for="article in articles.slice(0, 4)"
+                        :key="article.id"
+                        class="workspace-news-item"
                     >
-                        <h3>{{ document.title }}</h3>
-                        <p class="sip-tuntas-muted">
-                            {{ document.description }}
-                        </p>
-                        <Link
-                            :href="'/portal/documents/' + document.id"
-                            class="sip-tuntas-link inline-flex min-h-11 items-center"
-                            >Lihat dokumen</Link
+                        <time
+                            v-if="article.published_at"
+                            :datetime="article.published_at"
+                            >{{ dateTime(article.published_at) }}</time
                         >
+                        <h3>
+                            <Link
+                                :href="
+                                    portalShow({
+                                        resource: 'news',
+                                        id: article.id,
+                                    })
+                                "
+                                >{{ article.title }}</Link
+                            >
+                        </h3>
+                        <p>
+                            {{ article.excerpt || article.body?.slice(0, 240) }}
+                        </p>
                     </article>
                 </div>
             </section>
-        </main>
-        <footer
-            class="border-t border-border px-5 py-6 text-center text-sm text-muted-foreground"
-        >
-            SIP-TUNTAS · Portal informasi dan ruang kerja pegawai
-        </footer>
-    </div>
+            <section id="dokumen" class="workspace-portal-section">
+                <header>
+                    <h2>Dokumen publik</h2>
+                    <Link :href="portalIndex('documents')">Semua dokumen</Link>
+                </header>
+                <p v-if="!documents.length" class="sip-tuntas-empty">
+                    Belum ada dokumen publik. Dokumen akan tampil setelah
+                    diterbitkan.
+                </p>
+                <article
+                    v-for="document in documents.slice(0, 5)"
+                    :key="document.id"
+                    class="workspace-document-item"
+                >
+                    <FileText aria-hidden="true" />
+                    <div>
+                        <h3>{{ document.title }}</h3>
+                        <p>{{ document.description }}</p>
+                        <Link
+                            :href="
+                                portalShow({
+                                    resource: 'documents',
+                                    id: document.id,
+                                })
+                            "
+                            >Lihat dokumen<ArrowUpRight
+                                :size="14"
+                                class="ml-1"
+                                aria-hidden="true"
+                        /></Link>
+                    </div>
+                </article>
+            </section>
+        </div>
+    </PublicLayout>
 </template>
