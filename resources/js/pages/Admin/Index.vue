@@ -13,7 +13,7 @@ import AdminRowActions from '@/components/sip-tuntas/AdminRowActions.vue';
 import Pagination from '@/components/sip-tuntas/Pagination.vue';
 import WorkspaceValue from '@/components/sip-tuntas/WorkspaceValue.vue';
 import { dateTime } from '@/composables/useAccess';
-import { LayoutGrid, List, Info, Plus, Download, ShieldCheck, KeyRound, LockKeyhole, ShieldOff, Archive, ChevronDown, Search } from '@lucide/vue';
+import { LayoutGrid, List, Info, Plus, Download, ShieldCheck, KeyRound, LockKeyhole, ShieldOff, Archive, ChevronDown, Search, UserRound, Mail, Building2, CalendarDays, SquarePen, FileText } from '@lucide/vue';
 type Option = { value: string | number; label: string };
 type Field = {
     name: string;
@@ -381,6 +381,16 @@ function openDetails(row: Row) {
     }
     details.value = detail;
     detailDialog.value?.showModal();
+}
+function editDetailedAccount() {
+    if (!details.value) return;
+    detailDialog.value?.close();
+    openEditor(details.value);
+}
+function assignDetailedAccount() {
+    if (!details.value) return;
+    detailDialog.value?.close();
+    openAction('access', details.value);
 }
 function openEmployeeDetails(row: Row) {
     const detail: Row = {
@@ -1592,6 +1602,7 @@ function handleRecordAction(key: string, row: Row) {
                     : 'Lengkapi informasi berikut. Isian bertanda * wajib diisi.'
             "
         >
+            <template #icon><component :is="isUserDirectory ? UserRound : SquarePen" :size="22" aria-hidden="true" /></template>
             <form
                 class="admin-editor-form"
                 @submit.prevent="save"
@@ -2002,36 +2013,29 @@ function handleRecordAction(key: string, row: Row) {
             :title="isUserDirectory ? 'Detail akun pengguna' : `Detail ${title}`"
             :description="isUserDirectory ? 'Identitas dan penugasan akses yang tercatat untuk akun ini.' : undefined"
         >
+            <template #icon><component :is="isUserDirectory ? UserRound : FileText" :size="22" aria-hidden="true" /></template>
             <template v-if="isUserDirectory && details">
-                <div class="access-user-detail-profile">
-                    <span class="user-access-monogram" aria-hidden="true">{{ initials(details.name) }}</span>
-                    <div>
-                        <strong>{{ details.name ?? 'Nama belum diisi' }}</strong>
-                        <span>{{ details.username ? '@' + String(details.username) : 'Username belum diisi' }}</span>
+                <div class="account-detail-layout">
+                    <aside class="account-detail-identity" aria-label="Ringkasan identitas akun">
+                        <span class="account-detail-monogram" aria-hidden="true">{{ initials(details.name) }}</span>
+                        <h3>{{ details.name ?? 'Nama belum diisi' }}</h3>
+                        <span class="account-detail-username">{{ details.username ? '@' + String(details.username) : 'Username belum diisi' }}</span>
+                        <span class="organization-status" :class="organizationIsActive(details) ? 'is-active' : 'is-inactive'">{{ organizationIsActive(details) ? 'Akun aktif' : 'Akun tidak aktif' }}</span>
+                        <div class="account-detail-created"><CalendarDays :size="16" aria-hidden="true" /><div><span>Akun dibuat</span><time :datetime="typeof details.created_at === 'string' ? details.created_at : undefined">{{ details.created_at ? dateTime(details.created_at) : 'Belum tersedia' }}</time></div></div>
+                    </aside>
+                    <div class="account-detail-information">
+                        <section class="account-detail-section">
+                            <header><Mail :size="18" aria-hidden="true" /><h3>Identitas masuk</h3></header>
+                            <dl class="account-detail-facts"><div><dt>Nama lengkap</dt><dd>{{ details.name ?? 'Belum diisi' }}</dd></div><div><dt>Username</dt><dd>{{ details.username ?? 'Belum diisi' }}</dd></div><div><dt>Alamat email</dt><dd>{{ details.email ?? 'Belum diisi' }}</dd></div></dl>
+                        </section>
+                        <section class="account-detail-section">
+                            <header><ShieldCheck :size="18" aria-hidden="true" /><h3>Penugasan akses</h3></header>
+                            <div class="account-detail-role"><span>Role saat ini</span><strong>{{ roleName(details) }}</strong><p>Menentukan tindakan yang dapat dilakukan oleh akun ini.</p></div>
+                            <div class="account-detail-scope"><Building2 :size="18" aria-hidden="true" /><div><span>Cakupan data</span><strong>{{ scopeName(details) }}</strong><p>{{ details.assignment ? 'Batas data yang dapat diakses berdasarkan penugasan akun.' : 'Tetapkan role dan cakupan agar akun memperoleh akses sesuai kewenangannya.' }}</p></div></div>
+                        </section>
                     </div>
-                    <span
-                        class="admin-record-status"
-                        :class="organizationIsActive(details) ? 'is-active' : 'is-inactive'"
-                    >{{ organizationIsActive(details) ? 'Aktif' : 'Tidak aktif' }}</span>
                 </div>
-                <dl class="access-user-detail-grid">
-                    <div>
-                        <dt>Alamat email</dt>
-                        <dd>{{ details.email ?? 'Belum diisi' }}</dd>
-                    </div>
-                    <div>
-                        <dt>Role</dt>
-                        <dd>{{ roleName(details) }}</dd>
-                    </div>
-                    <div>
-                        <dt>Cakupan akses</dt>
-                        <dd>{{ scopeName(details) }}</dd>
-                    </div>
-                    <div>
-                        <dt>Akun dibuat</dt>
-                        <dd>{{ details.created_at ? dateTime(details.created_at) : 'Belum tersedia' }}</dd>
-                    </div>
-                </dl>
+                <footer class="admin-dialog-footer account-detail-footer"><p>Informasi akun dan penugasan yang tercatat.</p><div class="sip-tuntas-actions"><ActionButton variant="secondary" type="button" @click="detailDialog?.close()">Tutup</ActionButton><ActionButton v-if="permissions.assignAccess" variant="secondary" type="button" @click="assignDetailedAccount"><KeyRound :size="16" aria-hidden="true" />Atur akses</ActionButton><ActionButton v-if="permissions.update" type="button" @click="editDetailedAccount"><SquarePen :size="16" aria-hidden="true" />Ubah akun</ActionButton></div></footer>
             </template>
             <dl v-else class="workspace-detail-grid">
                 <template v-for="(value, key) in details" :key="key"
@@ -2062,6 +2066,44 @@ function handleRecordAction(key: string, row: Row) {
 </template>
 
 <style scoped>
+.account-detail-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 2rem; align-items: start; }
+.account-detail-identity { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 1.4rem; border: 1px solid var(--border); border-radius: 14px; background: var(--muted); }
+.account-detail-monogram { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 1.3rem; border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border)); border-radius: 20px; background: var(--accent); color: var(--accent-foreground); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.05em; }
+.account-detail-identity h3 { margin: 0; font-size: 1.35rem; font-weight: 730; line-height: 1.3; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.account-detail-username { margin-top: 0.35rem; font-size: 0.8rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.account-detail-identity > .organization-status { margin-top: 1rem; }
+.account-detail-created { display: flex; align-items: start; gap: 0.6rem; width: 100%; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted-foreground); }
+.account-detail-created > svg { flex-shrink: 0; margin-top: 0.15rem; }
+.account-detail-created > div { display: grid; gap: 0.25rem; }
+.account-detail-created span { font-size: 0.7rem; }
+.account-detail-created time { color: var(--foreground); font-size: 0.75rem; line-height: 1.65; }
+.account-detail-information { min-width: 0; padding-top: 0.25rem; }
+.account-detail-section + .account-detail-section { margin-top: 2rem; }
+.account-detail-section > header { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1.2rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
+.account-detail-section > header > svg { color: var(--primary); flex-shrink: 0; }
+.account-detail-section h3 { font-size: 0.9rem; font-weight: 700; letter-spacing: -0.015em; }
+.account-detail-facts { display: grid; gap: 1.1rem; }
+.account-detail-facts > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 1rem; align-items: baseline; }
+.account-detail-facts dt { color: var(--muted-foreground); font-size: 0.78rem; }
+.account-detail-facts dd { font-weight: 550; font-size: 0.85rem; overflow-wrap: anywhere; }
+.account-detail-role > span, .account-detail-scope span { display: block; color: var(--muted-foreground); font-size: 0.75rem; }
+.account-detail-role > strong { display: block; margin-top: 0.3rem; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.025em; }
+.account-detail-role p, .account-detail-scope p { max-width: 48ch; margin-top: 0.35rem; font-size: 0.76rem; line-height: 1.6; color: var(--muted-foreground); }
+.account-detail-scope { display: flex; align-items: start; gap: 0.8rem; margin-top: 1.5rem; }
+.account-detail-scope > svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--primary); }
+.account-detail-scope strong { display: block; margin-top: 0.3rem; font-size: 0.9rem; font-weight: 650; }
+@media (max-width: 767px) {
+    .account-detail-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    .account-detail-identity { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 1rem; padding: 1.1rem; align-items: center; }
+    .account-detail-monogram { grid-row: span 3; width: 64px; height: 64px; margin: 0; border-radius: 16px; font-size: 1.4rem; }
+    .account-detail-identity h3 { font-size: 1.15rem; }
+    .account-detail-username { margin-top: 0.15rem; }
+    .account-detail-identity > .organization-status { justify-self: start; margin-top: 0.6rem; }
+    .account-detail-created { grid-column: 1 / -1; margin-top: 1rem; }
+    .account-detail-facts > div { grid-template-columns: 96px minmax(0, 1fr); gap: 0.75rem; }
+    .account-detail-footer > .sip-tuntas-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .account-detail-footer > .sip-tuntas-actions > :last-child:nth-child(3) { grid-column: 1 / -1; }
+}
 .admin-dialog-section-heading { margin-bottom: 1.4rem; }
 .admin-dialog-section-heading h3 { margin: 0; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.02em; }
 .admin-dialog-section-heading p { margin-top: 0.35rem; color: var(--muted-foreground); font-size: 0.8rem; }

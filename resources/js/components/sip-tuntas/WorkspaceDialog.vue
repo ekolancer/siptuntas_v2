@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, provide, ref, useId } from 'vue';
-import { X, Settings2 } from '@lucide/vue';
+import { computed, provide, ref, useId, useSlots } from 'vue';
+import { X } from '@lucide/vue';
 import WorkspaceValidation from './WorkspaceValidation.vue';
 
 const props = withDefaults(
@@ -10,11 +10,13 @@ const props = withDefaults(
         eyebrow?: string;
         showClose?: boolean;
         idPrefix?: string;
+        compact?: boolean;
     }>(),
     { showClose: true },
 );
 
 const dialog = ref<HTMLDialogElement>();
+const slots = useSlots();
 const validation = ref<InstanceType<typeof WorkspaceValidation>>();
 provide('sip-tuntas-dialog-container', dialog);
 const generatedId = useId();
@@ -38,15 +40,15 @@ defineExpose({ showModal, close });
     <dialog
         ref="dialog"
         class="sip-tuntas-dialog premium-surface workspace-dialog-shell"
+        :class="{ 'workspace-dialog-compact': compact }"
         :aria-labelledby="titleId"
         :aria-describedby="description ? descriptionId : undefined"
     >
         <div class="workspace-dialog-frame">
             <header class="sip-tuntas-dialog-header workspace-dialog-header">
-                <span class="workspace-dialog-icon"
+                <span v-if="slots.icon" class="workspace-dialog-icon"
                     ><slot name="icon"
-                        ><Settings2 :size="22" aria-hidden="true" /></slot
-                ></span>
+                /></span>
                 <div class="min-w-0">
                     <p v-if="eyebrow" class="workspace-context">
                         {{ eyebrow }}
@@ -86,13 +88,18 @@ defineExpose({ showModal, close });
     max-height: calc(100dvh - 2rem);
     overflow: hidden;
     padding: 0;
-    border-radius: 18px;
+    border-radius: 20px;
     background: var(--card);
+    border-color: color-mix(in srgb, var(--border) 85%, transparent);
+    box-shadow: 0 28px 80px rgb(20 25 48 / 0.22);
 }
 .workspace-dialog-frame {
     display: flex;
     flex-direction: column;
     max-height: calc(100dvh - 2rem);
+}
+.premium-surface.sip-tuntas-dialog.workspace-dialog-shell.workspace-dialog-compact {
+    width: min(34rem, calc(100vw - 2rem));
 }
 .workspace-dialog-shell .workspace-dialog-header {
     display: flex;
@@ -161,6 +168,9 @@ defineExpose({ showModal, close });
         width: calc(100vw - 1rem);
         max-height: calc(100dvh - 1rem);
         border-radius: 14px;
+    }
+    .premium-surface.sip-tuntas-dialog.workspace-dialog-shell.workspace-dialog-compact {
+        width: calc(100vw - 1rem);
     }
     .workspace-dialog-frame {
         max-height: calc(100dvh - 1rem);

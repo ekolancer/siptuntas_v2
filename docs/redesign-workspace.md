@@ -89,3 +89,11 @@ Pengujian pengetikan sebelumnya belum membuktikan pengiriman alasan ke server. S
 Diagnosis baca-saja mendapati role Sysadmin masih memiliki 25 permission, lock_version 0 dan tidak ada audit roles.permissions_changed. Jalur PUT dilindungi password.confirm, sedangkan submitAction sebelumnya hanya mengonfirmasi password untuk aksi access. Redirect konfirmasi dapat dianggap sebagai navigasi sukses walaupun controller penyimpanan belum dijalankan.
 
 Popup permission kini memiliki konfirmasi password pengelola. submitAction menunggu konfirmasi untuk access maupun permissions; kegagalan tetap ditampilkan dalam popup dan tidak meneruskan PUT. Perlindungan backend tetap aktif. Harness fungsi submitAction aktual gagal sebelum perubahan dan lulus sesudahnya untuk skenario password ditolak maupun diterima. Tes AdministrationSmokeTest membuktikan sesi kedaluwarsa tidak menyimpan, konfirmasi salah ditolak, dan konfirmasi benar menyimpan mapping serta audit dan mengembalikan permission_ids terbaru; tujuh tes lulus dengan 99 assertion. Build, tipe dan lint lulus. Tidak ada permission role operasional yang diubah dalam diagnosis atau pengujian.
+
+### Redesign detail akun dan konsistensi modal
+
+Detail akun memakai layout khusus: panel identitas/status/tanggal dibuat, rincian identitas masuk, serta penjelasan role dan cakupan data. Styling ditempatkan langsung pada konten detail, sehingga tidak bergantung pada selector scope halaman induk yang sebelumnya membuat detail tampil seperti daftar teks polos. Aksi Ubah akun dan Atur akses hanya muncul sesuai permission dan membuka data akun yang sama.
+
+Kerangka WorkspaceDialog mempertahankan header, area gulir, fokus dan tombol tutup aksesibel, dengan ikon sesuai konteks. Dialog setup authenticator kini memakai kerangka custom yang sama dalam ukuran compact; kalender dan palet pencarian tetap memakai tampilan custom yang sudah tersedia. Modal laporan/temuan serta dashboard tidak diubah.
+
+Browser memeriksa detail pada 1440px dan 390px, tema terang dan gelap, perpindahan ke editor serta alasan yang bersih. Pada ponsel, lebar dokumen 390px dan modal 374px. Build client/SSR dan pemeriksaan tipe lulus; 12 tes AdministrationSmokeTest/SecurityTest lulus dengan 140 assertion. Aktivasi TOTP dan perubahan data/akses tidak dijalankan pada akun operasional selama pengujian visual.
