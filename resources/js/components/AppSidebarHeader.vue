@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
+import CommandPalette from '@/components/CommandPalette.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem } from '@/types';
@@ -24,6 +25,9 @@ withDefaults(
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </template>
         </div>
-        <NotificationBell class="ml-auto" />
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+            <CommandPalette />
+            <NotificationBell />
+        </div>
     </header>
 </template>

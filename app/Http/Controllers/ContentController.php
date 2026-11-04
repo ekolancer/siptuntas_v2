@@ -107,7 +107,7 @@ class ContentController extends Controller
             default => abort(404),
         };
 
-        return Inertia::render('Admin/Index', compact('resource', 'title', 'fields', 'records') + ['baseUrl' => '/content/'.$resource, 'options' => ['units' => $units], 'filters' => ['search' => $request->input('search', '')], 'permissions' => ['export' => $resource === 'correspondence' && $this->access->permissionAllowed($request->user(), 'correspondence.export'), 'create' => $this->access->permissionAllowed($request->user(), $prefix.'.manage'), 'update' => $this->access->permissionAllowed($request->user(), $prefix.'.manage'), 'archive' => $this->access->permissionAllowed($request->user(), $prefix.'.manage')]]);
+        return Inertia::render('Admin/Index', compact('resource', 'title', 'fields', 'records') + ['baseUrl' => '/konten/'.$resource, 'options' => ['units' => $units], 'filters' => ['search' => $request->input('search', '')], 'permissions' => ['export' => $resource === 'correspondence' && $this->access->permissionAllowed($request->user(), 'correspondence.export'), 'create' => $this->access->permissionAllowed($request->user(), $prefix.'.manage'), 'update' => $this->access->permissionAllowed($request->user(), $prefix.'.manage'), 'archive' => $this->access->permissionAllowed($request->user(), $prefix.'.manage')]]);
     }
 
     public function store(Request $request, string $resource): RedirectResponse

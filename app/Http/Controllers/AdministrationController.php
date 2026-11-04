@@ -79,7 +79,7 @@ class AdministrationController extends Controller
         $units = $this->unitIds($request);
         if ($units !== null) {
             if ($resource === 'organizations') {
-                $q->whereIn('id', $units);
+                $q->whereIn('organizational_units.id', $units);
             } elseif ($resource === 'employees') {
                 $q->whereIn('organizational_unit_id', $units);
             } elseif ($resource === 'trainings') {
@@ -100,15 +100,29 @@ class AdministrationController extends Controller
             abort_unless($this->assignment($request)?->scope_type === 'global', 403);
         }
         $q = $this->query($request, $resource);
+        if ($resource === 'organizations') {
+            $q->leftJoin('organizational_units as parent_unit', 'parent_unit.id', '=', 'organizational_units.parent_id')
+                ->select('organizational_units.*', 'parent_unit.name as parent_name');
+        }
         if ($request->filled('search')) {
             $search = '%'.mb_substr((string) $request->input('search'), 0, 100).'%';
-            $q->where(function (Builder $sub) use ($columns, $search) {
+            $q->where(function (Builder $sub) use ($columns, $search, $resource) {
                 foreach (array_intersect($columns, ['name', 'code', 'employee_number', 'username', 'email', 'organizer', 'description']) as $col) {
-                    $sub->orWhere($col, 'ilike', $search);
+                    $sub->orWhere($resource === 'organizations' ? 'organizational_units.'.$col : $col, 'ilike', $search);
+                }
+                if ($resource === 'organizations') {
+                    $sub->orWhere('parent_unit.name', 'ilike', $search);
                 }
             });
         }
-        $records = $q->orderByDesc('id')->paginate(20)->withQueryString();
+        if ($resource === 'organizations') {
+            $q->orderByRaw('COALESCE(organizational_units.parent_id, organizational_units.id) ASC')
+                ->orderByRaw('CASE WHEN organizational_units.parent_id IS NULL THEN 0 ELSE 1 END ASC')
+                ->orderBy('organizational_units.name');
+        } else {
+            $q->orderByDesc('id');
+        }
+        $records = $q->paginate(20)->withQueryString();
         $units = in_array($resource, ['organizations', 'employees', 'users', 'trainings'], true) ? $this->query($request, 'organizations')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
         $employees = in_array($resource, ['users', 'trainings'], true) ? $this->query($request, 'employees')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
         $options = ['units' => $units, 'employees' => $employees, 'roles' => [], 'permissions' => []];
@@ -129,7 +143,7 @@ class AdministrationController extends Controller
         $fields = $this->fields($resource, $options);
 
         return Inertia::render('Admin/Index', compact('resource', 'title', 'records', 'fields', 'options') + [
-            'baseUrl' => '/admin/'.$resource, 'filters' => ['search' => $request->input('search', '')],
+            'baseUrl' => '/administrasi/'.$resource, 'filters' => ['search' => $request->input('search', '')],
             'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [
                 'assignAccess' => $this->access->permissionAllowed($request->user(), 'access_assignments.manage'),
                 'rolePermissions' => $this->access->permissionAllowed($request->user(), 'roles.manage'),

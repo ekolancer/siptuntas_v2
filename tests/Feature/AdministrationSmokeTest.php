@@ -37,28 +37,32 @@ class AdministrationSmokeTest extends TestCase
 
     public function test_administrative_crud_and_role_mapping_use_matching_routes(): void
     {
-        $this->post('/admin/organizations', ['code' => 'CHILD', 'name' => 'Unit anak', 'parent_id' => $this->unit, 'organization_level' => 'eselon2', 'classification' => 'general', 'is_active' => true])->assertRedirect();
+        $this->post('/administrasi/organizations', ['code' => 'CHILD', 'name' => 'Unit anak', 'parent_id' => $this->unit, 'organization_level' => 'eselon2', 'classification' => 'general', 'is_active' => true])->assertRedirect();
         $child = DB::table('organizational_units')->where('code', 'CHILD')->value('id');
-        $this->post('/admin/roles', ['code' => 'reviewer', 'name' => 'Reviewer khusus', 'is_active' => true])->assertRedirect();
+        $this->put('/administrasi/organizations/'.$child, ['code' => 'CHILD', 'name' => 'Unit anak diperbarui', 'parent_id' => $this->unit, 'organization_level' => 'eselon2', 'classification' => 'general', 'is_active' => true, 'reason' => 'Perbaikan nama unit fixture'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('organizational_units', ['id' => $child, 'name' => 'Unit anak diperbarui']);
+        $this->get('/operasional/log')->assertOk();
+        $this->get('/operasional/log/ekspor')->assertOk();
+        $this->post('/administrasi/roles', ['code' => 'reviewer', 'name' => 'Reviewer khusus', 'is_active' => true])->assertRedirect();
         $role = DB::table('roles')->where('code', 'reviewer')->value('id');
         $permission = DB::table('permissions')->where('code', 'reports.view')->value('id');
-        $this->put('/admin/roles/'.$role.'/permissions', ['permissions' => [$permission], 'reason' => 'Penetapan kewenangan fixture'])->assertRedirect();
+        $this->put('/administrasi/peran/'.$role.'/izin', ['permissions' => [$permission], 'reason' => 'Penetapan kewenangan fixture'])->assertRedirect();
         $this->assertDatabaseHas('role_permissions', ['role_id' => $role, 'permission_id' => $permission]);
-        $this->post('/admin/organizations/'.$child.'/archive', ['reason' => 'Unit fixture dinonaktifkan'])->assertRedirect();
+        $this->post('/administrasi/organizations/'.$child.'/arsipkan', ['reason' => 'Unit fixture dinonaktifkan'])->assertRedirect();
         $this->assertDatabaseHas('organizational_units', ['id' => $child, 'is_active' => false]);
     }
 
     public function test_employee_backed_account_assignment_and_private_fields(): void
     {
-        $this->post('/admin/employees', ['name' => 'Pegawai fixture', 'organizational_unit_id' => $this->unit, 'is_active' => true])->assertRedirect();
+        $this->post('/administrasi/employees', ['name' => 'Pegawai fixture', 'organizational_unit_id' => $this->unit, 'is_active' => true])->assertRedirect();
         $employee = DB::table('employees')->where('name', 'Pegawai fixture')->value('id');
-        $this->post('/admin/users', ['employee_id' => $employee, 'name' => 'Akun fixture', 'username' => 'fixture-user', 'email' => 'fixture@example.test', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertRedirect();
+        $this->post('/administrasi/users', ['employee_id' => $employee, 'name' => 'Akun fixture', 'username' => 'fixture-user', 'email' => 'fixture@example.test', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertRedirect();
         $user = DB::table('users')->where('username', 'fixture-user')->value('id');
         $role = DB::table('roles')->where('code', 'pic')->value('id');
-        $this->post('/admin/users/'.$user.'/access', ['role_id' => $role, 'scope_type' => 'global', 'reason' => 'Penugasan fixture pertama'])->assertRedirect();
-        $this->post('/admin/users/'.$user.'/access', ['role_id' => $role, 'scope_type' => 'audited_eselon1', 'scope_unit_id' => $this->unit, 'reason' => 'Penggantian scope fixture'])->assertRedirect();
+        $this->post('/administrasi/pengguna/'.$user.'/akses', ['role_id' => $role, 'scope_type' => 'global', 'reason' => 'Penugasan fixture pertama'])->assertRedirect();
+        $this->post('/administrasi/pengguna/'.$user.'/akses', ['role_id' => $role, 'scope_type' => 'audited_eselon1', 'scope_unit_id' => $this->unit, 'reason' => 'Penggantian scope fixture'])->assertRedirect();
         $this->assertSame(1, DB::table('user_access_assignments')->where('user_id', $user)->whereNull('revoked_at')->count());
-        $this->get('/admin/users')->assertInertia(fn (AssertableInertia $page) => $page->component('Admin/Index')->missing('records.data.0.password'));
+        $this->get('/administrasi/users')->assertInertia(fn (AssertableInertia $page) => $page->component('Admin/Index')->missing('records.data.0.password'));
         $this->assertStringNotContainsString('Synthetic-password-42', json_encode(DB::table('audit_logs')->get()));
     }
 
@@ -67,32 +71,32 @@ class AdministrationSmokeTest extends TestCase
         $target = User::factory()->create();
         $payload = ['role_id' => DB::table('roles')->where('code', 'admin')->value('id'), 'scope_type' => 'global', 'scope_unit_id' => '', 'reason' => 'Penugasan Admin global untuk akun baru'];
         $this->withSession(['auth.password_confirmed_at' => 0]);
-        $this->postJson('/admin/users/'.$target->id.'/access', $payload)->assertStatus(423);
+        $this->postJson('/administrasi/pengguna/'.$target->id.'/akses', $payload)->assertStatus(423);
         $this->assertDatabaseMissing('user_access_assignments', ['user_id' => $target->id]);
         $this->postJson('/user/confirm-password', ['password' => 'incorrect'])->assertUnprocessable();
         $this->assertDatabaseMissing('user_access_assignments', ['user_id' => $target->id]);
         $this->postJson('/user/confirm-password', ['password' => 'password'])->assertCreated();
-        $this->post('/admin/users/'.$target->id.'/access', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/administrasi/pengguna/'.$target->id.'/akses', $payload)->assertRedirect()->assertSessionHasNoErrors();
         $assignment = app(AccessService::class)->assignment($target);
         $this->assertNotNull($assignment);
         $this->assertSame('global', $assignment->scope_type);
         $this->assertNull($assignment->scope_unit_id);
         $this->assertTrue(app(AccessService::class)->permissionAllowed($target, 'dashboards.view'));
-        $this->get('/admin/users')->assertInertia(fn (AssertableInertia $page) => $page
+        $this->get('/administrasi/users')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('records.data', fn ($records) => collect($records)->contains(fn ($row) => (int) $row['id'] === $target->id && $row['assignment'] !== null)));
         $this->actingAs($target->fresh())->withSession(['auth_version' => $target->fresh()->auth_version]);
-        $this->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('summary'));
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard'));
     }
 
     public function test_published_content_and_settings_are_operational(): void
     {
-        $this->post('/content/news', ['title' => 'Berita fixture', 'slug' => 'berita-fixture', 'body' => 'Isi berita fixture', 'publication_status' => 'published'])->assertRedirect();
+        $this->post('/konten/news', ['title' => 'Berita fixture', 'slug' => 'berita-fixture', 'body' => 'Isi berita fixture', 'publication_status' => 'published'])->assertRedirect();
         $article = DB::table('news_articles')->where('slug', 'berita-fixture')->value('id');
-        $this->get('/portal/news/'.$article)->assertOk();
-        $this->put('/platform/settings', ['settings' => ['site.name' => 'SipTuntas Fixture', 'theme.primary_color' => '#164e63'], 'reason' => 'Konfigurasi identitas fixture'])->assertRedirect();
+        $this->get('/konten-publik/news/'.$article)->assertOk();
+        $this->put('/pengaturan/aplikasi', ['settings' => ['site.name' => 'SipTuntas Fixture', 'theme.primary_color' => '#164e63'], 'reason' => 'Konfigurasi identitas fixture'])->assertRedirect();
         $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page->where('name', 'SipTuntas Fixture'));
-        $this->post('/content/news/'.$article.'/archive', ['reason' => 'Arsipkan berita fixture'])->assertRedirect();
-        $this->get('/portal/news/'.$article)->assertNotFound();
+        $this->post('/konten/news/'.$article.'/arsipkan', ['reason' => 'Arsipkan berita fixture'])->assertRedirect();
+        $this->get('/konten-publik/news/'.$article)->assertNotFound();
     }
 
     public function test_export_job_produces_a_private_csv_and_rechecks_permission(): void
@@ -100,17 +104,17 @@ class AdministrationSmokeTest extends TestCase
         Storage::fake('local');
         $inspectorate = DB::table('organizational_units')->insertGetId(['code' => 'INS-FIXTURE', 'name' => 'Inspektorat fixture', 'parent_id' => $this->unit, 'organization_level' => 'eselon2', 'classification' => 'inspectorate', 'is_active' => true]);
         $report = app(FindingWorkflow::class)->createReport($this->manager, ['source' => 'BPK', 'report_date' => '2026-10-28', 'title' => 'Export fixture', 'findings' => [['title' => 'Temuan ekspor', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $inspectorate, 'initial_amount' => null, 'recommendations' => [['kind' => 'nonfinancial', 'content' => 'Saran fixture', 'amount' => null]]]]]);
-        $this->post('/exports', ['source' => 'BPK', 'q' => 'Export fixture'])->assertRedirect();
+        $this->post('/ekspor', ['source' => 'BPK', 'q' => 'Export fixture'])->assertRedirect();
         $job = DB::table('export_jobs')->latest('id')->first();
         $this->assertSame('completed', $job->status);
-        $response = $this->get('/exports/'.$job->id.'/download')->assertOk();
+        $response = $this->get('/ekspor/'.$job->id.'/unduh')->assertOk();
         $csv = $response->streamedContent();
         $this->assertStringContainsString('Temuan ekspor', $csv);
         $this->assertStringNotContainsString('fillable', $csv);
         $this->assertStringNotContainsString('current_finalization_id', $csv);
         $permission = DB::table('permissions')->where('code', 'reports.export')->value('id');
         DB::table('role_permissions')->where('permission_id', $permission)->delete();
-        $this->get('/exports/'.$job->id.'/download')->assertForbidden();
+        $this->get('/ekspor/'.$job->id.'/unduh')->assertForbidden();
     }
 
     public function test_public_registration_remains_disabled(): void

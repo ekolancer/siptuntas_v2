@@ -25,7 +25,13 @@ const props = defineProps<{
     resource: string;
     title: string;
     fields: Field[];
-    records: { data: Row[]; links: [] };
+    records: {
+        data: Row[];
+        links: [];
+        total?: number;
+        from?: number | null;
+        to?: number | null;
+    };
     options?: {
         roles?: { id: number; name: string }[];
         permissions?: { id: number; code: string; description?: string }[];
@@ -47,6 +53,16 @@ const props = defineProps<{
     downloadCSV?: string;
 }>();
 const search = ref(props.filters?.search ?? '');
+const isOrganizationDirectory = computed(() => props.resource === 'organizations');
+const organizationTotal = computed(
+    () => props.records.total ?? props.records.data.length,
+);
+const organizationEmptyText = computed(() => {
+    if (search.value.trim()) {
+        return 'Tidak ada unit yang cocok. Coba kata kunci lain atau kosongkan pencarian.';
+    }
+    return 'Belum ada unit organisasi yang tercatat.';
+});
 const exportUrl = computed(() => {
     const query = new URLSearchParams(
         Object.fromEntries(
@@ -55,7 +71,7 @@ const exportUrl = computed(() => {
             ),
         ),
     ).toString();
-    const base = props.downloadCSV ?? props.baseUrl + '/export';
+    const base = props.downloadCSV ?? (props.resource === 'correspondence' ? '/persuratan/ekspor' : props.baseUrl + '/ekspor');
     return base + (query ? (base.includes('?') ? '&' : '?') + query : '');
 });
 const auditFilters = ref<Record<string, string>>(
@@ -117,6 +133,11 @@ const labels: Record<string, string> = {
     actor_user_id: 'Pelaksana',
     module: 'Modul',
     status: 'Status',
+    parent_id: 'Unit induk',
+    parent_name: 'Unit induk',
+    organization_level: 'Tingkat organisasi',
+    classification: 'Klasifikasi',
+    is_active: 'Status',
 };
 const columns = computed(() =>
     props.fields
@@ -155,6 +176,27 @@ function display(row: Row, key: string) {
         field?.options?.find((o) => String(o.value) === String(value))?.label ??
         String(value)
     );
+}
+function organizationParent(row: Row) {
+    if (row.parent_id === null || row.parent_id === undefined || row.parent_id === '') {
+        return 'Unit utama';
+    }
+    if (typeof row.parent_name === 'string' && row.parent_name) {
+        return row.parent_name;
+    }
+    return `Unit #${String(row.parent_id)}`;
+}
+function organizationIsActive(row: Row) {
+    return row.is_active === true || row.is_active === 1 || row.is_active === '1' || row.is_active === 't';
+}
+function openDetails(row: Row) {
+    const detail = { ...row };
+    if (isOrganizationDirectory.value) {
+        detail.parent_id = organizationParent(row);
+        delete detail.parent_name;
+    }
+    details.value = detail;
+    detailDialog.value?.showModal();
 }
 function openEditor(row?: Row) {
     editing.value = row?.id ?? null;
@@ -238,16 +280,16 @@ async function submitAction() {
         onSuccess: () => actionDialog.value?.close(),
     };
     if (activeAction.value === 'archive')
-        action.post(`${props.baseUrl}/${id}/archive`, opts);
+        action.post(`${props.baseUrl}/${id}/arsipkan`, opts);
     else if (activeAction.value === 'permissions')
-        action.put(`/administrasi/roles/${id}/permissions`, opts);
+        action.put(`/administrasi/peran/${id}/izin`, opts);
     else
         action.post(
             activeAction.value === 'access'
-                ? `/administrasi/users/${id}/access`
+                ? `/administrasi/pengguna/${id}/akses`
                 : activeAction.value === 'password'
-                  ? `/administrasi/users/${id}/reset-password`
-                  : `/administrasi/users/${id}/reset-totp`,
+                  ? `/administrasi/pengguna/${id}/atur-ulang-sandi`
+                  : `/administrasi/pengguna/${id}/atur-ulang-totp`,
             opts,
         );
 }
@@ -262,7 +304,9 @@ const actionTitles: Record<string, string> = {
 <template>
     <Page
         :title="title"
-        description="Kelola data sesuai permission dan cakupan penugasan Anda."
+        :description="isOrganizationDirectory
+            ? 'Telusuri susunan unit, tingkat organisasi, dan klasifikasi yang tercatat.'
+            : 'Kelola data sesuai permission dan cakupan penugasan Anda.'"
         :errors="form.errors"
         ><template #actions
             ><ActionButton
@@ -270,7 +314,7 @@ const actionTitles: Record<string, string> = {
                 v-if="permissions.create"
                 @click="openEditor()"
             >
-                Tambah data</ActionButton
+                {{ isOrganizationDirectory ? 'Tambah unit' : 'Tambah data' }}</ActionButton
             ><ActionButton
                 variant="secondary"
                 as-child
@@ -278,9 +322,23 @@ const actionTitles: Record<string, string> = {
                 ><a :href="exportUrl">Ekspor CSV</a></ActionButton
             ></template
         >
-        <section class="sip-tuntas-section">
+        <section
+            class="sip-tuntas-section"
+            :class="{ 'organization-directory': isOrganizationDirectory }"
+        >
+            <div v-if="isOrganizationDirectory" class="organization-directory-heading">
+                <div>
+                    <h2>Susunan unit</h2>
+                    <p>Unit induk dan turunannya dikelompokkan agar hubungan antarunit mudah dipindai.</p>
+                </div>
+                <div class="organization-count" aria-live="polite">
+                    <strong>{{ organizationTotal.toLocaleString('id-ID') }}</strong>
+                    <span>unit terdaftar</span>
+                </div>
+            </div>
             <form
                 class="sip-tuntas-actions mb-5"
+                :class="{ 'organization-search': isOrganizationDirectory }"
                 @submit.prevent="
                     router.get(
                         baseUrl,
@@ -296,7 +354,7 @@ const actionTitles: Record<string, string> = {
             >
                 <FormField
                     id="admin-search"
-                    label="Cari data"
+                    :label="isOrganizationDirectory ? 'Cari unit organisasi' : 'Cari data'"
                     class="min-w-0 flex-1"
                     v-slot="{ controlAttrs }"
                     ><FormInput
@@ -329,16 +387,34 @@ const actionTitles: Record<string, string> = {
                             :type="
                                 ['from', 'to'].includes(key) ? 'date' : 'text'
                             " /></FormField></template
-                ><ActionButton variant="secondary" type="submit" class="mt-6"
-                    >Cari</ActionButton
+                ><ActionButton
+                    variant="secondary"
+                    type="submit"
+                    class="mt-6"
+                    :class="{ 'organization-search-submit': isOrganizationDirectory }"
+                    >{{ isOrganizationDirectory ? 'Cari unit' : 'Cari' }}</ActionButton
                 >
             </form>
+            <p v-if="isOrganizationDirectory" class="organization-result-range" role="status">
+                Menampilkan {{ records.from ?? (records.data.length ? 1 : 0) }}–{{ records.to ?? records.data.length }} dari {{ organizationTotal }} unit
+            </p>
+            <p v-if="isOrganizationDirectory" class="organization-scroll-hint">Geser tabel untuk melihat kolom lainnya.</p>
             <DataTable
                 :caption="title"
-                :column-count="displayColumns.length + 1"
+                :column-count="isOrganizationDirectory ? 7 : displayColumns.length + 1"
                 :empty="records.data.length === 0"
-                empty-text="Belum ada data yang sesuai pencarian dan cakupan Anda."
+                :empty-text="isOrganizationDirectory ? organizationEmptyText : 'Belum ada data yang sesuai pencarian dan cakupan Anda.'"
                 ><template #header>
+                    <template v-if="isOrganizationDirectory">
+                        <th scope="col">Nama unit</th>
+                        <th scope="col">Kode</th>
+                        <th scope="col">Unit induk</th>
+                        <th scope="col">Tingkat</th>
+                        <th scope="col">Klasifikasi</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Aksi</th>
+                    </template>
+                    <template v-else>
                     <th
                         scope="col"
                         v-for="column in displayColumns"
@@ -347,21 +423,34 @@ const actionTitles: Record<string, string> = {
                         {{ column.label }}
                     </th>
                     <th scope="col">Aksi</th>
+                    </template>
                 </template>
                 <tr v-for="row in records.data" :key="row.id">
-                    <td v-for="column in displayColumns" :key="column.name">
-                        <span class="line-clamp-3">{{
-                            display(row, column.name)
-                        }}</span>
+                    <template v-if="isOrganizationDirectory">
+                        <td>
+                            <div class="organization-unit-name" :class="{ 'is-child': row.parent_id !== null && row.parent_id !== undefined && row.parent_id !== '' }">
+                                <span v-if="row.parent_id !== null && row.parent_id !== undefined && row.parent_id !== ''" class="organization-tree-branch" aria-hidden="true"></span>
+                                <span>{{ display(row, 'name') }}</span>
+                            </div>
+                        </td>
+                        <td><span class="organization-code">{{ display(row, 'code') }}</span></td>
+                        <td>{{ organizationParent(row) }}</td>
+                        <td>{{ display(row, 'organization_level') }}</td>
+                        <td>{{ display(row, 'classification') }}</td>
+                        <td>
+                            <span class="organization-status" :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'">
+                                {{ organizationIsActive(row) ? 'Aktif' : 'Tidak aktif' }}
+                            </span>
+                        </td>
+                    </template>
+                    <td v-else v-for="column in displayColumns" :key="column.name">
+                        <span class="line-clamp-3">{{ display(row, column.name) }}</span>
                     </td>
                     <td>
-                        <div class="sip-tuntas-actions">
+                        <div class="sip-tuntas-actions" :class="{ 'organization-row-actions': isOrganizationDirectory }">
                             <ActionButton
                                 variant="secondary"
-                                @click="
-                                    details = row;
-                                    detailDialog?.showModal();
-                                "
+                                @click="openDetails(row)"
                             >
                                 Detail</ActionButton
                             ><ActionButton
@@ -420,7 +509,7 @@ const actionTitles: Record<string, string> = {
                                 "
                                 class="sip-tuntas-link"
                                 :href="
-                                    '/konten/files/' +
+                                    '/berkas/' +
                                     String(
                                         row.file_asset_id ??
                                             row.photo_asset_id ??
@@ -828,3 +917,291 @@ const actionTitles: Record<string, string> = {
         </ModalDialog>
     </Page>
 </template>
+
+<style scoped>
+.organization-directory {
+    overflow: hidden;
+    padding: 0;
+    border-radius: 1rem;
+    box-shadow: 0 10px 28px rgb(32 38 58 / 0.07);
+}
+
+.organization-directory-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.4rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.organization-directory-heading h2 {
+    margin: 0;
+    color: var(--foreground);
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.organization-directory-heading p {
+    max-width: 54ch;
+    margin: 0.35rem 0 0;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.organization-count {
+    flex: 0 0 auto;
+    min-width: 6.5rem;
+    text-align: right;
+}
+
+.organization-count strong,
+.organization-count span {
+    display: block;
+}
+
+.organization-count strong {
+    color: var(--foreground);
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+}
+
+.organization-count span {
+    margin-top: 0.25rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+}
+
+.organization-search {
+    align-items: flex-end;
+    margin: 0;
+    padding: 1.25rem 1.5rem 0.75rem;
+}
+
+.organization-search-submit {
+    margin-top: 0 !important;
+}
+
+.organization-result-range {
+    margin: 0;
+    padding: 0 1.5rem 0.75rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.organization-scroll-hint {
+    display: none;
+    margin: 0;
+    padding: 0 1.25rem 0.75rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+}
+
+.organization-directory :deep(.sip-tuntas-table-wrap) {
+    overflow-x: auto;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    scrollbar-color: var(--input) transparent;
+    scrollbar-width: thin;
+}
+
+.organization-directory :deep(.sip-tuntas-table) {
+    min-width: 70rem;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.organization-directory :deep(.sip-tuntas-table th) {
+    background: color-mix(in srgb, var(--muted) 72%, var(--card));
+    color: var(--muted-foreground);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.035em;
+    text-transform: uppercase;
+}
+
+.organization-directory :deep(.sip-tuntas-table th),
+.organization-directory :deep(.sip-tuntas-table td) {
+    padding: 0.95rem 1rem;
+}
+
+.organization-directory :deep(.sip-tuntas-table td) {
+    color: var(--foreground);
+    vertical-align: middle;
+}
+
+.organization-directory :deep(.sip-tuntas-table tbody tr:not(:last-child) td) {
+    border-bottom-color: color-mix(in srgb, var(--border) 68%, transparent);
+}
+
+.organization-directory :deep(.sip-tuntas-table tbody tr:hover td) {
+    background: color-mix(in srgb, var(--muted) 42%, var(--card));
+}
+
+.organization-directory :deep(.sip-tuntas-table tbody tr td) {
+    transition: background-color 150ms ease;
+}
+
+.organization-directory :deep(.sip-tuntas-table th:first-child),
+.organization-directory :deep(.sip-tuntas-table td:first-child) {
+    padding-left: 1.5rem;
+}
+
+.organization-directory :deep(.sip-tuntas-table th:last-child),
+.organization-directory :deep(.sip-tuntas-table td:last-child) {
+    padding-right: 1.5rem;
+}
+
+.organization-directory :deep(.sip-tuntas-table th:nth-child(1)) {
+    min-width: 17rem;
+}
+
+.organization-directory :deep(.sip-tuntas-table th:nth-child(2)) {
+    min-width: 9rem;
+}
+
+.organization-directory :deep(.sip-tuntas-table th:nth-child(3)) {
+    min-width: 15rem;
+}
+
+.organization-unit-name {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 2rem;
+    color: var(--foreground);
+    font-weight: 650;
+}
+
+.organization-unit-name.is-child {
+    padding-left: 1.5rem;
+    font-weight: 560;
+}
+
+.organization-tree-branch {
+    position: relative;
+    width: 0.9rem;
+    height: 1.1rem;
+    flex: 0 0 auto;
+    margin-top: -0.55rem;
+    border-bottom: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    border-bottom-left-radius: 0.35rem;
+}
+
+.organization-code {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.organization-status {
+    display: inline-flex;
+    min-height: 1.75rem;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.organization-status.is-active {
+    border-color: #a7d8bc;
+    background: #edf8f1;
+    color: #14532d;
+}
+
+.dark .organization-status.is-active {
+    border-color: #376b4d;
+    background: #183a2a;
+    color: #c1f0d1;
+}
+
+.organization-status.is-inactive {
+    background: var(--muted);
+    color: var(--muted-foreground);
+}
+
+.organization-row-actions {
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+}
+
+.organization-row-actions :deep(.sip-tuntas-button) {
+    min-height: 2.75rem;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+
+.organization-directory :deep(.sip-tuntas-empty) {
+    padding: 3rem 1.25rem;
+    line-height: 1.6;
+}
+
+.organization-directory :deep(.sip-tuntas-pagination) {
+    margin: 0;
+    padding: 1rem 1.5rem 1.25rem;
+    border-top: 1px solid var(--border);
+}
+
+.dark .organization-directory {
+    box-shadow: 0 12px 30px rgb(0 0 0 / 0.18);
+}
+
+@media (max-width: 47.999rem) {
+    .organization-directory-heading {
+        align-items: flex-start;
+        padding: 1.1rem 1.1rem 1rem;
+    }
+
+    .organization-count {
+        min-width: 4.5rem;
+    }
+
+    .organization-count strong {
+        font-size: 1.25rem;
+    }
+
+    .organization-search {
+        align-items: stretch;
+        padding: 1rem 1.1rem 0.75rem;
+    }
+
+    .organization-search-submit {
+        width: 100%;
+        margin-top: 0 !important;
+    }
+
+    .organization-result-range {
+        padding-inline: 1.1rem;
+    }
+
+    .organization-scroll-hint {
+        display: block;
+    }
+
+    .organization-directory :deep(.sip-tuntas-table) {
+        min-width: 66rem;
+    }
+
+    .organization-directory :deep(.sip-tuntas-pagination) {
+        padding-inline: 1.1rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .organization-directory :deep(.sip-tuntas-table tbody tr) {
+        transition: none;
+    }
+}
+</style>

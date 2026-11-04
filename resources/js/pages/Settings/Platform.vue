@@ -229,7 +229,7 @@ const smtpTest = useForm({ recipient: '' });
             <form
                 class="sip-tuntas-actions"
                 @submit.prevent="
-                    smtpTest.post('/pengaturan/aplikasi/test-smtp', {
+                    smtpTest.post('/pengaturan/aplikasi/uji-smtp', {
                         preserveScroll: true,
                     })
                 "

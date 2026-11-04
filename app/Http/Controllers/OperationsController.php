@@ -87,7 +87,7 @@ class OperationsController extends Controller
     {
         $this->access->authorize($request->user(), 'audit_logs.view');
 
-        return Inertia::render('Admin/Index', ['resource' => 'audit_logs', 'title' => 'Audit aktivitas', 'baseUrl' => '/operations/audit', 'fields' => [], 'options' => [], 'records' => $this->auditQuery($request)->orderByDesc('id')->paginate(30)->withQueryString(), 'permissions' => ['create' => false, 'update' => false, 'archive' => false, 'export' => $this->access->permissionAllowed($request->user(), 'audit_logs.export')], 'filters' => $request->only(['search', 'from', 'to', 'action', 'module', 'result', 'actor', 'request_id'])]);
+        return Inertia::render('Admin/Index', ['resource' => 'audit_logs', 'title' => 'Audit aktivitas', 'baseUrl' => '/operasional/audit', 'fields' => [], 'options' => [], 'records' => $this->auditQuery($request)->orderByDesc('id')->paginate(30)->withQueryString(), 'permissions' => ['create' => false, 'update' => false, 'archive' => false, 'export' => $this->access->permissionAllowed($request->user(), 'audit_logs.export')], 'filters' => $request->only(['search', 'from', 'to', 'action', 'module', 'result', 'actor', 'request_id'])]);
     }
 
     public function exportAudit(Request $request): StreamedResponse
@@ -172,7 +172,7 @@ class OperationsController extends Controller
         $page = max(1, (int) $request->input('page', 1));
         $pagination = new LengthAwarePaginator(array_slice($rows, ($page - 1) * 25, 25), count($rows), 25, $page, ['path' => $request->url(), 'query' => $request->query()]);
 
-        return Inertia::render('Admin/Index', ['resource' => 'system_logs', 'title' => 'Log operasional: maksimal 200 kejadian terbaru hari ini', 'baseUrl' => '/operations/logs', 'fields' => [], 'options' => [], 'records' => $pagination, 'permissions' => ['create' => false, 'update' => false, 'archive' => false, 'export' => $this->access->permissionAllowed($request->user(), 'system_logs.export')], 'filters' => $request->only(['search', 'from', 'to', 'level', 'request_id'])]);
+        return Inertia::render('Admin/Index', ['resource' => 'system_logs', 'title' => 'Log operasional: maksimal 200 kejadian terbaru hari ini', 'baseUrl' => '/operasional/log', 'fields' => [], 'options' => [], 'records' => $pagination, 'permissions' => ['create' => false, 'update' => false, 'archive' => false, 'export' => $this->access->permissionAllowed($request->user(), 'system_logs.export')], 'filters' => $request->only(['search', 'from', 'to', 'level', 'request_id'])]);
     }
 
     public function exportSystemLogs(Request $request): StreamedResponse

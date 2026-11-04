@@ -29,6 +29,7 @@ class DashboardTest extends TestCase
         $response->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Dashboard')
             ->where('accessPending', true)
+            ->missing('analytics')
             ->missing('summary')
             ->missing('sources')
             ->missing('recentFindings'));
@@ -42,13 +43,14 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Dashboard')
+                ->missing('analytics')
                 ->missing('summary')
                 ->missing('sources')
                 ->missing('recentFindings'));
 
-        $this->get('/operations')->assertOk()
+        $this->get('/operasional')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('Operations/Index'));
-        $this->get('/reports')->assertForbidden();
+        $this->get('/laporan')->assertForbidden();
     }
 
     public function test_business_admins_keep_their_scoped_dashboard(): void
@@ -59,10 +61,10 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Dashboard')
-                ->where('summary.findings', 0)
-                ->where('summary.reports', 0)
-                ->has('sources', 0)
-                ->has('recentFindings', 0));
+                ->where('analytics.totals.findings', 0)
+                ->where('analytics.totals.recommendations', 0)
+                ->has('analytics.rows', 0)
+                ->has('filterOptions.units', 0));
     }
 
     public function test_revoked_assignments_do_not_get_an_admin_dashboard(): void
@@ -74,7 +76,7 @@ class DashboardTest extends TestCase
         $this->actingAs($user)->get(route('dashboard'))->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Dashboard')->where('accessPending', true)->missing('summary'));
-        $this->get('/reports')->assertForbidden();
+        $this->get('/laporan')->assertForbidden();
     }
 
     public function test_new_account_with_optional_totp_can_login_and_reach_dashboard_without_enrollment(): void
@@ -84,10 +86,10 @@ class DashboardTest extends TestCase
         $this->assertFalse(app(SettingsService::class)->get('security.totp_required', false));
         $this->assertNull($user->two_factor_confirmed_at);
         $this->post('/login', ['email' => $user->email, 'password' => 'password'])
-            ->assertRedirect('/dashboard');
-        $this->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertRedirect('/dasbor');
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Dashboard')->where('accessPending', true)->missing('summary'));
-        $this->get('/reports')->assertForbidden();
+        $this->get('/laporan')->assertForbidden();
     }
 
     public function test_mandatory_totp_still_requires_security_setup_after_login(): void
@@ -96,8 +98,8 @@ class DashboardTest extends TestCase
         app(SettingsService::class)->put('security.totp_required', true, null);
         $user = User::factory()->create();
         $this->post('/login', ['email' => $user->email, 'password' => 'password'])
-            ->assertRedirect('/dashboard');
-        $this->get('/dashboard')->assertRedirect('/settings/security');
+            ->assertRedirect('/dasbor');
+        $this->get('/dasbor')->assertRedirect('/settings/security');
     }
 
     private function assignedUser(string $roleCode): User

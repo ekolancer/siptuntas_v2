@@ -128,11 +128,22 @@ Route: `/dasbor`; `/dashboard` mengalihkan ke route tersebut.
 
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
-| Ubah | [Dashboard.vue](../resources/js/pages/Dashboard.vue) | Urutan ringkasan, prioritas pekerjaan, daftar dan tautan aksi |
+| Ubah | [Dashboard.vue](../resources/js/pages/Dashboard.vue) | Filter tahun audit, sumber dan unit; grafik persentase/nilai saran serta tabel rekap tahunan |
+| Ubah | [DashboardChart.vue](../resources/js/components/sip-tuntas/DashboardChart.vue) | Grafik Chart.js, tooltip jumlah/rupiah, sorotan segmen, animasi reduced-motion, tema dan pembersihan instance |
+| Ubah | [DashboardStatusWidget.vue](../resources/js/components/sip-tuntas/DashboardStatusWidget.vue) | Kedua doughnut dengan struktur dan legend yang sama; tombol legend menyorot segmen lewat klik atau keyboard |
 | Opsional | [Page.vue](../resources/js/components/sip-tuntas/Page.vue) | Pembungkus bersama; gunakan pembungkus khusus bila perubahan hanya untuk dashboard |
 | Opsional | [ContentSection.vue](../resources/js/components/sip-tuntas/ContentSection.vue), [StatItem.vue](../resources/js/components/sip-tuntas/StatItem.vue) | Susunan section dan angka ringkasan |
 | Opsional | [DataTable.vue](../resources/js/components/sip-tuntas/DataTable.vue), [StatusBadge.vue](../resources/js/components/sip-tuntas/StatusBadge.vue), [ActionButton.vue](../resources/js/components/sip-tuntas/ActionButton.vue) | Tabel, status dan aksi |
 | Pertahankan | [DashboardController.php](../app/Http/Controllers/DashboardController.php), [useAccess.ts](../resources/js/composables/useAccess.ts) | Data, izin dan format nilai |
+
+Dashboard memakai ReportPage dan style scoped. Chart.js dimuat bersama halaman dashboard.
+Toolbar filter ringkas mendahului empat summary card: total temuan, total saran, nilai acuan saran, dan persentase saran SS.
+Data dan pilihan filter berasal dari temuan aktif yang dapat dilihat pengguna, bukan seluruh organisasi.
+Tahun memakai audit_year; nilai kosong dikelompokkan sebagai “Belum diisi”.
+Persentase dihitung dari jumlah saran aktif. Status memakai item final aktif yang cocok dengan versi saran;
+tanpa item final berlaku dihitung BTL. Nominal memakai nilai acuan saran keuangan, bukan pengakuan pengembalian.
+Jumlah dan nominal tabel memiliki total yang sama dengan grafik; perhitungan uang di server memakai BCMath.
+Izin dashboards.view serta penugasan aktif tetap berlaku; akun administrasi tanpa izin bisnis tidak memperoleh data bisnis.
 
 ## 7. Daftar laporan
 

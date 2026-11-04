@@ -1,0 +1,140 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditReport;
+use App\Models\Finding;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia;
+use Tests\TestCase;
+
+class DashboardAnalyticsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $actor;
+
+    private int $unit;
+
+    private int $otherUnit;
+
+    private int $inspectorate;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->unit = DB::table('organizational_units')->insertGetId(['code' => 'U-A', 'name' => 'Unit A', 'organization_level' => 'eselon2', 'classification' => 'general', 'is_active' => true]);
+        $this->otherUnit = DB::table('organizational_units')->insertGetId(['code' => 'U-B', 'name' => 'Unit B', 'organization_level' => 'eselon2', 'classification' => 'general', 'is_active' => true]);
+        $this->inspectorate = DB::table('organizational_units')->insertGetId(['code' => 'I-A', 'name' => 'Inspektorat A', 'organization_level' => 'eselon2', 'classification' => 'inspectorate', 'is_active' => true]);
+        $this->actor = User::factory()->create(['is_active' => true])->fresh();
+        $role = DB::table('roles')->insertGetId(['code' => 'flexible', 'name' => 'Custom reviewer label', 'is_active' => true, 'lock_version' => 0]);
+        foreach (['dashboards.view', 'reports.export', 'reports.view', 'reports.create', 'reports.correct', 'reports.close', 'reports.reopen', 'findings.view', 'findings.create', 'findings.correct', 'findings.reassign', 'evidence.view', 'evidence.download', 'evidence.submit', 'evidence.review', 'reviews.view', 'finalizations.view', 'findings.finalize'] as $code) {
+            $permission = DB::table('permissions')->insertGetId(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'finding']);
+            DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
+        }
+        DB::table('user_access_assignments')->insert(['user_id' => $this->actor->id, 'role_id' => $role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Synthetic test fixture']);
+        $this->actingAs($this->actor);
+    }
+
+    private function createReport(int $count = 1, bool $financial = true): AuditReport
+    {
+        $title = 'Report '.uniqid();
+        $this->post('/laporan', [
+            'source' => 'BPK', 'report_date' => '2026-10-27', 'title' => $title,
+            'findings' => array_fill(0, $count, [
+                'title' => 'Test finding', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
+                'initial_amount' => $financial ? '100000000' : null,
+                'recommendations' => [['content' => 'Complete the recommendation', 'kind' => $financial ? 'financial' : 'nonfinancial', 'amount' => $financial ? '100000000' : null]],
+            ]),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        return AuditReport::where('title', $title)->firstOrFail();
+    }
+
+    private function submit(Finding $finding): Finding
+    {
+        $rec = $finding->recommendations()->firstOrFail();
+        $this->post('/temuan/'.$finding->id.'/bukti', [
+            'lock_version' => $finding->lock_version, 'content_version' => $finding->content_version,
+            'items' => [['recommendation_id' => $rec->id, 'claimed_amount' => $rec->kind === 'financial' ? '100000000' : null, 'followup_description' => 'Implementation evidence description']],
+            'links' => [['url' => 'https://example.org/bukti', 'description' => 'Synthetic supporting evidence', 'recommendation_ids' => [$rec->id]]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        return $finding->fresh();
+    }
+
+    private function review(Finding $finding, string $amount = '100000000'): Finding
+    {
+        $rec = $finding->recommendations()->firstOrFail();
+        $this->post('/temuan/'.$finding->id.'/review', [
+            'lock_version' => $finding->lock_version, 'content_version' => $finding->content_version, 'submission_id' => $finding->current_submission_id,
+            'items' => [['recommendation_id' => $rec->id, 'recommended_status' => 'SS', 'reviewed_amount' => $rec->kind === 'financial' ? $amount : null, 'review_description' => 'Substance and evidence examined']],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        return $finding->fresh();
+    }
+
+    private function finalize(Finding $finding): Finding
+    {
+        $this->post('/temuan/'.$finding->id.'/finalize', $this->decision($finding) + ['action' => 'approve', 'reason' => '', 'recommendation_ids' => []])->assertRedirect()->assertSessionHasNoErrors();
+
+        return $finding->fresh();
+    }
+
+    private function decision(Finding $f): array
+    {
+        return ['lock_version' => $f->lock_version, 'content_version' => $f->content_version, 'submission_id' => $f->current_submission_id, 'review_id' => $f->current_review_id];
+    }
+
+    public function test_recap_counts_current_status_and_baseline_not_recognized_amount(): void
+    {
+        $ss = $this->finalize($this->review($this->submit($this->createReport()->findings()->firstOrFail())));
+        $btl = $this->createReport()->findings()->firstOrFail();
+        $nonfinancial = $this->createReport(1, false)->findings()->firstOrFail();
+        DB::table('audit_reports')->whereIn('id', [$ss->audit_report_id, $btl->audit_report_id])->update(['audit_year' => 2025]);
+        $bss = $this->submit($this->createReport()->findings()->firstOrFail());
+        $rec = $bss->recommendations()->firstOrFail();
+        $this->post('/temuan/'.$bss->id.'/review', [
+            'lock_version' => $bss->lock_version, 'content_version' => $bss->content_version, 'submission_id' => $bss->current_submission_id,
+            'items' => [['recommendation_id' => $rec->id, 'recommended_status' => 'BSS', 'reviewed_amount' => '75000000', 'review_description' => 'Sebagian sesuai', 'improvement_guidance' => 'Lengkapi bukti']],
+        ])->assertSessionHasNoErrors();
+        $bss = $bss->fresh();
+        $this->post('/temuan/'.$bss->id.'/finalize', $this->decision($bss) + [
+            'action' => 'return_pic', 'reason' => 'Lengkapi bukti', 'recommendation_ids' => [$rec->id],
+        ])->assertSessionHasNoErrors();
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('analytics.totals.findings', 4)->where('analytics.totals.recommendations', 4)
+            ->where('analytics.totals.amount', '300000000.00')
+            ->where('analytics.totals.statuses.SS', ['count' => 1, 'amount' => '100000000.00'])
+            ->where('analytics.totals.statuses.BSS', ['count' => 1, 'amount' => '100000000.00'])
+            ->where('analytics.totals.statuses.BTL', ['count' => 2, 'amount' => '100000000.00'])
+            ->has('analytics.rows', 2));
+        $this->get('/dasbor?year=2025&source=BPK')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('analytics.totals.recommendations', 2)->where('analytics.totals.amount', '200000000.00'));
+        DB::table('findings')->where('id', $ss->id)->update(['current_finalization_id' => null]);
+        $this->get('/dasbor')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('analytics.totals.statuses.SS.count', 0)->where('analytics.totals.statuses.BTL.count', 3));
+    }
+
+    public function test_filters_and_options_never_expand_the_assignment_scope(): void
+    {
+        $report = $this->createReport();
+        $other = $this->createReport();
+        DB::table('findings')->where('audit_report_id', $other->id)->update(['audited_unit_id' => $this->otherUnit]);
+        DB::table('audit_reports')->where('id', $other->id)->update(['audit_year' => 2024, 'source' => 'APIP']);
+        DB::table('user_access_assignments')->where('user_id', $this->actor->id)
+            ->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->unit]);
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('analytics.totals.findings', 1)->has('filterOptions.units', 1)
+            ->where('filterOptions.units.0.id', $this->unit)->where('filterOptions.sources', ['BPK'])
+            ->where('filterOptions.years', []));
+        $this->get('/dasbor?unit='.$this->otherUnit)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('analytics.totals.findings', 0)->where('analytics.totals.amount', '0.00'));
+        DB::table('findings')->where('audit_report_id', $report->id)->update(['archived_at' => now()]);
+        $this->get('/dasbor')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('analytics.totals.recommendations', 0)->has('filterOptions.units', 0));
+    }
+}

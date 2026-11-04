@@ -1,154 +1,608 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import Page from '@/components/sip-tuntas/Page.vue';
-import DataTable from '@/components/sip-tuntas/DataTable.vue';
-import ContentSection from '@/components/sip-tuntas/ContentSection.vue';
-import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
-import StatItem from '@/components/sip-tuntas/StatItem.vue';
+import { computed, ref, watch } from 'vue';
+import { Link, router } from '@inertiajs/vue3';
+import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
+import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
+import DashboardStatusWidget from '@/components/sip-tuntas/DashboardStatusWidget.vue';
 import { money, useAccess } from '@/composables/useAccess';
-withDefaults(
+
+type Status = 'SS' | 'BSS' | 'BTL';
+type Recap = {
+    findings: number;
+    recommendations: number;
+    amount: string;
+    statuses: Record<Status, { count: number; amount: string }>;
+};
+const props = withDefaults(
     defineProps<{
         accessPending?: boolean;
-        summary?: {
-            reports: number;
-            findings: number;
-            completed: number;
-            pending: number;
-            recognized: string | null;
-            remaining: string | null;
-            unfinalized: number;
+        analytics?: {
+            rows: (Recap & { year: number | null })[];
+            totals: Recap;
         };
-        sources?: { source: string; count: number }[];
-        recentFindings?: {
-            id: number;
-            title: string;
-            business_status: string;
-            report_title: string;
-            source: string;
-            unit_name: string;
-        }[];
+        filters?: { year: string; source: string; unit: string };
+        filterOptions?: {
+            years: number[];
+            sources: string[];
+            units: { id: number; name: string }[];
+        };
     }>(),
-    { accessPending: false, sources: () => [], recentFindings: () => [] },
+    { accessPending: false },
 );
 const { can } = useAccess();
+const selection = ref({ year: '', source: '', unit: '', ...props.filters });
+watch(
+    () => props.filters,
+    (value) => {
+        selection.value = { year: '', source: '', unit: '', ...value };
+    },
+);
+const busy = ref(false);
+const filterError = ref('');
+const statuses: Status[] = ['SS', 'BSS', 'BTL'];
+const labels = {
+    SS: 'Sesuai Saran',
+    BSS: 'Belum Sesuai Saran',
+    BTL: 'Belum Ditindaklanjuti',
+};
+const total = computed(() => props.analytics?.totals.recommendations ?? 0);
+const percentage = (count: number) =>
+    new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(
+        total.value ? (count / total.value) * 100 : 0,
+    );
+function apply(reset = false) {
+    filterError.value = '';
+    if (reset) selection.value = { year: '', source: '', unit: '' };
+    router.get('/dasbor', selection.value, {
+        preserveState: true,
+        preserveScroll: true,
+        onStart: () => {
+            busy.value = true;
+        },
+        onFinish: () => {
+            busy.value = false;
+        },
+        onError: () => {
+            filterError.value =
+                'Filter tidak dapat diterapkan. Periksa pilihan Anda lalu coba kembali.';
+        },
+    });
+}
 </script>
+
 <template>
-    <Page
-        :title="
-            accessPending
-                ? 'Dashboard akun'
-                : summary
-                  ? 'Dashboard tindak lanjut'
-                  : 'Dashboard administrasi'
-        "
-        description="Ringkasan data sesuai permission dan cakupan penugasan Anda."
-        ><template #actions
-            ><ActionButton variant="primary" as-child v-if="can('reports.view')"
-                ><Link href="/laporan"
-                    >Buka laporan pemeriksaan</Link
-                ></ActionButton
-            ></template
-        ><ContentSection
-            v-if="accessPending"
-            title="Penugasan akses belum tersedia"
-        >
-            <p class="sip-tuntas-muted">
-                Akun Anda berhasil masuk. Pengelola akses perlu menetapkan peran
-                dan cakupan penugasan aktif sebelum Anda dapat menggunakan
-                laporan, temuan, atau menu kerja lainnya.
-            </p>
-            <p class="sip-tuntas-muted mt-2">
-                Hubungi pengelola akses untuk mengaktifkan penugasan akun Anda.
-            </p> </ContentSection
-        ><template v-if="summary"
-            ><div class="sip-tuntas-stats">
-                <StatItem label="Laporan terlihat" :value="summary.reports" />
-                <StatItem label="Temuan" :value="summary.findings" />
-                <StatItem label="Temuan final SS" :value="summary.completed" />
-                <StatItem label="Masih dipantau" :value="summary.pending" />
-            </div>
-            <ContentSection title="Posisi nilai keuangan">
-                <dl class="sip-tuntas-definition">
-                    <div>
-                        <dt>Nilai diakui final berlaku</dt>
-                        <dd>{{ money(summary.recognized) }}</dd>
-                    </div>
-                    <div>
-                        <dt>Sisa dari penilaian final berlaku</dt>
-                        <dd>{{ money(summary.remaining) }}</dd>
-                    </div>
-                    <div>
-                        <dt>Temuan belum mempunyai final berlaku</dt>
-                        <dd>{{ summary.unfinalized }} temuan</dd>
-                    </div>
-                </dl>
-                <p class="sip-tuntas-muted mt-4">
-                    Nominal pengajuan dan review belum menjadi pengakuan final.
-                    Bagian yang belum final tidak dianggap selesai atau bersisa
-                    nol.
-                </p>
-            </ContentSection></template
-        >
-        <ContentSection v-if="sources.length" title="Temuan menurut sumber">
-            <div class="sip-tuntas-actions">
-                <ActionButton
-                    variant="secondary"
-                    as-child
-                    v-for="item in sources"
-                    :key="item.source"
-                    ><Link :href="'/laporan?source=' + item.source"
-                        >{{ item.source }} · {{ item.count }} temuan</Link
-                    ></ActionButton
-                >
-            </div>
-        </ContentSection>
-        <ContentSection
-            v-if="can('findings.view')"
-            title="Temuan terbaru dalam cakupan Anda"
-        >
-            <DataTable
-                caption="Temuan terbaru dalam cakupan Anda"
-                :column-count="4"
-                :empty="recentFindings.length === 0"
-                empty-text="Belum ada temuan yang dapat ditampilkan dalam cakupan Anda."
-                ><template #header>
-                    <th scope="col">Temuan dan laporan</th>
-                    <th scope="col">Sumber</th>
-                    <th scope="col">Unit diperiksa</th>
-                    <th scope="col">Status Rekomendasi</th>
-                </template>
-                <tr v-for="item in recentFindings" :key="item.id">
-                    <td>
-                        <Link
-                            class="sip-tuntas-link"
-                            :href="'/temuan/' + item.id"
-                            >{{ item.title }}</Link
-                        >
-                        <p class="sip-tuntas-muted mt-1">
-                            {{ item.report_title }}
-                        </p>
-                    </td>
-                    <td>{{ item.source }}</td>
-                    <td>{{ item.unit_name }}</td>
-                    <td>
-                        <span
-                            class="sip-tuntas-badge"
-                            :data-status="item.business_status"
-                            >{{ item.business_status }}</span
-                        >
-                    </td>
-                </tr>
-            </DataTable>
-        </ContentSection>
-        <ContentSection
-            v-if="!accessPending && !can('findings.view')"
-            title="Ruang kerja Anda"
-        >
-            <p class="sip-tuntas-muted">
-                Gunakan menu yang tersedia untuk mengelola akun, master
-                organisasi, atau konfigurasi sesuai kewenangan Anda.
-            </p>
-        </ContentSection></Page
+    <ReportPage
+        title="Dashboard Tindak Lanjut"
+        eyebrow=""
+        description="Komposisi saran dan posisi nilai pemeriksaan dalam cakupan Anda."
+        hide-context
     >
+        <template #actions>
+            <ActionButton
+                v-if="can('reports.view')"
+                as-child
+                variant="secondary"
+                ><Link href="/laporan">Daftar laporan</Link></ActionButton
+            >
+        </template>
+        <section v-if="accessPending" class="dashboard-panel dashboard-empty">
+            <h2>Penugasan akses belum tersedia</h2>
+            <p>
+                Hubungi pengelola akses untuk menetapkan peran dan cakupan
+                penugasan akun Anda.
+            </p>
+        </section>
+        <template v-else-if="analytics && filterOptions">
+            <form
+                class="dashboard-filters dashboard-panel"
+                @submit.prevent="apply()"
+                :aria-busy="busy"
+            >
+                <div>
+                    <label for="dashboard-year">Tahun audit</label
+                    ><FormSelect id="dashboard-year" v-model="selection.year"
+                        ><option value="">Semua tahun</option>
+                        <option
+                            v-for="year in filterOptions.years"
+                            :key="year"
+                            :value="String(year)"
+                        >
+                            {{ year }}
+                        </option></FormSelect
+                    >
+                </div>
+                <div>
+                    <label for="dashboard-source">Sumber</label
+                    ><FormSelect
+                        id="dashboard-source"
+                        v-model="selection.source"
+                        ><option value="">Semua sumber</option>
+                        <option
+                            v-for="source in filterOptions.sources"
+                            :key="source"
+                            :value="source"
+                        >
+                            {{ source }}
+                        </option></FormSelect
+                    >
+                </div>
+                <div>
+                    <label for="dashboard-unit">Unit diperiksa</label
+                    ><FormSelect id="dashboard-unit" v-model="selection.unit"
+                        ><option value="">Semua unit dalam cakupan</option>
+                        <option
+                            v-for="unit in filterOptions.units"
+                            :key="unit.id"
+                            :value="String(unit.id)"
+                        >
+                            {{ unit.name }}
+                        </option></FormSelect
+                    >
+                </div>
+                <div class="dashboard-filter-actions">
+                    <ActionButton
+                        type="submit"
+                        variant="primary"
+                        :disabled="busy"
+                        >{{ busy ? 'Memuat…' : 'Terapkan' }}</ActionButton
+                    ><ActionButton
+                        type="button"
+                        variant="secondary"
+                        :disabled="busy"
+                        @click="apply(true)"
+                        >Reset</ActionButton
+                    >
+                </div>
+            </form>
+            <p v-if="filterError" class="sip-tuntas-notice danger" role="alert">
+                {{ filterError }}
+            </p>
+            <p class="dashboard-scope" role="status">
+                {{
+                    busy
+                        ? 'Memperbarui rekapitulasi…'
+                        : 'Seluruh widget mengikuti filter dan cakupan akses Anda.'
+                }}
+            </p>
+            <dl class="dashboard-summary" aria-label="Ringkasan sesuai filter">
+                <div>
+                    <dt>Total temuan</dt>
+                    <dd>{{ analytics.totals.findings }}</dd>
+                    <small>Dalam cakupan terpilih</small>
+                </div>
+                <div>
+                    <dt>Total saran</dt>
+                    <dd>{{ total }}</dd>
+                    <small>Keuangan dan nonkeuangan</small>
+                </div>
+                <div>
+                    <dt>Nilai saran</dt>
+                    <dd class="dashboard-summary-money">
+                        {{ money(analytics.totals.amount) }}
+                    </dd>
+                    <small>Nilai acuan berlaku</small>
+                </div>
+                <div class="dashboard-summary-completed">
+                    <dt>Saran sesuai (SS)</dt>
+                    <dd>
+                        {{ percentage(analytics.totals.statuses.SS.count)
+                        }}<span>%</span>
+                    </dd>
+                    <small
+                        >{{ analytics.totals.statuses.SS.count }} dari
+                        {{ total }} saran</small
+                    >
+                </div>
+            </dl>
+            <div class="dashboard-charts" :aria-busy="busy">
+                <DashboardStatusWidget
+                    title="Persentase saran per status"
+                    mode="count"
+                    :items="statuses.map((s) => analytics!.totals.statuses[s])"
+                />
+                <DashboardStatusWidget
+                    title="Nilai saran per status"
+                    mode="amount"
+                    :items="statuses.map((s) => analytics!.totals.statuses[s])"
+                />
+            </div>
+            <section class="dashboard-panel dashboard-recap">
+                <header>
+                    <div>
+                        <h2>Pemantauan tindak lanjut hasil pengawasan</h2>
+                    </div>
+                    <span class="dashboard-unit-label"
+                        >{{ analytics.totals.findings }} temuan</span
+                    >
+                </header>
+                <div
+                    class="dashboard-table-scroll"
+                    tabindex="0"
+                    role="region"
+                    aria-label="Rekapitulasi per tahun audit, gulir untuk melihat seluruh kolom"
+                >
+                    <table>
+                        <caption class="sr-only">
+                            Jumlah temuan, saran, dan nilai saran per tahun
+                            audit dan status
+                        </caption>
+                        <thead>
+                            <tr>
+                                <th rowspan="2" scope="col">No.</th>
+                                <th rowspan="2" scope="col">Tahun audit</th>
+                                <th rowspan="2" scope="col">
+                                    Jumlah<br />temuan
+                                </th>
+                                <th rowspan="2" scope="col">
+                                    Jumlah<br />saran
+                                </th>
+                                <th rowspan="2" scope="col">
+                                    Nilai saran (Rp)
+                                </th>
+                                <th
+                                    v-for="status in statuses"
+                                    :key="status"
+                                    colspan="2"
+                                    scope="colgroup"
+                                    :data-status="status"
+                                >
+                                    {{ labels[status] }}
+                                    <span>{{ status }}</span>
+                                </th>
+                            </tr>
+                            <tr>
+                                <template
+                                    v-for="status in statuses"
+                                    :key="status"
+                                    ><th scope="col">Jumlah</th>
+                                    <th scope="col">Nilai (Rp)</th></template
+                                >
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="(row, index) in analytics.rows"
+                                :key="row.year ?? 'unknown'"
+                            >
+                                <td>{{ index + 1 }}</td>
+                                <th scope="row">
+                                    {{ row.year ?? 'Belum diisi' }}
+                                </th>
+                                <td>{{ row.findings }}</td>
+                                <td>{{ row.recommendations }}</td>
+                                <td>
+                                    {{
+                                        money(row.amount).replace(/^Rp\s*/, '')
+                                    }}
+                                </td>
+                                <template
+                                    v-for="status in statuses"
+                                    :key="status"
+                                    ><td>{{ row.statuses[status].count }}</td>
+                                    <td>
+                                        {{
+                                            money(
+                                                row.statuses[status].amount,
+                                            ).replace(/^Rp\s*/, '')
+                                        }}
+                                    </td></template
+                                >
+                            </tr>
+                            <tr v-if="!analytics.rows.length">
+                                <td colspan="11" class="dashboard-empty">
+                                    Tidak ada temuan dalam filter ini. Ubah
+                                    filter untuk menampilkan rekapitulasi.
+                                </td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="2" scope="row">Jumlah</th>
+                                <td>{{ analytics.totals.findings }}</td>
+                                <td>{{ total }}</td>
+                                <td>
+                                    {{
+                                        money(analytics.totals.amount).replace(
+                                            /^Rp\s*/,
+                                            '',
+                                        )
+                                    }}
+                                </td>
+                                <template
+                                    v-for="status in statuses"
+                                    :key="status"
+                                    ><td>
+                                        {{
+                                            analytics.totals.statuses[status]
+                                                .count
+                                        }}
+                                    </td>
+                                    <td>
+                                        {{
+                                            money(
+                                                analytics.totals.statuses[
+                                                    status
+                                                ].amount,
+                                            ).replace(/^Rp\s*/, '')
+                                        }}
+                                    </td></template
+                                >
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <p class="dashboard-note">
+                    Status mengikuti keputusan final aktif; saran tanpa
+                    keputusan final dihitung sebagai BTL. Nilai adalah nilai
+                    acuan saran keuangan, bukan nilai pengembalian yang diakui.
+                    Saran nonkeuangan tetap dihitung dalam jumlah. Tahun audit
+                    yang belum dicatat ditampilkan terpisah.
+                </p>
+            </section>
+        </template>
+        <section v-else class="dashboard-panel dashboard-empty">
+            <h2>Ruang kerja Anda</h2>
+            <p>
+                Gunakan menu yang tersedia sesuai peran dan penugasan akun Anda.
+            </p>
+        </section>
+    </ReportPage>
 </template>
+
+<style scoped>
+.dashboard-panel {
+    border: 1px solid var(--border);
+    border-radius: 0.875rem;
+    background: var(--card);
+    padding: 1.375rem;
+    min-width: 0;
+}
+.dashboard-filters {
+    display: grid;
+    grid-template-columns: minmax(13rem, 1fr) minmax(13rem, 1fr) minmax(
+            16rem,
+            1.5fr
+        ) auto;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.75rem 1rem;
+}
+.dashboard-filters > div:not(.dashboard-filter-actions) {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+}
+.dashboard-filters label {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+.dashboard-filters :deep([role='combobox']) {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    border-color: transparent;
+    background: var(--background);
+    box-shadow: none;
+    font-size: 0.8125rem;
+}
+.dashboard-filter-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+.dashboard-filter-actions :deep(button) {
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.8125rem;
+}
+.dashboard-scope {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    margin: 0.625rem 0 1.25rem;
+}
+.dashboard-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.5fr 1fr;
+    gap: 0.875rem;
+    margin-bottom: 1.25rem;
+}
+.dashboard-summary > div {
+    min-width: 0;
+    padding: 1.125rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--card);
+}
+.dashboard-summary dt {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+}
+.dashboard-summary dd {
+    font-size: 1.875rem;
+    line-height: 1.2;
+    font-weight: 550;
+    letter-spacing: -0.04em;
+    margin: 0.625rem 0 0.375rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.dashboard-summary small {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+.dashboard-summary .dashboard-summary-money {
+    font-size: 1.5rem;
+    min-height: 2.25rem;
+    display: flex;
+    align-items: center;
+}
+.dashboard-summary-completed {
+    background: color-mix(in srgb, var(--primary) 6%, var(--card)) !important;
+}
+.dashboard-summary-completed dd {
+    color: var(--primary);
+}
+.dashboard-summary-completed dd span {
+    font-size: 1rem;
+    margin-left: 0.125rem;
+}
+.dashboard-charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    margin-bottom: 1.75rem;
+}
+.dashboard-panel header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 1rem;
+    margin-bottom: 1.125rem;
+}
+.dashboard-panel h2 {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.5;
+}
+.dashboard-unit-label {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    padding-top: 0.2rem;
+}
+.dashboard-table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    scrollbar-color: var(--border) transparent;
+    scrollbar-width: thin;
+}
+.dashboard-table-scroll:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+th,
+td {
+    padding: 0.9rem 0.875rem;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+}
+thead th {
+    background: var(--background);
+    font-weight: 550;
+    text-align: center;
+}
+thead th[colspan] {
+    border-left: 1px solid var(--border);
+}
+thead th span {
+    display: inline-block;
+    margin-left: 0.375rem;
+    color: var(--muted-foreground);
+}
+tbody th {
+    text-align: left;
+    font-weight: 550;
+}
+tbody tr {
+    transition: background 150ms ease;
+}
+tbody tr:hover {
+    background: var(--muted);
+}
+tfoot {
+    background: var(--muted);
+    font-weight: 600;
+}
+tfoot th {
+    text-align: left;
+}
+tfoot td,
+tfoot th {
+    border-bottom: 0;
+}
+.dashboard-note {
+    margin-top: 1rem;
+    font-size: 0.75rem;
+    line-height: 1.8;
+    color: var(--muted-foreground);
+    max-width: 85rem;
+}
+.dashboard-empty {
+    padding-block: 3rem;
+    text-align: center;
+    color: var(--muted-foreground);
+}
+@media (max-width: 75rem) {
+    .dashboard-filters {
+        grid-template-columns: 1fr 1fr;
+    }
+    .dashboard-filters > div:not(.dashboard-filter-actions) {
+        display: block;
+    }
+    .dashboard-filters label {
+        display: block;
+        margin-bottom: 0.375rem;
+    }
+    .dashboard-filter-actions {
+        align-self: end;
+    }
+    .dashboard-charts {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 42rem) {
+    .dashboard-panel {
+        padding: 1rem;
+    }
+    .dashboard-filters {
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+    }
+    .dashboard-filters > div:nth-child(3) {
+        grid-column: 1 / -1;
+    }
+    .dashboard-filter-actions {
+        grid-column: 1 / -1;
+    }
+    .dashboard-filter-actions > * {
+        flex: 1;
+    }
+    .dashboard-summary {
+        grid-template-columns: 1fr 1fr;
+        gap: 0.625rem;
+    }
+    .dashboard-summary > div {
+        padding: 0.875rem;
+    }
+    .dashboard-summary dd {
+        font-size: 1.5rem;
+    }
+    .dashboard-summary .dashboard-summary-money {
+        font-size: 1.125rem;
+        min-height: 1.8rem;
+    }
+    .dashboard-summary small {
+        line-height: 1.5;
+        display: block;
+    }
+    .dashboard-panel header {
+        flex-wrap: wrap;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    tbody tr {
+        transition: none;
+    }
+}
+</style>

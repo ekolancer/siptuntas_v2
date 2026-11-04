@@ -110,7 +110,7 @@ const entries = [
     },
     {
         title: 'Log operasional',
-        href: '/operasional/logs',
+        href: '/operasional/log',
         icon: FileText,
         permission: 'system_logs.view',
     },
@@ -120,7 +120,7 @@ const navigationGroups = [
     { label: 'Pengawasan', paths: ['/laporan'] },
     { label: 'Data master', paths: ['/administrasi/organizations', '/administrasi/employees', '/administrasi/trainings'] },
     { label: 'Konten dan persuratan', paths: ['/konten/news', '/konten/documents', '/konten/correspondence', '/konten/dispositions'] },
-    { label: 'Administrasi sistem', paths: ['/administrasi/users', '/administrasi/roles', '/operasional/audit', '/operasional', '/operasional/logs', '/pengaturan/aplikasi'] },
+    { label: 'Administrasi sistem', paths: ['/administrasi/users', '/administrasi/roles', '/operasional/audit', '/operasional', '/operasional/log', '/pengaturan/aplikasi'] },
 ];
 const visibleNavigationGroups = computed(() => {
     const available: NavItem[] = entries.filter((e) => !e.permission || can(e.permission));

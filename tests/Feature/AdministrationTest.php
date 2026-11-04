@@ -55,16 +55,16 @@ class AdministrationTest extends TestCase
     public function test_user_without_permission_cannot_create_role_even_with_global_scope(): void
     {
         $actor = $this->actor(['roles.view'], 'Sysadmin');
-        $this->actingAs($actor)->post('/admin/roles', ['code' => 'unauthorized', 'name' => 'Unauthorized', 'is_active' => true])->assertForbidden();
+        $this->actingAs($actor)->post('/administrasi/roles', ['code' => 'unauthorized', 'name' => 'Unauthorized', 'is_active' => true])->assertForbidden();
         $this->assertDatabaseMissing('roles', ['code' => 'unauthorized']);
     }
 
     public function test_create_account_requires_employee_and_hashes_password(): void
     {
         $actor = $this->actor(['users.manage', 'users.view']);
-        $this->actingAs($actor)->post('/admin/users', ['name' => 'Account', 'email' => 'account@example.test', 'username' => 'account', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertSessionHasErrors('employee_id');
+        $this->actingAs($actor)->post('/administrasi/users', ['name' => 'Account', 'email' => 'account@example.test', 'username' => 'account', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertSessionHasErrors('employee_id');
         $employee = DB::table('employees')->insertGetId(['organizational_unit_id' => $this->unit, 'name' => 'Account employee', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
-        $this->post('/admin/users', ['employee_id' => $employee, 'name' => 'Account', 'email' => 'account@example.test', 'username' => 'account', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertRedirect();
+        $this->post('/administrasi/users', ['employee_id' => $employee, 'name' => 'Account', 'email' => 'account@example.test', 'username' => 'account', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertRedirect();
         $user = DB::table('users')->where('email', 'account@example.test')->first();
         $this->assertTrue(Hash::check('Synthetic-password-42', $user->password));
         $this->assertStringNotContainsString('Synthetic-password-42', json_encode(DB::table('audit_logs')->get()));
@@ -73,7 +73,7 @@ class AdministrationTest extends TestCase
     public function test_last_effective_access_manager_cannot_be_disabled_after_renaming(): void
     {
         $actor = $this->actor(['users.manage', 'users.view', 'roles.manage', 'access_assignments.manage'], 'Renamed role');
-        $this->actingAs($actor)->put('/admin/users/'.$actor->id, ['employee_id' => $actor->employee_id, 'name' => $actor->name, 'email' => $actor->email, 'username' => 'manager', 'is_active' => false, 'reason' => 'Attempt to deactivate manager'])->assertStatus(422);
+        $this->actingAs($actor)->put('/administrasi/pengguna/'.$actor->id, ['employee_id' => $actor->employee_id, 'name' => $actor->name, 'email' => $actor->email, 'username' => 'manager', 'is_active' => false, 'reason' => 'Attempt to deactivate manager'])->assertStatus(422);
         $this->assertDatabaseHas('users', ['id' => $actor->id, 'is_active' => true]);
     }
 
@@ -81,6 +81,6 @@ class AdministrationTest extends TestCase
     {
         $actor = $this->actor(['settings.smtp.manage']);
         app(SettingsService::class)->put('smtp.password', 'fixture-hidden', null, true);
-        $this->actingAs($actor)->get('/platform/settings')->assertOk()->assertDontSee('fixture-hidden');
+        $this->actingAs($actor)->get('/pengaturan/aplikasi')->assertOk()->assertDontSee('fixture-hidden');
     }
 }

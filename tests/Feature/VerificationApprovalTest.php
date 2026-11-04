@@ -230,7 +230,7 @@ class VerificationApprovalTest extends TestCase
         $this->get('/laporan/'.$f->audit_report_id)->assertInertia(fn (AssertableInertia $page) => $page
             ->where('report.findings.0.business_status', 'BSS')->where('financialSummary.recognized', '75000000.00')->where('financialSummary.remaining', '25000000.00'));
         $this->get('/dasbor')->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('recentFindings.0.business_status', 'BSS')->where('summary.recognized', '75000000.00')->where('summary.remaining', '25000000.00')->where('summary.completed', 0));
+            ->where('analytics.totals.statuses.BSS.count', 1)->where('analytics.totals.statuses.BSS.amount', '100000000.00')->where('analytics.totals.statuses.SS.count', 0));
         $csv = $this->exportRow();
         $this->assertSame('BSS', $csv['Status Rekomendasi']);
         $this->assertSame('75000000.00', $csv['Nilai diakui final']);
@@ -243,7 +243,7 @@ class VerificationApprovalTest extends TestCase
         $this->get('/laporan/'.$f->audit_report_id)->assertInertia(fn (AssertableInertia $page) => $page
             ->where('report.findings.0.business_status', 'BTL')->where('financialSummary.recognized', '0.00')->where('financialSummary.unfinalized', 1));
         $this->get('/dasbor')->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('recentFindings.0.business_status', 'BTL')->where('summary.recognized', '0.00')->where('summary.unfinalized', 1));
+            ->where('analytics.totals.statuses.BTL.count', 1)->where('analytics.totals.statuses.BTL.amount', '100000000.00')->where('analytics.totals.statuses.BSS.count', 0));
         $csv = $this->exportRow();
         $this->assertSame('BTL', $csv['Status Rekomendasi']);
         $this->assertSame('Belum final', $csv['Nilai diakui final']);

@@ -41,7 +41,7 @@ onUnmounted(() => {
                 :style="hideContext ? { paddingTop: 0 } : undefined"
             >
                 <div class="report-title-block">
-                    <p class="report-kicker">{{ eyebrow }}</p>
+                    <p v-if="eyebrow" class="report-kicker">{{ eyebrow }}</p>
                     <h1>{{ title }}</h1>
                     <p v-if="description" class="report-description">
                         {{ description }}
