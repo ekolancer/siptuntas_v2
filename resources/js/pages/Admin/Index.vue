@@ -7,6 +7,8 @@ import { router, useForm, useHttp } from '@inertiajs/vue3';
 import Page from '@/components/sip-tuntas/Page.vue';
 import FormField from '@/components/sip-tuntas/FormField.vue';
 import ModalDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
+import { auditModules } from '@/lib/auditPresentation';
+import AuditTrailTable from '@/components/sip-tuntas/AuditTrailTable.vue';
 import DataTable from '@/components/sip-tuntas/DataTable.vue';
 import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
 import AdminRowActions from '@/components/sip-tuntas/AdminRowActions.vue';
@@ -656,7 +658,7 @@ function handleRecordAction(key: string, row: Row) {
                       ? 'Kelola identitas masuk, status akun, dan cakupan akses pengguna.'
                       : isRoleDirectory
                         ? 'Atur role dan permission yang menentukan tindakan di dalam SIP-TUNTAS.'
-                        : 'Kelola data sesuai permission dan cakupan penugasan Anda.'
+                        : resource === 'audit_logs' ? 'Telusuri aktivitas, alasan tindakan, dan perubahan data yang tercatat.' : 'Kelola data sesuai permission dan cakupan penugasan Anda.'
         "
         :errors="form.errors"
         ><template #actions
@@ -757,6 +759,7 @@ function handleRecordAction(key: string, row: Row) {
                 v-if="!isRoleDirectory"
                 class="sip-tuntas-actions mb-5"
                 :class="{
+                    'audit-toolbar': resource === 'audit_logs',
                     'organization-search': isOrganizationDirectory,
                     'admin-custom-search':
                         isEmployeeDirectory ||
@@ -806,7 +809,7 @@ function handleRecordAction(key: string, row: Row) {
                 <template
                     v-if="['audit_logs', 'system_logs'].includes(resource)"
                     ><FormField
-                        v-for="key in Object.keys(auditFilters)"
+                        v-for="key in resource === 'audit_logs' ? ['from', 'to', 'result'] : Object.keys(auditFilters)"
                         :key="key"
                         :id="'audit-filter-' + key"
                         :label="auditLabels[key] ?? key"
@@ -827,7 +830,15 @@ function handleRecordAction(key: string, row: Row) {
                             :type="
                                 ['from', 'to'].includes(key) ? 'date' : 'text'
                             " /></FormField></template
-                ><template v-if="isUserDirectory">
+                >
+                <details v-if="resource === 'audit_logs'" class="audit-advanced-filters" :open="['action', 'module', 'actor', 'request_id'].some(key => Boolean(auditFilters[key]))">
+                    <summary>Filter lanjutan · aktivitas, modul, pelaku, dan ID permintaan</summary>
+                    <div><FormField v-for="key in ['action', 'module', 'actor', 'request_id']" :key="key" :id="'audit-filter-' + key" :label="auditLabels[key] ?? key" v-slot="{ controlAttrs }">
+                        <FormSelect v-if="key === 'module'" v-bind="controlAttrs" v-model="auditFilters[key]"><option value="">Semua modul</option><option v-for="key in ['users', 'roles', 'access_assignments', 'organizations', 'employees', 'trainings', 'reports', 'findings', 'evidence', 'news', 'documents', 'correspondence', 'dispositions', 'audit_logs', 'system_logs', 'settings', 'auth', 'http', 'smtp', 'retention']" :key="key" :value="key">{{ auditModules[key] }}</option></FormSelect>
+                        <FormInput v-else v-bind="controlAttrs" v-model="auditFilters[key]" :placeholder="key === 'action' ? 'Contoh: users.updated' : undefined" />
+                    </FormField></div>
+                </details>
+                <template v-if="isUserDirectory">
                     <FormField
                         id="account-role-filter"
                         label="Role"
@@ -1264,8 +1275,10 @@ function handleRecordAction(key: string, row: Row) {
                 </article>
                 <p v-if="!records.data.length" class="sip-tuntas-empty">{{ search.trim() ? 'Tidak ada hasil yang sesuai. Coba kata kunci lain atau kosongkan pencarian.' : `Belum ada ${resourceName} yang tercatat.` }}</p>
             </div>
+            <AuditTrailTable v-if="resource === 'audit_logs'" :records="records.data" :total="records.total" :from="records.from" :to="records.to" />
             <DataTable
                 v-if="
+                    resource !== 'audit_logs' &&
                     !isContentRegister &&
                     !isEmployeeDirectory &&
                     !isTrainingRegister &&
@@ -2079,6 +2092,13 @@ function handleRecordAction(key: string, row: Row) {
 </template>
 
 <style scoped>
+.audit-toolbar { display: grid; grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(140px, 1fr)) auto; align-items: end; gap: 1rem; }
+.audit-advanced-filters { grid-column: 1 / -1; grid-row: 2; padding: 0.9rem 0 0; border-top: 1px solid var(--border); }
+.audit-advanced-filters summary { cursor: pointer; font-size: 0.75rem; color: var(--muted-foreground); }
+.audit-advanced-filters > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+@media (max-width: 1199px) { .audit-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .audit-advanced-filters { grid-row: auto; } .audit-advanced-filters > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .audit-toolbar, .audit-advanced-filters > div { grid-template-columns: minmax(0, 1fr); } }
+
 .record-detail-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
 .record-detail-facts > div { min-width: 0; padding: 1rem 0; border-bottom: 1px solid var(--border); }
 .record-detail-facts > div:first-child { grid-column: 1 / -1; padding-top: 0; }

@@ -118,3 +118,12 @@ ModalDialog lama dan layout AppHeader alternatif tidak dipakai oleh layout aplik
 Verifikasi browser: role detail pada 1440px/390px, drawer 390px (x=8, lebar=320, tinggi=828 pada viewport 844), pencarian tanpa hasil, filter role, panah dan Enter, kalender dalam editor diklat, penggantian bulan ke Februari, pemilihan 14 Februari 2026 mengisi 2026-02-14. Draf dibatalkan tanpa penyimpanan. Viewport dikembalikan setelah pemeriksaan. Pemeriksaan tema pada tugas ini memakai tema gelap sesi pengguna; pengujian terang pada detail akun tercatat dalam pekerjaan sebelumnya.
 
 Pemeriksaan akhir: build client/SSR, vue-tsc, lint file berubah, dan git diff --check lulus. AdministrationSmokeTest: 7 tes lulus, 99 assertion. Tidak ada perubahan source pada Reports, Findings, atau Dashboard; varian komponen bersama tetap mempertahankan tampilan lama pada halaman yang dikecualikan.
+
+
+### Redesign tabel audit aktivitas dan format human readable
+
+Tabel audit memakai AuditTrailTable khusus pada resource audit_logs: waktu WIB, nama pelaku dari actor_snapshot historis, aktivitas berbahasa Indonesia, ringkasan field/alasan, objek terkait, hasil, dan tombol detail. Data snapshot dan query akses server tidak diubah. ID objek tetap menjadi referensi jika nama objek tidak disimpan dalam catatan.
+
+AuditValue memformat JSON snapshot menjadi rincian berlabel, daftar permission, nilai status/cakupan, tanggal, dan penanda data yang disamarkan. Detail memisahkan pelaku/waktu, alasan, data yang dicatat, serta informasi teknis dan konteks akses dalam disclosure. Tidak menyatakan field sebagai delta atau mengarang nilai sebelum perubahan: beberapa event menyimpan seluruh nilai input, tanpa before/after. Filter utama dirapikan dan filter lanjutan dapat dibuka; nilai query tetap memakai kode server asli.
+
+Pemeriksaan: 18 assertion formatter dari source TypeScript aktual lulus (snapshot pelaku, fallback, label aktivitas, hasil, redaksi, boolean, permission, kode HTTP, WIB dengan/tanpa offset, JSON bertingkat dan malformed). Build client/SSR, pemeriksaan tipe, lint file terkait, dan diff whitespace lulus. Browser memverifikasi aktivitas users.updated aktual, alasan dan isi data, disclosure kewenangan, pencarian tanpa hasil dan pengembalian hasil. Pada viewport 390px, lebar halaman 390px, area tabel 322px dan tabel 1040px bergulir di dalam area; detail juga diperiksa pada ponsel. Viewport dikembalikan. Tidak ada penyimpanan data bisnis/akses melalui browser; halaman laporan, temuan, dan dashboard tidak diubah.
