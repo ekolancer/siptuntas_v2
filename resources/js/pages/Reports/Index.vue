@@ -142,8 +142,7 @@ function submit() {
 </script>
 <template>
     <ReportPage
-        title="Laporan pemeriksaan"
-        eyebrow="Register pemeriksaan"
+        title="Daftar Laporan dan Temuan"
         description="Telusuri hasil pemeriksaan, pantau temuan, dan kelola tindak lanjut dalam cakupan Anda."
         :errors="form.errors"
         hide-context
@@ -304,11 +303,7 @@ function submit() {
         >
             <div class="report-register-heading">
                 <div>
-                    <p class="report-kicker">Dokumen pengawasan</p>
-                    <h2>Register laporan</h2>
-                    <p class="sip-tuntas-muted">
-                        Telusuri pemeriksaan dan lanjutkan penanganan temuan.
-                    </p>
+                    <h2>Daftar Laporan</h2>
                 </div>
                 <div class="sip-tuntas-actions report-register-actions">
                     <button

@@ -259,8 +259,7 @@ const settingsPermissions = [
                 </Link>
             </div>
             <div v-if="!compact" class="workspace-sidebar-section-label">
-                <span>Ruang kerja</span
-                ><span>{{ visibleNavigationGroups.length }} grup menu</span>
+                <span>Ruang kerja</span>
             </div>
         </SidebarHeader>
         <SidebarContent class="workspace-sidebar-content">

@@ -8,11 +8,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { AtSign, KeyRound } from '@lucide/vue';
 
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
 defineOptions({
+    inheritAttrs: false,
     layout: {
         title: 'Masuk ke SIP-TUNTAS',
         description: 'Gunakan akun pegawai yang telah diberikan akses.',
@@ -28,10 +30,7 @@ defineProps<{
 <template>
     <Head title="Masuk" />
 
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
+    <div v-if="status" class="login-status" role="status" aria-live="polite">
         {{ status }}
     </div>
 
@@ -39,54 +38,71 @@ defineProps<{
         v-bind="store.form()"
         :reset-on-success="['password']"
         v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
+        class="login-form"
     >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Email atau username</Label>
-                <Input
-                    id="email"
-                    type="text"
-                    name="email"
-                    required
-                    v-focus
-                    autocomplete="username"
-                    placeholder="Email atau username"
-                />
-                <InputError :message="errors.email" />
+        <div class="login-fields">
+            <div class="login-field">
+                <Label for="email" class="login-label"
+                    >Email atau username</Label
+                >
+                <div class="login-field-wrap">
+                    <AtSign :size="17" aria-hidden="true" />
+                    <Input
+                        id="email"
+                        type="text"
+                        name="email"
+                        required
+                        v-focus
+                        autocomplete="username"
+                        placeholder="Email atau username"
+                        class="login-input"
+                    />
+                </div>
+                <InputError :message="errors.email" class="login-form-error" />
             </div>
 
-            <div class="grid gap-2">
-                <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
+            <div class="login-field">
+                <div class="login-label-row">
+                    <Label for="password" class="login-label">Password</Label>
                     <TextLink
                         v-if="canResetPassword"
                         :href="request()"
-                        class="text-sm"
+                        class="login-link"
                     >
                         Lupa password?
                     </TextLink>
                 </div>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    required
-                    autocomplete="current-password"
-                    placeholder="Password"
+                <div class="login-field-wrap">
+                    <KeyRound :size="17" aria-hidden="true" />
+                    <PasswordInput
+                        id="password"
+                        name="password"
+                        required
+                        autocomplete="current-password"
+                        placeholder="Password"
+                        class="login-input"
+                    />
+                </div>
+                <InputError
+                    :message="errors.password"
+                    class="login-form-error"
                 />
-                <InputError :message="errors.password" />
             </div>
 
             <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" />
+                <Label for="remember" class="login-remember">
+                    <Checkbox
+                        id="remember"
+                        name="remember"
+                        class="login-checkbox"
+                    />
                     <span>Ingat saya</span>
                 </Label>
             </div>
 
             <Button
                 type="submit"
-                class="mt-4 w-full"
+                class="login-submit"
                 :disabled="processing"
                 data-test="login-button"
             >
