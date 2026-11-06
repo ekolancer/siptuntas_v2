@@ -8,6 +8,7 @@ use App\Services\AccessService;
 use App\Services\AuditService;
 use App\Services\CompletionStatementService;
 use App\Services\FindingWorkflow;
+use App\Services\PermanentDeletionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,6 +70,21 @@ class ReportController extends Controller
             'reports' => $reports, 'summary' => $summary, 'filters' => ['source' => $filter['source'] ?? '', 'q' => $filter['q'] ?? ''],
             'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get(),
         ]);
+    }
+
+    public function destroy(Request $request, AuditReport $report): RedirectResponse
+    {
+        $data = $request->validate(['reason' => 'required|string|min:5|max:2000', 'confirmation' => 'required|in:HAPUS', 'lock_version' => 'required|integer|min:0']);
+        try {
+            app(PermanentDeletionService::class)->report($request->user(), $report->id, (int) $data['lock_version'], $data['reason']);
+        } catch (QueryException $error) {
+            if (! in_array((string) $error->getCode(), ['23503', '23000', '40001', '40P01'], true)) {
+                throw $error;
+            }
+            throw ValidationException::withMessages(['reason' => 'Penghapusan dibatalkan karena relasi data berubah. Muat ulang halaman dan coba kembali.']);
+        }
+
+        return to_route('reports.index')->with('success', 'Laporan dan seluruh transaksi turunannya dihapus permanen.');
     }
 
     public function store(Request $request): RedirectResponse

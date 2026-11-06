@@ -221,7 +221,8 @@ class OperationsController extends Controller
 
     public function updateSettings(Request $request): RedirectResponse
     {
-        $v = $request->validate(['settings' => 'required|array', 'reason' => 'required|string|min:5|max:2000']);
+        $v = $request->validate(['settings' => 'required|array', 'reason' => 'nullable|string|max:2000']);
+        $v['reason'] ??= 'Pembaruan konfigurasi aplikasi.';
         $rules = ['site.name' => 'required|string|max:100', 'site.description' => 'nullable|string|max:2000', 'theme.primary_color' => 'required|regex:/^#[0-9a-fA-F]{6}$/', 'smtp.host' => 'nullable|string|max:255', 'smtp.port' => 'required|integer|min:1|max:65535', 'smtp.username' => 'nullable|string|max:255', 'smtp.password' => 'nullable|string|max:2000', 'smtp.encryption' => 'nullable|in:tls,ssl,none', 'smtp.from_address' => 'nullable|email|max:255', 'smtp.from_name' => 'nullable|string|max:100', 'security.totp_required' => 'required|boolean', 'retention.audit_days' => 'required|integer|min:30|max:3650', 'retention.system_days' => 'required|integer|min:7|max:3650', 'monitoring.error_threshold' => 'required|integer|min:1|max:100000'];
         foreach ($v['settings'] as $key => $value) {
             abort_unless(array_key_exists($key, $rules), 422, 'Pengaturan tidak dikenal.');

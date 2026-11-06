@@ -3,7 +3,6 @@ import { Link } from '@inertiajs/vue3';
 import { ArrowLeft, FileCheck2, FolderCheck, ShieldCheck } from '@lucide/vue';
 import '../../../css/premium-workspace.css';
 import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
-import { home } from '@/routes';
 
 defineProps<{
     title?: string;
@@ -14,7 +13,7 @@ defineProps<{
 <template>
     <main class="premium-surface workspace-auth">
         <aside class="workspace-auth-story" aria-label="Tentang ruang kerja">
-            <Link :href="home()" class="workspace-brand"
+            <Link href="/login" class="workspace-brand"
                 ><span class="workspace-brand-mark" aria-hidden="true">S</span
                 ><span
                     >SIP-TUNTAS<small>Pengawasan dan tindak lanjut</small></span
@@ -46,7 +45,7 @@ defineProps<{
         <section class="workspace-auth-panel">
             <div class="workspace-auth-form">
                 <Link
-                    :href="home()"
+                    href="/login"
                     class="workspace-brand workspace-auth-mobile-brand"
                     ><span class="workspace-brand-mark" aria-hidden="true"
                         >S</span
@@ -61,9 +60,9 @@ defineProps<{
                     <p>{{ description }}</p>
                 </header>
                 <WorkspaceValidation><slot /></WorkspaceValidation>
-                <Link :href="home()" class="workspace-auth-return"
-                    ><ArrowLeft :size="15" aria-hidden="true" />Kembali ke
-                    portal informasi</Link
+                <Link href="/login" class="workspace-auth-return"
+                    ><ArrowLeft :size="15" aria-hidden="true" />Halaman masuk
+                    SIP-TUNTAS</Link
                 >
             </div>
         </section>

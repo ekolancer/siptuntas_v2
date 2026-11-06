@@ -3,7 +3,7 @@ import FormInput from '@/components/sip-tuntas/WorkspaceInput.vue';
 import FormSelect from '@/components/sip-tuntas/WorkspaceSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { computed, ref, watch } from 'vue';
-import { router, useForm, useHttp } from '@inertiajs/vue3';
+import { router, useForm } from '@inertiajs/vue3';
 import Page from '@/components/sip-tuntas/Page.vue';
 import FormField from '@/components/sip-tuntas/FormField.vue';
 import ModalDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
@@ -53,6 +53,7 @@ const props = defineProps<{
         create?: boolean;
         update?: boolean;
         archive?: boolean;
+        delete?: boolean;
         assignAccess?: boolean;
         rolePermissions?: boolean;
         resetPassword?: boolean;
@@ -69,26 +70,14 @@ const resourceGuides: Record<string, { title: string; description: string }> = {
     trainings: { title: 'Rekam pengembangan kompetensi', description: 'Hubungkan kegiatan diklat dengan pegawai yang mengikuti dan sertifikat pendukungnya.' },
     users: { title: 'Identitas, role, dan cakupan akses', description: 'Akun terhubung ke pegawai. Role menentukan tindakan yang diizinkan, sedangkan cakupan menentukan data yang dapat diakses.' },
     roles: { title: 'Permission menentukan kewenangan', description: 'Kelompokkan tindakan ke dalam role sesuai tanggung jawab. Penetapan role kepada akun dikelola melalui Akun pengguna.' },
-    news: { title: 'Informasi untuk portal publik', description: 'Kelola judul, ringkasan, dan isi berita. Periksa status publikasi sebelum informasi ditampilkan di portal.' },
-    documents: { title: 'Dokumen yang dapat diakses publik', description: 'Lengkapi deskripsi serta berkas atau tautan dokumen agar pengunjung memahami informasi yang tersedia.' },
-    correspondence: { title: 'Pencatatan surat', description: 'Catat identitas dan arah surat, kemudian gunakan disposisi untuk meneruskan penanganannya.' },
-    dispositions: { title: 'Arahan tindak lanjut surat', description: 'Hubungkan disposisi dengan surat terkait dan penerima yang bertanggung jawab menindaklanjuti.' },
     audit_logs: { title: 'Jejak perubahan data', description: 'Gunakan pencarian dan filter untuk menelusuri pelaku, waktu, serta aktivitas yang tercatat.' },
     system_logs: { title: 'Telusuri kejadian operasional', description: 'Saring catatan untuk memahami kejadian sistem dan informasi yang diperlukan saat pemeriksaan gangguan.' },
 };
 const resourceGuide = computed(() => resourceGuides[props.resource]);
-const isContentRegister = computed(() => ['news', 'documents', 'correspondence', 'dispositions'].includes(props.resource));
 const resourceNames: Record<string, string> = {
     organizations: 'unit organisasi', employees: 'pegawai', trainings: 'diklat', users: 'akun pengguna', roles: 'role',
-    news: 'berita', documents: 'dokumen', correspondence: 'surat', dispositions: 'disposisi',
 };
 const resourceName = computed(() => resourceNames[props.resource] ?? 'data');
-const contentMetadata = computed(() => ({
-    news: ['publication_status', 'published_at'],
-    documents: ['publication_status', 'visibility'],
-    correspondence: ['letter_number', 'letter_date', 'sender', 'recipient'],
-    dispositions: ['correspondence_item_id', 'target_unit_id'],
-})[props.resource] ?? []);
 const search = ref(props.filters?.search ?? '');
 const isOrganizationDirectory = computed(
     () => props.resource === 'organizations',
@@ -146,13 +135,13 @@ const permissionGroups = computed(() => {
     }));
 });
 const permissionModuleLabels: Record<string, string> = {
-    access_assignments: 'Penugasan akses', audit_logs: 'Audit aktivitas', correspondence: 'Persuratan', dashboards: 'Dashboard', documents: 'Dokumen', employees: 'Pegawai', evidence: 'Bukti tindak lanjut', finalizations: 'Finalisasi', findings: 'Temuan', log_retention: 'Retensi log', monitoring: 'Monitoring', news: 'Berita', organizational_units: 'Organisasi', reports: 'Laporan', reviews: 'Penilaian', roles: 'Role', security_policy: 'Kebijakan keamanan', settings: 'Pengaturan', system_logs: 'Log operasional', trainings: 'Diklat', users: 'Akun pengguna',
+    access_assignments: 'Penugasan akses', audit_logs: 'Audit aktivitas', dashboards: 'Dashboard', employees: 'Pegawai', evidence: 'Bukti tindak lanjut', finalizations: 'Finalisasi', findings: 'Temuan', log_retention: 'Retensi log', monitoring: 'Monitoring', organizational_units: 'Organisasi', reports: 'Laporan', reviews: 'Penilaian', roles: 'Role', security_policy: 'Kebijakan keamanan', settings: 'Pengaturan', system_logs: 'Log operasional', trainings: 'Diklat', users: 'Akun pengguna',
 };
 function permissionLabel(permission: Permission) {
     const parts = permission.code.split('.');
     const verb = parts.pop() ?? '';
     const subject = parts.join('.');
-    const verbs: Record<string, string> = { manage: 'Kelola', view: 'Lihat', export: 'Ekspor', create: 'Tambah', update: 'Ubah', archive: 'Arsipkan', download: 'Unduh', submit: 'Ajukan', review: 'Nilai', correct: 'Koreksi', finalize: 'Finalisasi', reassign: 'Alihkan penanggung jawab', close: 'Tutup', reopen: 'Buka kembali', publish: 'Terbitkan', reset_password: 'Atur ulang password', reset_totp: 'Reset autentikasi', statement_upload: 'Unggah surat pernyataan', statement_view: 'Lihat surat pernyataan', test: 'Uji koneksi' };
+    const verbs: Record<string, string> = { delete: 'Hapus permanen', manage: 'Kelola', view: 'Lihat', export: 'Ekspor', create: 'Tambah', update: 'Ubah', archive: 'Arsipkan', download: 'Unduh', submit: 'Ajukan', review: 'Nilai', correct: 'Koreksi', finalize: 'Finalisasi', reassign: 'Alihkan penanggung jawab', close: 'Tutup', reopen: 'Buka kembali', publish: 'Terbitkan', reset_password: 'Atur ulang password', reset_totp: 'Reset autentikasi', statement_upload: 'Unggah surat pernyataan', statement_view: 'Lihat surat pernyataan', test: 'Uji koneksi' };
     const subjects: Record<string, string> = { 'settings.site': 'identitas situs', 'settings.smtp': 'email SMTP', 'settings.theme': 'tema aplikasi' };
     return `${verbs[verb] ?? verb.replaceAll('_', ' ')} ${subjects[subject] ?? (permissionModuleLabels[subject] ?? subject.replaceAll('_', ' ')).toLocaleLowerCase('id-ID')}`;
 }
@@ -261,18 +250,18 @@ const activeAction = ref('');
 const target = ref<Row | null>(null);
 const details = ref<Row | null>(null);
 const detailDialog = ref<InstanceType<typeof ModalDialog>>();
-const form = useForm<Record<string, Value>>({ reason: '' });
-const confirmation = useHttp({ password: '' });
+const form = useForm<Record<string, Value>>({});
+const confirmation = useForm({ password: '' });
 const confirmationError = ref('');
-let actionGeneration = 0;
 const action = useForm({
+    current_password: '',
+    confirmation: '',
     permissions: [] as number[],
     role_id: '',
     scope_type: 'global',
     scope_unit_id: '',
     password: '',
     password_confirmation: '',
-    reason: '',
 });
 const labels: Record<string, string> = {
     name: 'Nama',
@@ -433,8 +422,7 @@ function openTrainingDetails(row: Row) {
 function openEditor(row?: Row) {
     editing.value = row?.id ?? null;
     form.defaults({
-        reason: '',
-        ...Object.fromEntries(
+            ...Object.fromEntries(
             props.fields.map((f) => [
                 f.name,
                 ['password', 'file'].includes(f.type)
@@ -461,7 +449,6 @@ function save() {
     else form.transform((data) => data).post(props.baseUrl, opts);
 }
 function clearConfirmation() {
-    actionGeneration++;
     confirmation.cancel();
     confirmation.resetAndClearErrors();
     confirmationError.value = '';
@@ -489,31 +476,21 @@ function openAction(name: string, row: Row) {
     }
     actionDialog.value?.showModal();
 }
-async function submitAction() {
-    if (!target.value || action.processing || confirmation.processing) return;
-    const generation = actionGeneration;
-    if (['access', 'permissions'].includes(activeAction.value)) {
-        confirmationError.value = '';
-        try {
-            await confirmation.post('/user/confirm-password');
-        } catch {
-            if (generation !== actionGeneration) return;
-            confirmationError.value =
-                confirmation.errors.password ||
-                'Konfirmasi password gagal. Periksa password dan coba kembali.';
-            return;
-        } finally {
-            confirmation.password = '';
-        }
-        if (generation !== actionGeneration) return;
-        if (action.scope_type === 'global') action.scope_unit_id = '';
-    }
+function submitAction() {
+    if (!target.value || action.processing) return;
+    confirmationError.value = '';
+    if (action.scope_type === 'global') action.scope_unit_id = '';
+    action.transform((data) => ({ ...data, current_password: confirmation.password }));
     const id = target.value.id;
     const opts = {
         preserveScroll: true,
         onSuccess: () => actionDialog.value?.close(),
+        onError: () => { confirmationError.value = action.errors.current_password ?? ''; },
+        onFinish: () => { confirmation.password = ''; },
     };
-    if (activeAction.value === 'archive')
+    if (activeAction.value === 'delete')
+        action.delete(`${props.baseUrl}/${id}`, opts);
+    else if (activeAction.value === 'archive')
         action.post(`${props.baseUrl}/${id}/arsipkan`, opts);
     else if (activeAction.value === 'permissions')
         action.put(`/administrasi/peran/${id}/izin`, opts);
@@ -528,6 +505,7 @@ async function submitAction() {
         );
 }
 const actionTitles: Record<string, string> = {
+    delete: 'Hapus permanen',
     archive: 'Arsipkan data',
     permissions: 'Atur permission role',
     access: 'Penugasan akses tunggal',
@@ -538,6 +516,7 @@ const accountActionTitles: Record<string, string> = {
     access: 'Atur role dan cakupan akun',
     password: 'Atur ulang password',
     totp: 'Reset autentikasi dua langkah',
+    delete: 'Hapus akun permanen',
     archive: 'Arsipkan akun',
 };
 const accountActionDescriptions: Record<string, string> = {
@@ -550,14 +529,15 @@ const actionIcon = computed(() => ({ permissions: ShieldCheck, access: KeyRound,
 const actionDescription = computed(() => activeAction.value === 'permissions'
     ? 'Pilih kewenangan yang sesuai dengan tanggung jawab role ini.'
     : isUserDirectory.value ? accountActionDescriptions[activeAction.value] ?? ''
-    : `Tinjau tindakan dan lengkapi alasan untuk ${resourceName.value} ini.`);
+    : `Tinjau tindakan untuk ${resourceName.value} ini.`);
 const actionImpact = computed(() => ({
+    delete: 'Data ini akan dihapus permanen dan tidak dapat dipulihkan melalui aplikasi. Diklat milik pegawai ikut dihapus. Jika data masih digunakan oleh relasi atau riwayat transaksi, penghapusan ditolak. Audit aktivitas tetap disimpan.',
     permissions: 'Perubahan permission berlaku bagi akun yang menggunakan role ini. Periksa kembali kewenangan sebelum menyimpan.',
     access: 'Penugasan baru menggantikan satu penugasan aktif sebelumnya. Role menentukan tindakan; cakupan menentukan data yang dapat diakses.',
     password: 'Password masuk pengguna akan diganti dengan password baru yang Anda tentukan.',
     totp: 'Faktor autentikasi aktif akan direset. Verifikasi identitas pengguna terlebih dahulu; pendaftaran ulang diperlukan jika TOTP diwajibkan.',
     archive: 'Data akan diarsipkan sesuai aturan riwayat. Catatan audit tetap tersimpan.',
-})[activeAction.value] ?? 'Perubahan disimpan bersama alasan tindakan dalam jejak audit.');
+})[activeAction.value] ?? 'Perubahan dicatat dalam jejak audit.');
 function roleName(row: Row) {
     const assignment = row.assignment as Record<string, unknown> | null;
     const roleId = assignment?.role_id;
@@ -612,6 +592,7 @@ function recordActions(row: Row) {
         entries.push({ key: 'password', label: 'Reset sandi' });
     if (props.resource === 'users' && props.permissions.resetTotp)
         entries.push({ key: 'totp', label: 'Reset TOTP' });
+    if (props.permissions.delete) entries.push({ key: 'delete', label: 'Hapus permanen', destructive: true });
     if (props.permissions.archive)
         entries.push({ key: 'archive', label: 'Arsipkan', destructive: true });
     return entries;
@@ -834,7 +815,7 @@ function handleRecordAction(key: string, row: Row) {
                 <details v-if="resource === 'audit_logs'" class="audit-advanced-filters" :open="['action', 'module', 'actor', 'request_id'].some(key => Boolean(auditFilters[key]))">
                     <summary>Filter lanjutan · aktivitas, modul, pelaku, dan ID permintaan</summary>
                     <div><FormField v-for="key in ['action', 'module', 'actor', 'request_id']" :key="key" :id="'audit-filter-' + key" :label="auditLabels[key] ?? key" v-slot="{ controlAttrs }">
-                        <FormSelect v-if="key === 'module'" v-bind="controlAttrs" v-model="auditFilters[key]"><option value="">Semua modul</option><option v-for="key in ['users', 'roles', 'access_assignments', 'organizations', 'employees', 'trainings', 'reports', 'findings', 'evidence', 'news', 'documents', 'correspondence', 'dispositions', 'audit_logs', 'system_logs', 'settings', 'auth', 'http', 'smtp', 'retention']" :key="key" :value="key">{{ auditModules[key] }}</option></FormSelect>
+                        <FormSelect v-if="key === 'module'" v-bind="controlAttrs" v-model="auditFilters[key]"><option value="">Semua modul</option><option v-for="key in ['users', 'roles', 'access_assignments', 'organizations', 'employees', 'trainings', 'reports', 'findings', 'evidence', 'audit_logs', 'system_logs', 'settings', 'auth', 'http', 'smtp', 'retention']" :key="key" :value="key">{{ auditModules[key] ?? key }}</option></FormSelect>
                         <FormInput v-else v-bind="controlAttrs" v-model="auditFilters[key]" :placeholder="key === 'action' ? 'Contoh: users.updated' : undefined" />
                     </FormField></div>
                 </details>
@@ -1263,23 +1244,10 @@ function handleRecordAction(key: string, row: Row) {
                     {{ roleEmptyText }}
                 </p>
             </div>
-            <div v-if="isContentRegister" class="workspace-content-register" :aria-label="title">
-                <p class="sip-tuntas-muted mb-4">{{ records.total ?? records.data.length }} {{ resourceName }}{{ search.trim() ? ' sesuai pencarian' : ' tercatat' }}</p>
-                <article v-for="row in records.data" :key="row.id" class="workspace-content-entry">
-                    <div class="min-w-0">
-                        <h2>{{ row.title ?? row.subject ?? `Disposisi surat #${row.id}` }}</h2>
-                        <p v-if="row.excerpt || row.description || row.instructions" class="workspace-content-excerpt">{{ row.excerpt ?? row.description ?? row.instructions }}</p>
-                        <dl class="workspace-content-meta"><div v-for="key in contentMetadata" :key="key"><dt>{{ labels[key] ?? key }}</dt><dd>{{ display(row, key) }}</dd></div></dl>
-                    </div>
-                    <AdminRowActions :actions="recordActions(row)" :links="recordLinks(row)" @select="handleRecordAction($event, row)" />
-                </article>
-                <p v-if="!records.data.length" class="sip-tuntas-empty">{{ search.trim() ? 'Tidak ada hasil yang sesuai. Coba kata kunci lain atau kosongkan pencarian.' : `Belum ada ${resourceName} yang tercatat.` }}</p>
-            </div>
             <AuditTrailTable v-if="resource === 'audit_logs'" :records="records.data" :total="records.total" :from="records.from" :to="records.to" />
             <DataTable
                 v-if="
                     resource !== 'audit_logs' &&
-                    !isContentRegister &&
                     !isEmployeeDirectory &&
                     !isTrainingRegister &&
                     (!(isUserDirectory || isRoleDirectory) ||
@@ -1580,7 +1548,7 @@ function handleRecordAction(key: string, row: Row) {
                                 @click="openAction('archive', row)"
                             >
                                 Arsipkan</ActionButton
-                            ><a
+                            ><ActionButton v-if="permissions.delete" variant="danger" @click="openAction('delete', row)">Hapus permanen</ActionButton><a
                                 v-if="
                                     row.file_asset_id ||
                                     row.photo_asset_id ||
@@ -1713,24 +1681,7 @@ function handleRecordAction(key: string, row: Row) {
                             "
                         />
                     </FormField>
-                    <FormField
-                        v-if="editing"
-                        id="change-reason"
-                        label="Alasan perubahan"
-                        class="wide admin-change-reason"
-                        required
-                        hint="Jelaskan data yang diperbarui dan alasan perubahannya. Alasan disimpan dalam jejak audit."
-                        :error="form.errors.reason"
-                        v-slot="{ controlAttrs }"
-                    >
-                        <FormTextarea
-                            v-bind="controlAttrs"
-                            v-model="form.reason"
-                            required
-                            :rows="3"
-                            maxlength="2000"
-                        />
-                    </FormField>
+
                 </div>
                 <div
                     v-if="Object.keys(form.errors).length"
@@ -1846,10 +1797,10 @@ function handleRecordAction(key: string, row: Row) {
                         {{ action.errors.permissions }}
                     </p>
                 </fieldset>
-                <section v-if="activeAction === 'permissions'" class="admin-action-confirmation">
+                <section v-if="['permissions', 'password', 'totp'].includes(activeAction)" class="admin-action-confirmation">
                     <FormField
                         id="permission-confirm-password"
-                        label="Password Anda sebagai pengelola role"
+                        label="Password Anda"
                         hint="Konfirmasikan password akun Anda agar perubahan permission dapat disimpan."
                         required
                         :error="confirmationError"
@@ -1979,23 +1930,10 @@ function handleRecordAction(key: string, row: Row) {
                         />
                     </FormField>
                 </div>
-                <FormField
-                    id="action-reason"
-                    label="Alasan tindakan"
-                    class="admin-action-audit"
-                    required
-                    hint="Jelaskan tujuan tindakan ini. Alasan akan disimpan dalam jejak audit."
-                    :error="action.errors.reason"
-                    v-slot="{ controlAttrs }"
-                >
-                    <FormTextarea
-                        v-bind="controlAttrs"
-                        v-model="action.reason"
-                        :rows="3"
-                        required
-                        maxlength="2000"
-                    />
+                <FormField v-if="activeAction === 'delete'" id="permanent-delete-confirmation" label="Ketik HAPUS untuk mengonfirmasi" required :error="action.errors.confirmation" v-slot="{ controlAttrs }">
+                    <FormInput v-bind="controlAttrs" v-model="action.confirmation" required pattern="HAPUS" autocomplete="off" />
                 </FormField>
+
                 <div
                     v-if="Object.keys(action.errors).length"
                     class="sip-tuntas-notice danger mt-4"
@@ -2010,7 +1948,7 @@ function handleRecordAction(key: string, row: Row) {
                     <div class="sip-tuntas-actions">
                     <ActionButton variant="secondary" type="button" @click="actionDialog?.close()">Batal</ActionButton>
                     <ActionButton
-                        :variant="activeAction === 'archive' ? 'danger' : 'primary'"
+                        :variant="['archive', 'delete'].includes(activeAction) ? 'danger' : 'primary'"
                         type="submit"
                         :disabled="action.processing || confirmation.processing"
                     >
@@ -2019,6 +1957,7 @@ function handleRecordAction(key: string, row: Row) {
                                 ? 'Memverifikasi…'
                                 : action.processing
                                   ? 'Memproses…'
+                                  : activeAction === 'delete' ? 'Hapus permanen'
                                   : activeAction === 'archive'
                                     ? 'Arsipkan ' + resourceName
                                     : activeAction === 'access'

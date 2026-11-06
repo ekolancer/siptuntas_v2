@@ -143,6 +143,7 @@ function submit() {
 <template>
     <ReportPage
         title="Daftar Laporan dan Temuan"
+        eyebrow="Pengawasan audit"
         description="Telusuri hasil pemeriksaan, pantau temuan, dan kelola tindak lanjut dalam cakupan Anda."
         :errors="form.errors"
         hide-context

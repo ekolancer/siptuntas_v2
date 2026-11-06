@@ -1,5 +1,9 @@
 # Dokumentasi rancangan SIP-TUNTAS
 
+- [Penghapusan permanen](10-penghapusan-permanen.md): permission per modul, konfirmasi, batas cascade, audit, dan penanganan kesalahan.
+
+- [Rencana fokus modul temuan](09-rencana-fokus-modul-temuan.md): status penghapusan Berita, Dokumen, Persuratan, Disposisi, dan portal publik; perlindungan aset inti serta arsip data lama.
+
 - [Panduan paket](00-panduan-paket.md)
 - [Spesifikasi kebutuhan](01-spesifikasi-kebutuhan.md)
 - [ERD dan kamus data](02-erd-dan-kamus-data.md)

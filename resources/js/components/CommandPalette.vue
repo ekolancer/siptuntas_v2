@@ -4,13 +4,10 @@ import { Link, usePage } from '@inertiajs/vue3';
 import WorkspacePageSearch from '@/components/sip-tuntas/WorkspacePageSearch.vue';
 import {
     Activity,
-    BookOpen,
     Building2,
     FileText,
-    FolderOpen,
     GraduationCap,
     LayoutGrid,
-    Mail,
     Search,
     ShieldCheck,
     Settings,
@@ -86,34 +83,6 @@ const destinations = [
         group: 'Administrasi sistem',
         icon: ShieldCheck,
         permission: 'roles.view',
-    },
-    {
-        title: 'Berita',
-        href: '/konten/news',
-        group: 'Konten dan persuratan',
-        icon: BookOpen,
-        permission: 'news.view',
-    },
-    {
-        title: 'Dokumen',
-        href: '/konten/documents',
-        group: 'Konten dan persuratan',
-        icon: FolderOpen,
-        permission: 'documents.view',
-    },
-    {
-        title: 'Persuratan',
-        href: '/konten/correspondence',
-        group: 'Konten dan persuratan',
-        icon: Mail,
-        permission: 'correspondence.view',
-    },
-    {
-        title: 'Disposisi surat',
-        href: '/konten/dispositions',
-        group: 'Konten dan persuratan',
-        icon: Mail,
-        permission: 'correspondence.view',
     },
     {
         title: 'Audit aktivitas',

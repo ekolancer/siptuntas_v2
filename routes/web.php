@@ -1,24 +1,23 @@
 <?php
 
 use App\Http\Controllers\AdministrationController;
-use App\Http\Controllers\ContentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvidenceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FindingController;
-use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\PublicPortalController;
+use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SupportAssetController;
+use App\Http\Middleware\ConfirmSensitiveAction;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [PublicPortalController::class, 'index'])->name('home');
-Route::get('/published/documents/{document}/download', [PublicPortalController::class, 'document'])->whereNumber('document')->name('published.documents.download');
-Route::get('/konten-publik/{resource}', [ContentController::class, 'publicIndex'])->name('portal.index');
-Route::get('/konten-publik/{resource}/{id}', [ContentController::class, 'publicShow'])->whereNumber('id')->name('portal.show');
-Route::get('/berkas/{asset}', [ContentController::class, 'download'])->whereNumber('asset')->name('content.download');
+Route::redirect('/', '/login')->name('home');
 
 Route::middleware('auth')->group(function () {
+    Route::delete('/administrasi/{resource}/{id}', [AdministrationController::class, 'destroy'])->whereNumber('id')->name('admin.destroy');
+    Route::delete('/laporan/{report}', [ReportController::class, 'destroy'])->whereNumber('report')->name('reports.destroy');
+    Route::delete('/temuan/{finding}', [FindingController::class, 'destroy'])->whereNumber('finding')->name('findings.destroy');
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
     Route::patch('/notifikasi/{notification}/dibaca', [NotificationController::class, 'read'])->name('notifications.read');
     Route::patch('/notifikasi/baca-semua', [NotificationController::class, 'readAll'])->name('notifications.read_all');
@@ -48,16 +47,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/administrasi/{resource}', [AdministrationController::class, 'store'])->name('admin.store');
     Route::put('/administrasi/{resource}/{id}', [AdministrationController::class, 'update'])->whereNumber('id')->name('admin.update');
     Route::post('/administrasi/{resource}/{id}/arsipkan', [AdministrationController::class, 'archive'])->whereNumber('id')->name('admin.archive');
-    Route::put('/administrasi/peran/{id}/izin', [AdministrationController::class, 'rolePermissions'])->whereNumber('id')->middleware('password.confirm')->name('admin.role_permissions');
-    Route::post('/administrasi/pengguna/{user}/akses', [AdministrationController::class, 'assignAccess'])->whereNumber('user')->middleware('password.confirm')->name('admin.assign_access');
-    Route::post('/administrasi/pengguna/{id}/atur-ulang-sandi', [AdministrationController::class, 'resetPassword'])->whereNumber('id')->middleware('password.confirm')->name('admin.reset_password');
-    Route::post('/administrasi/pengguna/{id}/atur-ulang-totp', [AdministrationController::class, 'resetTotp'])->whereNumber('id')->middleware('password.confirm')->name('admin.reset_totp');
-    Route::get('/persuratan/ekspor', [ContentController::class, 'exportCorrespondence'])->name('content.correspondence_export');
-    Route::get('/konten/{resource}', [ContentController::class, 'index'])->name('content.index');
-    Route::post('/konten/{resource}', [ContentController::class, 'store'])->name('content.store');
-    Route::put('/konten/{resource}/{id}', [ContentController::class, 'update'])->whereNumber('id')->name('content.update');
-    Route::post('/konten/{resource}/{id}/arsipkan', [ContentController::class, 'archive'])->whereNumber('id')->name('content.archive');
-    Route::get('/aset/{asset}/unduh', [ContentController::class, 'download'])->whereNumber('asset')->name('assets.download');
+    Route::put('/administrasi/peran/{id}/izin', [AdministrationController::class, 'rolePermissions'])->whereNumber('id')->middleware(ConfirmSensitiveAction::class)->name('admin.role_permissions');
+    Route::post('/administrasi/pengguna/{user}/akses', [AdministrationController::class, 'assignAccess'])->whereNumber('user')->middleware(ConfirmSensitiveAction::class)->name('admin.assign_access');
+    Route::post('/administrasi/pengguna/{id}/atur-ulang-sandi', [AdministrationController::class, 'resetPassword'])->whereNumber('id')->middleware(ConfirmSensitiveAction::class)->name('admin.reset_password');
+    Route::post('/administrasi/pengguna/{id}/atur-ulang-totp', [AdministrationController::class, 'resetTotp'])->whereNumber('id')->middleware(ConfirmSensitiveAction::class)->name('admin.reset_totp');
+    Route::get('/berkas/{asset}', [SupportAssetController::class, 'download'])->whereNumber('asset')->name('assets.download');
     Route::get('/operasional', [OperationsController::class, 'index'])->name('operations.index');
     Route::get('/operasional/audit', [OperationsController::class, 'audit'])->name('operations.audit');
     Route::get('/operasional/audit/ekspor', [OperationsController::class, 'exportAudit'])->name('operations.audit_export');

@@ -2,18 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\AccessService;
 use App\Services\AuditService;
+use App\Services\UnusedAssetCleanup;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AdministrationController extends Controller
 {
@@ -200,7 +206,8 @@ class AdministrationController extends Controller
                 'status' => $request->input('status', ''),
                 'permission_module' => $request->input('permission_module', ''),
             ],
-            'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [
+            'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => ($resource !== 'trainings' || $a !== 'archive') && $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [
+                'delete' => $this->access->permissionAllowed($request->user(), $this->definition($resource)[2].'.delete'),
                 'assignAccess' => $this->access->permissionAllowed($request->user(), 'access_assignments.manage'),
                 'rolePermissions' => $this->access->permissionAllowed($request->user(), 'roles.manage'),
                 'resetPassword' => $this->access->permissionAllowed($request->user(), 'users.reset_password'),
@@ -258,7 +265,8 @@ class AdministrationController extends Controller
         if (in_array($resource, ['employees', 'trainings'], true)) {
             $rules['file'] = $resource === 'employees' ? 'nullable|file|mimes:png,jpg,jpeg|max:5120' : 'nullable|file|mimes:pdf|max:10240';
         }
-        $data = $request->validate($rules + ['reason' => [$id ? 'required' : 'nullable', 'string', 'max:2000']]);
+        $data = $request->validate($rules + ['reason' => ['nullable', 'string', 'max:2000']]);
+        $data['reason'] ??= 'Pembaruan data administrasi.';
         $storedPath = null;
         try {
             DB::transaction(function () use ($request, $resource, $id, $table, $columns, $data, &$storedPath) {
@@ -354,14 +362,85 @@ class AdministrationController extends Controller
         }
     }
 
+    public function destroy(Request $request, string $resource, int $id): RedirectResponse
+    {
+        [$table, , $module] = $this->definition($resource);
+        $data = $request->validate(['reason' => 'nullable|string|max:2000', 'confirmation' => 'required|in:HAPUS']);
+        $data['reason'] ??= 'Penghapusan permanen data administrasi.';
+        try {
+            DB::transaction(function () use ($request, $resource, $id, $table, $module, $data) {
+                $this->access->authorize($request->user(), $module.'.delete');
+                $this->access->authorize($request->user(), $module.'.view');
+                if (in_array($resource, ['organizations', 'users', 'roles'], true)) {
+                    abort_unless($this->assignment($request)?->scope_type === 'global', 403);
+                }
+                $record = $this->query($request, $resource)->where($table.'.id', $id)->lockForUpdate()->first();
+                abort_unless($record !== null, 404);
+                if ($resource === 'users' && $request->user()->id === $id) {
+                    throw ValidationException::withMessages(['reason' => 'Anda tidak dapat menghapus akun sendiri.']);
+                }
+                if (in_array($resource, ['users', 'roles'], true)) {
+                    try {
+                        $this->protectManagers($resource === 'users' ? 'user' : 'role', $id);
+                    } catch (HttpException $error) {
+                        if ($error->getStatusCode() !== 422) {
+                            throw $error;
+                        }
+                        throw ValidationException::withMessages(['reason' => $error->getMessage()]);
+                    }
+                }
+                foreach (Schema::getTables() as $definition) {
+                    $related = $definition['name'];
+                    if (in_array($related, ['audit_logs', 'sessions', 'passkeys', 'role_permissions'], true) || ($resource === 'employees' && $related === 'employee_trainings')) {
+                        continue;
+                    }
+                    foreach (Schema::getForeignKeys($related) as $foreign) {
+                        if ($foreign['foreign_table'] === $table && count($foreign['columns']) === 1 && DB::table($related)->where($foreign['columns'][0], $id)->exists()) {
+                            throw ValidationException::withMessages(['reason' => 'Data masih digunakan oleh relasi atau riwayat transaksi. Pindahkan relasinya atau gunakan Arsipkan/nonaktifkan.']);
+                        }
+                    }
+                }
+                $assets = match ($resource) {
+                    'employees' => array_merge($record->photo_asset_id ? [(int) $record->photo_asset_id] : [], DB::table('employee_trainings')->where('employee_id', $id)->whereNotNull('certificate_asset_id')->pluck('certificate_asset_id')->map(fn ($asset) => (int) $asset)->values()->all()),
+                    'trainings' => $record->certificate_asset_id ? [(int) $record->certificate_asset_id] : [],
+                    default => [],
+                };
+                $this->audit->record($module.'.deleted', $table, $id, ['name' => $record->name ?? null], $data['reason']);
+                if ($resource === 'roles') {
+                    DB::table('role_permissions')->where('role_id', $id)->delete();
+                }
+                if ($resource === 'employees') {
+                    DB::table('employee_trainings')->where('employee_id', $id)->delete();
+                }
+                if ($resource === 'users') {
+                    DB::table('sessions')->where('user_id', $id)->delete();
+                    DB::table('notifications')->where('notifiable_type', User::class)->where('notifiable_id', $id)->delete();
+                }
+                DB::table($table)->where('id', $id)->delete();
+                app(UnusedAssetCleanup::class)->schedule($assets);
+            });
+
+        } catch (QueryException $error) {
+            if (! in_array((string) $error->getCode(), ['23503', '23000', '40001', '40P01'], true)) {
+                throw $error;
+            }
+            throw ValidationException::withMessages(['reason' => 'Penghapusan dibatalkan karena data masih dipakai atau berubah dalam transaksi lain. Muat ulang dan periksa relasi data.']);
+        }
+
+        return back()->with('success', 'Data berhasil dihapus permanen.');
+    }
+
     public function archive(Request $request, string $resource, int $id): RedirectResponse
     {
         [$table] = $this->definition($resource);
+        if ($resource === 'trainings') {
+            throw ValidationException::withMessages(['reason' => 'Gunakan Hapus permanen dengan permission hapus diklat untuk menghapus catatan diklat.']);
+        }
         $this->access->authorize($request->user(), $this->permission($resource, 'archive'));
         if (in_array($resource, ['organizations', 'users', 'roles'], true)) {
             abort_unless($this->assignment($request)?->scope_type === 'global', 403);
         }
-        $request->validate(['reason' => 'required|string|min:5|max:2000']);
+        $request->validate(['reason' => 'nullable|string|max:2000']);
         DB::transaction(function () use ($request, $resource, $table, $id) {
             abort_unless($this->query($request, $resource)->where('id', $id)->lockForUpdate()->first() !== null, 404);
             if (in_array($resource, ['users', 'roles'], true)) {
@@ -384,7 +463,7 @@ class AdministrationController extends Controller
             if ($resource === 'employees') {
                 DB::table('users')->where('employee_id', $id)->update(['is_active' => false, 'auth_version' => DB::raw('auth_version + 1')]);
             }
-            $this->audit->record($resource.'.archived', $table, $id, [], $request->string('reason')->toString());
+            $this->audit->record($resource.'.archived', $table, $id, [], $request->filled('reason') ? $request->string('reason')->toString() : 'Pengarsipan data administrasi.');
         });
 
         return back()->with('success', 'Data dinonaktifkan.');
@@ -394,7 +473,8 @@ class AdministrationController extends Controller
     {
         $this->access->authorize($request->user(), 'roles.manage');
         abort_unless($this->assignment($request)?->scope_type === 'global', 403);
-        $v = $request->validate(['permissions' => 'present|array', 'permissions.*' => 'integer|distinct|exists:permissions,id', 'reason' => 'required|string|min:5|max:2000']);
+        $v = $request->validate(['permissions' => 'present|array', 'permissions.*' => 'integer|distinct|exists:permissions,id', 'reason' => 'nullable|string|max:2000']);
+        $v['reason'] ??= 'Perubahan kewenangan atau keamanan akun.';
         DB::transaction(function () use ($v, $id) {
             abort_unless(DB::table('roles')->where('id', $id)->lockForUpdate()->first() !== null, 404);
             $codes = DB::table('permissions')->whereIn('id', $v['permissions'])->pluck('code')->all();
@@ -416,7 +496,8 @@ class AdministrationController extends Controller
     {
         $this->access->authorize($request->user(), 'access_assignments.manage');
         abort_unless($this->assignment($request)?->scope_type === 'global', 403);
-        $v = $request->validate(['role_id' => 'required|integer|exists:roles,id', 'scope_type' => 'required|in:global,audited_eselon1,audited_eselon2,handling_inspectorate', 'scope_unit_id' => 'nullable|integer|exists:organizational_units,id', 'reason' => 'required|string|min:5|max:2000']);
+        $v = $request->validate(['role_id' => 'required|integer|exists:roles,id', 'scope_type' => 'required|in:global,audited_eselon1,audited_eselon2,handling_inspectorate', 'scope_unit_id' => 'nullable|integer|exists:organizational_units,id', 'reason' => 'nullable|string|max:2000']);
+        $v['reason'] ??= 'Perubahan kewenangan atau keamanan akun.';
         DB::transaction(function () use ($v, $user) {
             abort_unless(DB::table('users')->where('id', $user)->lockForUpdate()->first() !== null, 404);
             $this->protectManagers('user', $user);
@@ -442,7 +523,8 @@ class AdministrationController extends Controller
     {
         $this->access->authorize($request->user(), 'users.reset_password');
         abort_unless($this->assignment($request)?->scope_type === 'global', 403);
-        $v = $request->validate(['password' => 'required|string|min:12|confirmed', 'reason' => 'required|string|min:5|max:2000']);
+        $v = $request->validate(['password' => 'required|string|min:12|confirmed', 'reason' => 'nullable|string|max:2000']);
+        $v['reason'] ??= 'Perubahan kewenangan atau keamanan akun.';
         DB::transaction(function () use ($v, $id) {
             abort_unless(DB::table('users')->where('id', $id)->lockForUpdate()->first() !== null, 404);
             DB::table('users')->where('id', $id)->update(['password' => Hash::make($v['password']), 'remember_token' => null, 'auth_version' => DB::raw('auth_version + 1'), 'updated_at' => now()]);
@@ -457,7 +539,8 @@ class AdministrationController extends Controller
     {
         $this->access->authorize($request->user(), 'users.reset_totp');
         abort_unless($this->assignment($request)?->scope_type === 'global', 403);
-        $v = $request->validate(['reason' => 'required|string|min:15|max:2000']);
+        $v = $request->validate(['reason' => 'nullable|string|max:2000']);
+        $v['reason'] ??= 'Perubahan kewenangan atau keamanan akun.';
         DB::transaction(function () use ($v, $id) {
             abort_unless(DB::table('users')->where('id', $id)->lockForUpdate()->first() !== null, 404);
             DB::table('users')->where('id', $id)->update(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null, 'remember_token' => null, 'auth_version' => DB::raw('auth_version + 1'), 'updated_at' => now()]);
@@ -465,6 +548,6 @@ class AdministrationController extends Controller
             $this->audit->record('users.totp_reset', 'users', $id, ['factor_reset' => true], $v['reason']);
         });
 
-        return back()->with('success','TOTP direset. Pengguna wajib mendaftar ulang jika kebijakan mewajibkan TOTP.');
+        return back()->with('success', 'TOTP direset. Pengguna wajib mendaftar ulang jika kebijakan mewajibkan TOTP.');
     }
 }

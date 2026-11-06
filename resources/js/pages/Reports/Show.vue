@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton.vue';
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FileUpload from '@/components/sip-tuntas/FileUpload.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
@@ -145,7 +146,9 @@ function submitAction() {
             ...statement.errors,
         }"
         ><template #actions
-            ><button
+            >
+            <PermanentDeleteButton v-if="can('reports.delete') && covers_report" :url="'/laporan/' + report.id" :title="report.title" :version="report.lock_version" impact="Laporan beserta seluruh temuan, saran, bukti, penilaian, validasi, dan surat Pernyataan Tuntas akan dihapus." />
+<button
                 v-if="
                     can('reports.correct') &&
                     covers_report &&

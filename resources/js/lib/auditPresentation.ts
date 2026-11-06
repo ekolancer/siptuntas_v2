@@ -28,11 +28,6 @@ export const auditModules: Record<string, string> = {
     audit_reports: 'Laporan',
     findings: 'Temuan',
     evidence: 'Bukti tindak lanjut',
-    news: 'Berita',
-    documents: 'Dokumen',
-    correspondence: 'Persuratan',
-    correspondence_items: 'Persuratan',
-    dispositions: 'Disposisi surat',
     audit_logs: 'Audit aktivitas',
     system_logs: 'Log operasional',
     settings: 'Pengaturan aplikasi',
@@ -45,7 +40,6 @@ export const auditModules: Record<string, string> = {
     finding: 'Temuan',
     report: 'Laporan',
     export: 'Ekspor',
-    content: 'Konten',
     attachment: 'Lampiran',
 };
 const verbs: Record<string, string> = {
@@ -203,7 +197,7 @@ export function auditDate(value: unknown, time = false): string {
 export function auditRoute(value: unknown): string {
     const routes: Record<string, string> = {
         dashboard: 'Dashboard',
-        home: 'Portal publik',
+        home: 'Halaman masuk SIP-TUNTAS',
         'admin.index': 'Data administrasi',
         'admin.store': 'Penambahan data administrasi',
         'admin.update': 'Perubahan data administrasi',
@@ -213,7 +207,6 @@ export function auditRoute(value: unknown): string {
         'operations.logs': 'Log operasional',
         'operations.audit_export': 'Ekspor audit aktivitas',
         'platform.settings': 'Pengaturan aplikasi',
-        'content.index': 'Konten dan persuratan',
         'reports.index': 'Daftar laporan',
         'reports.show': 'Detail laporan',
         'findings.show': 'Detail temuan',

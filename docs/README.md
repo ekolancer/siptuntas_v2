@@ -15,4 +15,6 @@
 
 ## Rancangan
 
+- [Rencana fokus SIP-TUNTAS pada modul temuan](./rancangan/09-rencana-fokus-modul-temuan.md): cakupan, status implementasi, dependensi data, dan kriteria penerimaan.
+
 - [Dokumen rancangan](./rancangan/): spesifikasi dan dokumen rancangan yang sudah tersedia. Cocokkan dengan kode terkini sebelum implementasi.

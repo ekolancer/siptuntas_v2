@@ -118,7 +118,6 @@ const form = useForm({
                 ]),
             ) as [string, string | number | boolean | null][],
     ),
-    reason: '',
 });
 const smtpTest = useForm({ recipient: '' });
 const groupDetails = [
@@ -296,18 +295,9 @@ function detailsFor(name: string) {
                 </div>
             </section>
             <section v-if="visibleGroups.length" class="sip-tuntas-section">
-                <div class="sip-tuntas-field">
-                    <label for="setting-reason"
-                        >Alasan perubahan konfigurasi</label
-                    ><FormTextarea
-                        id="setting-reason"
-                        v-model="form.reason"
-                        required
-                        maxlength="2000"
-                    />
-                </div>
+
                 <div class="workspace-save">
-                    <p>Perubahan disimpan bersama alasan untuk jejak audit.</p>
+                    <p>Perubahan konfigurasi dicatat dalam jejak audit.</p>
                     <button
                         class="sip-tuntas-button"
                         :disabled="form.processing"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nextTick, ref } from 'vue';
 import { ChevronDown, MoreHorizontal } from '@lucide/vue';
 import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
 import {
@@ -10,7 +11,20 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-defineEmits<{ select: [key: string] }>();
+const emit = defineEmits<{ select: [key: string] }>();
+const menuOpen = ref(false);
+const pendingAction = ref<string | null>(null);
+function selectAction(key: string) {
+    pendingAction.value = key;
+    menuOpen.value = false;
+}
+function handleCloseFocus(event: Event) {
+    const key = pendingAction.value;
+    if (key === null) return;
+    event.preventDefault();
+    pendingAction.value = null;
+    void nextTick(() => emit('select', key));
+}
 
 const props = defineProps<{
     actions: { key: string; label: string; destructive?: boolean }[];
@@ -20,7 +34,7 @@ const props = defineProps<{
 
 <template>
     <div class="admin-row-actions">
-        <DropdownMenu>
+        <DropdownMenu v-model:open="menuOpen" :modal="false">
             <DropdownMenuTrigger as-child>
                 <ActionButton
                     variant="secondary"
@@ -39,7 +53,11 @@ const props = defineProps<{
                     />
                 </ActionButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" class="premium-surface workspace-action-menu w-52">
+            <DropdownMenuContent
+                @close-auto-focus="handleCloseFocus"
+                align="end"
+                class="premium-surface workspace-action-menu w-52"
+            >
                 <DropdownMenuLabel>Tindakan</DropdownMenuLabel>
                 <template v-for="action in actions" :key="action.key">
                     <DropdownMenuSeparator v-if="action.destructive" />
@@ -47,7 +65,7 @@ const props = defineProps<{
                         :variant="
                             action.destructive ? 'destructive' : 'default'
                         "
-                        @select="$emit('select', action.key)"
+                        @select="selectAction(action.key)"
                     >
                         {{ action.label }}
                     </DropdownMenuItem>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
@@ -96,7 +97,9 @@ const sectionNames: Record<string, string> = {
         :description="`Laporan: ${finding.report.title}`"
         :errors="{ ...correction.errors, ...assignment.errors }"
         ><template #actions
-            ><button
+            >
+            <PermanentDeleteButton v-if="can('findings.delete')" :url="'/temuan/' + finding.id" :title="finding.title" :version="finding.lock_version" impact="Temuan beserta saran, bukti, penilaian, dan validasi akan dihapus. Surat Pernyataan Tuntas laporan menjadi tidak berlaku." />
+<button
                 v-if="
                     can('findings.correct') &&
                     finding.report.lifecycle_status === 'open'

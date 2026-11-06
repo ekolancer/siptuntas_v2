@@ -9,15 +9,10 @@ import {
     ShieldCheck,
     Activity,
     Settings,
-    BookOpen,
-    Mail,
     GraduationCap,
-    FolderOpen,
     ChevronDown,
-    ArrowUpRight,
     Compass,
     BriefcaseBusiness,
-    Send,
     KeyRound,
 } from '@lucide/vue';
 import NavUser from '@/components/NavUser.vue';
@@ -103,30 +98,6 @@ const entries = [
         permission: 'roles.view',
     },
     {
-        title: 'Berita',
-        href: '/konten/news',
-        icon: BookOpen,
-        permission: 'news.view',
-    },
-    {
-        title: 'Dokumen',
-        href: '/konten/documents',
-        icon: FolderOpen,
-        permission: 'documents.view',
-    },
-    {
-        title: 'Persuratan',
-        href: '/konten/correspondence',
-        icon: Mail,
-        permission: 'correspondence.view',
-    },
-    {
-        title: 'Disposisi surat',
-        href: '/konten/dispositions',
-        icon: Mail,
-        permission: 'correspondence.view',
-    },
-    {
         title: 'Audit aktivitas',
         href: '/operasional/audit',
         icon: ShieldCheck,
@@ -163,20 +134,6 @@ const navigationGroups = [
             '/administrasi/employees',
             '/administrasi/trainings',
         ],
-    },
-    {
-        id: 'publication',
-        label: 'Publikasi',
-        description: 'Berita dan dokumen',
-        icon: BookOpen,
-        paths: ['/konten/news', '/konten/documents'],
-    },
-    {
-        id: 'correspondence',
-        label: 'Persuratan',
-        description: 'Surat dan alur disposisi',
-        icon: Send,
-        paths: ['/konten/correspondence', '/konten/dispositions'],
     },
     {
         id: 'access',
@@ -352,16 +309,6 @@ const settingsPermissions = [
             </nav>
         </SidebarContent>
         <SidebarFooter class="workspace-sidebar-footer">
-            <Link
-                href="/"
-                class="workspace-sidebar-portal"
-                :aria-label="compact ? 'Portal publik' : undefined"
-                :title="compact ? 'Portal publik' : undefined"
-                ><ArrowUpRight :size="18" aria-hidden="true" /><span
-                    v-if="!compact"
-                    >Portal publik</span
-                ></Link
-            >
             <div class="workspace-sidebar-account"><NavUser /></div>
         </SidebarFooter>
     </Sidebar>
@@ -570,20 +517,6 @@ const settingsPermissions = [
     gap: 0.7rem;
     border-top: 1px solid var(--sidebar-border);
 }
-.workspace-sidebar-portal {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    min-height: 40px;
-    padding: 0.6rem;
-    border-radius: 9px;
-    font-size: 0.75rem;
-    opacity: 0.75;
-}
-.workspace-sidebar-portal:hover {
-    background: var(--sidebar-accent);
-    opacity: 1;
-}
 .workspace-sidebar-account {
     border: 1px solid var(--sidebar-border);
     border-radius: 12px;
@@ -592,10 +525,6 @@ const settingsPermissions = [
 .workspace-sidebar-brand:focus-visible,
 .workspace-nav-trigger:focus-visible,
 .workspace-nav-link:focus-visible,
-.workspace-sidebar-portal:focus-visible {
-    outline: 2px solid var(--sidebar-ring);
-    outline-offset: 2px;
-}
 .is-compact .workspace-nav-trigger {
     justify-content: center;
     min-height: 44px;
@@ -617,10 +546,6 @@ const settingsPermissions = [
 }
 :global(.workspace-sidebar-compact .workspace-sidebar-footer) {
     padding: 0.5rem 0.25rem;
-}
-:global(.workspace-sidebar-compact .workspace-sidebar-portal) {
-    justify-content: center;
-    padding: 0.5rem 0;
 }
 :global(.workspace-sidebar-compact .workspace-sidebar-account) {
     border: 0;

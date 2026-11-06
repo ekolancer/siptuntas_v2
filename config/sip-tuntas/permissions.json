@@ -1,11 +1,37 @@
 {
     "permissions": {
-        "employees": ["view", "create", "update", "archive"],
-        "trainings": ["view", "manage"],
-        "users": ["view", "manage", "reset_password", "reset_totp"],
-        "roles": ["view", "manage"],
-        "access_assignments": ["manage"],
-        "organizational_units": ["view", "manage"],
+        "employees": [
+            "view",
+            "create",
+            "update",
+            "archive",
+            "delete"
+        ],
+        "trainings": [
+            "view",
+            "manage",
+            "delete"
+        ],
+        "users": [
+            "view",
+            "manage",
+            "reset_password",
+            "reset_totp",
+            "delete"
+        ],
+        "roles": [
+            "view",
+            "manage",
+            "delete"
+        ],
+        "access_assignments": [
+            "manage"
+        ],
+        "organizational_units": [
+            "view",
+            "manage",
+            "delete"
+        ],
         "reports": [
             "view",
             "create",
@@ -16,7 +42,8 @@
             "reopen",
             "export",
             "statement_upload",
-            "statement_view"
+            "statement_view",
+            "delete"
         ],
         "findings": [
             "view",
@@ -25,23 +52,67 @@
             "correct",
             "reassign",
             "archive",
-            "finalize"
+            "finalize",
+            "delete"
         ],
-        "evidence": ["view", "submit", "review", "download"],
-        "reviews": ["view"],
-        "finalizations": ["view"],
-        "dashboards": ["view"],
-        "news": ["view", "manage", "publish"],
-        "documents": ["view", "manage", "publish"],
-        "correspondence": ["view", "manage", "export"],
-        "audit_logs": ["view", "export"],
-        "system_logs": ["view", "export"],
-        "monitoring": ["view", "manage"],
-        "log_retention": ["manage"],
-        "security_policy": ["manage"],
-        "settings.site": ["manage"],
-        "settings.theme": ["manage"],
-        "settings.smtp": ["manage", "test"]
+        "evidence": [
+            "view",
+            "submit",
+            "review",
+            "download"
+        ],
+        "reviews": [
+            "view"
+        ],
+        "finalizations": [
+            "view"
+        ],
+        "dashboards": [
+            "view"
+        ],
+        "news": [
+            "view",
+            "manage",
+            "publish"
+        ],
+        "documents": [
+            "view",
+            "manage",
+            "publish"
+        ],
+        "correspondence": [
+            "view",
+            "manage",
+            "export"
+        ],
+        "audit_logs": [
+            "view",
+            "export"
+        ],
+        "system_logs": [
+            "view",
+            "export"
+        ],
+        "monitoring": [
+            "view",
+            "manage"
+        ],
+        "log_retention": [
+            "manage"
+        ],
+        "security_policy": [
+            "manage"
+        ],
+        "settings.site": [
+            "manage"
+        ],
+        "settings.theme": [
+            "manage"
+        ],
+        "settings.smtp": [
+            "manage",
+            "test"
+        ]
     },
     "roles": {
         "sysadmin": [
@@ -179,20 +250,6 @@
                 "finalizations.view",
                 "dashboards.view",
                 "reports.statement_view"
-            ]
-        ],
-        "content_manager": [
-            "Pengelola Konten",
-            [
-                "news.view",
-                "news.manage",
-                "news.publish",
-                "documents.view",
-                "documents.manage",
-                "documents.publish",
-                "correspondence.view",
-                "correspondence.manage",
-                "correspondence.export"
             ]
         ]
     }

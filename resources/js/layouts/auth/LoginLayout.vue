@@ -2,7 +2,6 @@
 import { Link } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
-import { home } from '@/routes';
 import '../../../css/auth-login.css';
 
 defineProps<{
@@ -16,9 +15,9 @@ defineProps<{
         <section class="login-identity" aria-label="Tentang SIP-TUNTAS">
             <div class="login-identity-inner">
                 <Link
-                    :href="home()"
+                    href="/login"
                     class="login-brand"
-                    aria-label="SIP-TUNTAS, kembali ke portal informasi"
+                    aria-label="SIP-TUNTAS, ke halaman masuk"
                 >
                     <img
                         class="login-brand-logo"
@@ -83,9 +82,9 @@ defineProps<{
         <section class="login-access" aria-label="Form masuk">
             <div class="login-access-inner">
                 <Link
-                    :href="home()"
+                    href="/login"
                     class="login-brand login-mobile-brand"
-                    aria-label="SIP-TUNTAS, kembali ke portal informasi"
+                    aria-label="SIP-TUNTAS, ke halaman masuk"
                 >
                     <img
                         class="login-brand-logo"
@@ -109,9 +108,9 @@ defineProps<{
                     <WorkspaceValidation><slot /></WorkspaceValidation>
                 </div>
 
-                <Link :href="home()" class="login-return">
+                <Link href="/login" class="login-return">
                     <ArrowLeft :size="16" aria-hidden="true" />
-                    <span>Kembali ke portal informasi</span>
+                    <span>Halaman masuk SIP-TUNTAS</span>
                 </Link>
             </div>
         </section>

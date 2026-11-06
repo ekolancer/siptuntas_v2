@@ -63,7 +63,7 @@ class AdministrationSmokeTest extends TestCase
         $this->withSession(['auth.password_confirmed_at' => 0]);
 
         $this->from('/administrasi/roles')->put('/administrasi/peran/'.$role.'/izin', $payload)
-            ->assertRedirect(route('password.confirm'));
+            ->assertRedirect('/administrasi/roles')->assertSessionHasErrors('current_password');
         $this->assertDatabaseMissing('role_permissions', ['role_id' => $role, 'permission_id' => $auditView]);
         $this->assertSame($version, DB::table('roles')->where('id', $role)->value('lock_version'));
         $this->assertDatabaseMissing('audit_logs', ['action' => 'roles.permissions_changed', 'resource_id' => $role]);
@@ -81,6 +81,37 @@ class AdministrationSmokeTest extends TestCase
         $this->get('/administrasi/roles')->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Admin/Index')
             ->where('records.data', fn ($records) => collect($records)->contains(fn ($record) => (int) $record['id'] === (int) $role && in_array($auditView, $record['permission_ids'], true))));
+    }
+
+    public function test_expired_password_confirmation_saves_role_in_one_request_and_shows_invalid_password_inline(): void
+    {
+        $role = DB::table('roles')->where('code', 'sysadmin')->value('id');
+        $permissions = DB::table('role_permissions')->where('role_id', $role)->pluck('permission_id')->all();
+        $auditView = DB::table('permissions')->where('code', 'audit_logs.view')->value('id');
+        $payload = ['permissions' => array_values(array_unique([...$permissions, $auditView]))];
+        $this->withSession(['auth.password_confirmed_at' => 0]);
+        $this->from('/administrasi/roles')->put('/administrasi/peran/'.$role.'/izin', $payload + ['current_password' => 'incorrect'])
+            ->assertRedirect('/administrasi/roles')->assertSessionHasErrors('current_password');
+        $this->assertDatabaseMissing('role_permissions', ['role_id' => $role, 'permission_id' => $auditView]);
+        $this->from('/administrasi/roles')->put('/administrasi/peran/'.$role.'/izin', $payload + ['current_password' => 'password'])
+            ->assertRedirect('/administrasi/roles')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('role_permissions', ['role_id' => $role, 'permission_id' => $auditView]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'roles.permissions_changed', 'resource_id' => $role]);
+        $this->assertStringNotContainsString('incorrect', json_encode(DB::table('audit_logs')->get()));
+    }
+
+    public function test_master_data_update_archive_delete_and_access_changes_do_not_require_a_reason(): void
+    {
+        $this->post('/administrasi/roles', ['code' => 'no-reason', 'name' => 'Initial role', 'is_active' => true])->assertSessionHasNoErrors();
+        $id = DB::table('roles')->where('code', 'no-reason')->value('id');
+        $this->put('/administrasi/roles/'.$id, ['code' => 'no-reason', 'name' => 'Updated role', 'is_active' => true])->assertSessionHasNoErrors();
+        $this->post('/administrasi/roles/'.$id.'/arsipkan')->assertSessionHasNoErrors();
+        $this->delete('/administrasi/roles/'.$id, ['confirmation' => 'HAPUS'])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('roles', ['id' => $id]);
+        $target = User::factory()->create();
+        $this->post('/administrasi/pengguna/'.$target->id.'/akses', ['role_id' => DB::table('roles')->where('code', 'admin')->value('id'), 'scope_type' => 'global'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('user_access_assignments', ['user_id' => $target->id, 'scope_type' => 'global']);
+        $this->put('/pengaturan/aplikasi', ['settings' => ['site.name' => 'No reason required']])->assertSessionHasNoErrors();
     }
 
     public function test_employee_backed_account_assignment_and_private_fields(): void
@@ -119,15 +150,15 @@ class AdministrationSmokeTest extends TestCase
         $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard'));
     }
 
-    public function test_published_content_and_settings_are_operational(): void
+    public function test_removed_content_endpoints_are_unavailable_and_settings_remain_operational(): void
     {
-        $this->post('/konten/news', ['title' => 'Berita fixture', 'slug' => 'berita-fixture', 'body' => 'Isi berita fixture', 'publication_status' => 'published'])->assertRedirect();
-        $article = DB::table('news_articles')->where('slug', 'berita-fixture')->value('id');
-        $this->get('/konten-publik/news/'.$article)->assertOk();
+        $this->get('/konten/news')->assertNotFound();
+        $this->post('/konten/news', [])->assertNotFound();
+        $this->get('/konten-publik/news')->assertNotFound();
+        $this->get('/persuratan/ekspor')->assertNotFound();
         $this->put('/pengaturan/aplikasi', ['settings' => ['site.name' => 'SipTuntas Fixture', 'theme.primary_color' => '#164e63'], 'reason' => 'Konfigurasi identitas fixture'])->assertRedirect();
-        $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page->where('name', 'SipTuntas Fixture'));
-        $this->post('/konten/news/'.$article.'/arsipkan', ['reason' => 'Arsipkan berita fixture'])->assertRedirect();
-        $this->get('/konten-publik/news/'.$article)->assertNotFound();
+        $this->get('/')->assertRedirect('/login');
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard'));
     }
 
     public function test_export_job_produces_a_private_csv_and_rechecks_permission(): void

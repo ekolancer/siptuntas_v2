@@ -6,16 +6,34 @@ use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Services\AccessService;
 use App\Services\FindingWorkflow;
+use App\Services\PermanentDeletionService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class FindingController extends Controller
 {
     public function __construct(private AccessService $access, private FindingWorkflow $workflow) {}
+
+    public function destroy(Request $request, Finding $finding): RedirectResponse
+    {
+        $data = $request->validate(['reason' => 'required|string|min:5|max:2000', 'confirmation' => 'required|in:HAPUS', 'lock_version' => 'required|integer|min:0']);
+        try {
+            $reportId = app(PermanentDeletionService::class)->finding($request->user(), $finding->id, (int) $data['lock_version'], $data['reason']);
+        } catch (QueryException $error) {
+            if (! in_array((string) $error->getCode(), ['23503', '23000', '40001', '40P01'], true)) {
+                throw $error;
+            }
+            throw ValidationException::withMessages(['reason' => 'Penghapusan dibatalkan karena relasi data berubah. Muat ulang halaman dan coba kembali.']);
+        }
+
+        return to_route('reports.show', $reportId)->with('success', 'Temuan dan seluruh transaksi turunannya dihapus permanen.');
+    }
 
     public function store(Request $request, AuditReport $report): RedirectResponse
     {
