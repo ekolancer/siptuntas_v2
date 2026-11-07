@@ -221,7 +221,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleShortcut));
                     @click="open = false"
                 >
                     <span
-                        class="grid size-9 shrink-0 place-items-center rounded-lg border border-border/60 bg-background text-muted-foreground transition-colors group-hover:border-primary/20 group-hover:bg-primary/5 group-hover:text-primary"
+                        class="grid size-9 shrink-0 place-items-center rounded-lg border border-border/60 bg-background text-muted-foreground transition-colors group-hover:border-primary/20 group-hover:bg-primary/5 group-hover:text-link"
                     >
                         <component :is="item.icon" class="size-4" />
                     </span>

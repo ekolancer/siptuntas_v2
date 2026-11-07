@@ -360,10 +360,9 @@ function apply(reset = false) {
 }
 .dashboard-filters {
     display: grid;
-    grid-template-columns: minmax(13rem, 1fr) minmax(13rem, 1fr) minmax(
-            16rem,
-            1.5fr
-        ) auto;
+    grid-template-columns:
+        minmax(13rem, 1fr) minmax(13rem, 1fr) minmax(16rem, 1.5fr)
+        auto;
     align-items: center;
     gap: 0.875rem;
     padding: 0.75rem 1rem;
@@ -439,10 +438,10 @@ function apply(reset = false) {
     align-items: center;
 }
 .dashboard-summary-completed {
-    background: color-mix(in srgb, var(--primary) 6%, var(--card)) !important;
+    background: var(--surface-selected) !important;
 }
 .dashboard-summary-completed dd {
-    color: var(--primary);
+    color: var(--link);
 }
 .dashboard-summary-completed dd span {
     font-size: 1rem;

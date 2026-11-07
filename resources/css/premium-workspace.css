@@ -1,43 +1,10 @@
-/* Local surfaces only. Reports, findings, dashboard and the application shell retain their tokens. */
 .premium-surface {
-    --background: #f6f7fb;
-    --foreground: #262b40;
-    --card: #fdfdff;
-    --card-foreground: #262b40;
-    --popover: #fdfdff;
-    --popover-foreground: #262b40;
-    --muted: #eef0f7;
-    --muted-foreground: #59617a;
-    --border: #dfe2ee;
-    --input: #aeb6cc;
-    --secondary: #eeebf8;
-    --secondary-foreground: #39314f;
-    --accent: #ede7fa;
-    --accent-foreground: #5420a8;
-    --ring: var(--primary);
     color: var(--foreground);
     background: var(--background);
     min-width: 0;
     font-size: 0.875rem;
     line-height: 1.6;
     overflow-wrap: anywhere;
-}
-.dark .premium-surface {
-    --background: #1e2235;
-    --foreground: #eef0fa;
-    --card: #272c43;
-    --card-foreground: #eef0fa;
-    --popover: #2c314b;
-    --popover-foreground: #eef0fa;
-    --muted: #30364d;
-    --muted-foreground: #b4bdd5;
-    --border: #414861;
-    --input: #66718e;
-    --secondary: #36334e;
-    --secondary-foreground: #eeebff;
-    --accent: #3e315b;
-    --accent-foreground: #e5d5ff;
-    --ring: #bd98f5;
 }
 .premium-surface :is(h1, h2, h3, p) {
     text-wrap: pretty;
@@ -174,7 +141,7 @@
     padding-block: 1.1rem;
 }
 .premium-surface .sip-tuntas-table tbody tr:hover {
-    background: color-mix(in srgb, var(--primary) 3%, var(--card));
+    background: var(--surface-selected);
 }
 .premium-surface .sip-tuntas-empty {
     padding: 3rem 1.25rem;
@@ -217,7 +184,7 @@
 }
 .workspace-guide > svg {
     flex-shrink: 0;
-    color: var(--primary);
+    color: var(--link);
     margin-top: 0.15rem;
 }
 .workspace-guide strong {
@@ -275,8 +242,8 @@
     font-weight: 600;
 }
 .workspace-index a:hover {
-    border-color: var(--primary);
-    color: var(--primary);
+    border-color: var(--link);
+    color: var(--link);
 }
 .workspace-config-section {
     scroll-margin-top: 6rem;
@@ -334,10 +301,10 @@
     padding: 1.75rem;
     max-width: min(52rem, calc(100vw - 2rem));
     border-radius: 20px;
-    box-shadow: 0 24px 90px rgb(25 28 49 / 0.22);
+    box-shadow: 0 24px 90px var(--shadow-strong);
 }
 .premium-surface.sip-tuntas-dialog::backdrop {
-    background: rgb(19 23 40 / 0.55);
+    background: var(--overlay);
     backdrop-filter: blur(4px);
 }
 .premium-surface .sip-tuntas-dialog-header {
@@ -358,7 +325,7 @@
 .premium-surface[data-slot='dialog-content'] {
     border-radius: 20px;
     padding: 2rem;
-    box-shadow: 0 24px 90px rgb(25 28 49 / 0.22);
+    box-shadow: 0 24px 90px var(--shadow-strong);
     max-height: calc(100dvh - 2rem);
     overflow-y: auto;
 }
@@ -370,7 +337,7 @@
     background: var(--popover);
     border-radius: 12px;
     padding: 0.4rem;
-    box-shadow: 0 12px 32px rgb(25 28 49 / 0.16);
+    box-shadow: 0 12px 32px var(--shadow-medium);
 }
 .premium-surface:is(.workspace-select-menu, .workspace-action-menu)
     :is([data-slot='select-item'], [data-slot='dropdown-menu-item']) {
@@ -470,7 +437,7 @@
     background: var(--card);
 }
 .workspace-appearance button[aria-pressed='true'] {
-    border-color: var(--primary);
+    border-color: var(--link);
     outline: 2px solid var(--primary);
     outline-offset: 2px;
 }
@@ -479,33 +446,37 @@
     grid-template-columns: 22% 1fr;
     gap: 7px;
     height: 85px;
-    border: 1px solid #d8dce8;
+    border: 1px solid var(--preview-light-border);
     border-radius: 7px;
-    background: #f3f5fa;
+    background: var(--preview-light-background);
     padding: 7px;
     margin-bottom: 0.85rem;
 }
 .workspace-appearance-preview i {
-    background: #e0e4ef;
+    background: var(--preview-light-muted);
     border-radius: 3px;
 }
 .workspace-appearance-preview i:last-child {
-    background: #fdfdff;
-    border: 1px solid #d8dce8;
+    background: var(--preview-light-card);
+    border: 1px solid var(--preview-light-border);
 }
 .workspace-appearance-preview[data-mode='dark'] {
-    background: #1e2235;
-    border-color: #535c78;
+    background: var(--preview-dark-background);
+    border-color: var(--preview-dark-border);
 }
 .workspace-appearance-preview[data-mode='dark'] i {
-    background: #3e4560;
+    background: var(--preview-dark-muted);
 }
 .workspace-appearance-preview[data-mode='dark'] i:last-child {
-    background: #2c324a;
-    border-color: #535c78;
+    background: var(--preview-dark-card);
+    border-color: var(--preview-dark-border);
 }
 .workspace-appearance-preview[data-mode='system'] {
-    background: linear-gradient(90deg, #f3f5fa 50%, #1e2235 50%);
+    background: linear-gradient(
+        90deg,
+        var(--preview-light-background) 50%,
+        var(--preview-dark-background) 50%
+    );
 }
 .workspace-appearance button > span:last-child {
     display: flex;
@@ -537,7 +508,7 @@
 .workspace-brand svg {
     width: 2rem;
     height: 2rem;
-    color: var(--primary);
+    color: var(--link);
 }
 .workspace-brand-mark {
     display: grid;
@@ -583,7 +554,7 @@
 .workspace-auth-story li svg {
     width: 18px;
     height: 18px;
-    color: var(--primary);
+    color: var(--link);
 }
 .workspace-auth-panel {
     display: flex;

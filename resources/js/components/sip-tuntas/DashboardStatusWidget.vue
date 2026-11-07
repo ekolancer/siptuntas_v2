@@ -192,13 +192,13 @@ i {
     height: 0.5rem;
     width: 0.5rem;
     border-radius: 50%;
-    background: var(--chart-2);
+    background: var(--chart-status-ss);
 }
 [data-status='BSS'] i {
-    background: var(--chart-3);
+    background: var(--chart-status-bss);
 }
 [data-status='BTL'] i {
-    background: var(--chart-5);
+    background: var(--chart-status-btl);
 }
 .status-name {
     font-size: 0.8125rem;

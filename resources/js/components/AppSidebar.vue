@@ -315,26 +315,6 @@ const settingsPermissions = [
     <slot />
 </template>
 <style scoped>
-:global(.workspace-sidebar) {
-    --sidebar-background: #f8f9fd;
-    --sidebar: #f8f9fd;
-    --sidebar-foreground: #30364b;
-    --sidebar-border: #e0e3ee;
-    --sidebar-accent: #eee9f8;
-    --sidebar-accent-foreground: #4e287c;
-    --sidebar-primary: var(--primary);
-    --sidebar-ring: var(--primary);
-}
-:global(.dark .workspace-sidebar) {
-    --sidebar-background: #202439;
-    --sidebar: #202439;
-    --sidebar-foreground: #e8ecfa;
-    --sidebar-border: #3b4157;
-    --sidebar-accent: #35304e;
-    --sidebar-accent-foreground: #eee5ff;
-    --sidebar-primary: #d8baff;
-    --sidebar-ring: #bd98f5;
-}
 :global(.workspace-sidebar > [data-sidebar='sidebar']) {
     border: 1px solid var(--sidebar-border);
     border-radius: 16px;
@@ -413,7 +393,7 @@ const settingsPermissions = [
 }
 .workspace-nav-group.is-expanded {
     border-color: var(--sidebar-border);
-    background: color-mix(in srgb, var(--sidebar-accent) 35%, transparent);
+    background: var(--sidebar-accent);
 }
 .workspace-nav-trigger {
     display: flex;
@@ -509,7 +489,7 @@ const settingsPermissions = [
     width: 4px;
     height: 16px;
     border-radius: 2px;
-    background: var(--sidebar-primary);
+    background: var(--sidebar-indicator);
     flex-shrink: 0;
 }
 .workspace-sidebar-footer {

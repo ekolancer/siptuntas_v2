@@ -344,7 +344,7 @@ function changeSummary(row: AuditRecord) {
     border-bottom: 0;
 }
 .audit-table tbody tr:hover {
-    background: color-mix(in srgb, var(--muted) 50%, var(--card));
+    background: var(--surface-subtle);
 }
 .audit-table td:nth-child(3) {
     min-width: 290px;
@@ -376,7 +376,7 @@ function changeSummary(row: AuditRecord) {
     height: 34px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    color: var(--primary);
+    color: var(--link);
     background: var(--muted);
     flex-shrink: 0;
 }
@@ -415,26 +415,15 @@ function changeSummary(row: AuditRecord) {
     white-space: nowrap;
 }
 .audit-result.succeeded {
-    color: #14532d;
-    background: #edf8f1;
-    border-color: #a7d8bc;
+    color: var(--success-foreground);
+    background: var(--success-surface);
+    border-color: var(--success-border);
 }
 .audit-result.failed,
 .audit-result.denied {
-    color: #991b1b;
-    background: #fef2f2;
-    border-color: #fecaca;
-}
-:global(.dark .audit-result.succeeded) {
-    color: #c1f0d1;
-    background: #183a2a;
-    border-color: #376b4d;
-}
-:global(.dark .audit-result.failed),
-:global(.dark .audit-result.denied) {
-    color: #fecaca;
-    background: #451b25;
-    border-color: #8c3a4b;
+    color: var(--destructive-foreground);
+    background: var(--destructive-surface);
+    border-color: var(--destructive-border);
 }
 .audit-detail-button {
     display: flex;
@@ -462,7 +451,7 @@ function changeSummary(row: AuditRecord) {
 }
 .audit-empty > svg {
     margin: 0 auto 0.8rem;
-    color: var(--primary);
+    color: var(--link);
 }
 .audit-empty p {
     margin-top: 0.4rem;

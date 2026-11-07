@@ -72,10 +72,12 @@ defineExpose({ showModal, close });
     padding-bottom: 1rem;
     border-bottom: 1px solid var(--border);
 }
-.sip-tuntas-dialog-heading { min-width: 0; }
+.sip-tuntas-dialog-heading {
+    min-width: 0;
+}
 .sip-tuntas-dialog-eyebrow {
     margin: 0 0 0.35rem;
-    color: var(--primary);
+    color: var(--link);
     font-size: 0.68rem;
     font-weight: 750;
     letter-spacing: 0.08em;
@@ -105,10 +107,13 @@ defineExpose({ showModal, close });
     background: var(--card);
     color: var(--muted-foreground);
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    transition:
+        background-color 140ms ease,
+        color 140ms ease,
+        border-color 140ms ease;
 }
 .sip-tuntas-dialog-close:hover {
-    border-color: color-mix(in srgb, var(--primary) 34%, var(--border));
+    border-color: var(--border-accent);
     background: var(--muted);
     color: var(--foreground);
 }
@@ -117,6 +122,8 @@ defineExpose({ showModal, close });
     outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-    .sip-tuntas-dialog-close { transition: none; }
+    .sip-tuntas-dialog-close {
+        transition: none;
+    }
 }
 </style>

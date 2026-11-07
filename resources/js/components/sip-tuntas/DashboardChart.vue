@@ -35,12 +35,19 @@ let motion: MediaQueryList | undefined;
 function render() {
     if (!canvas.value) return;
     chart?.destroy();
-    const style = getComputedStyle(canvas.value);
-    const colors = ['--chart-2', '--chart-3', '--chart-5'].map((token) =>
-        style.getPropertyValue(token).trim(),
-    );
-    const text = style.getPropertyValue('--muted-foreground').trim();
-    const border = style.getPropertyValue('--border').trim();
+    const probe = document.createElement('span');
+    canvas.value.append(probe);
+    const themeColor = (token: string) => {
+        probe.style.color = `var(${token})`;
+        return getComputedStyle(probe).color;
+    };
+    const colorTokens =
+        props.kind === 'doughnut'
+            ? ['--chart-status-ss', '--chart-status-bss', '--chart-status-btl']
+            : ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5'];
+    const colors = colorTokens.map((token) => themeColor(token));
+    const text = themeColor('--muted-foreground');
+    const border = themeColor('--border');
     chart = new Chart(canvas.value, {
         type: props.kind,
         data: {
@@ -49,8 +56,9 @@ function render() {
                 {
                     data: props.values,
                     backgroundColor: colors,
+                    hoverBackgroundColor: colors,
                     borderWidth: props.kind === 'doughnut' ? 4 : 0,
-                    borderColor: style.getPropertyValue('--card').trim(),
+                    borderColor: themeColor('--card'),
                     borderRadius: props.kind === 'bar' ? 5 : 0,
                     hoverOffset: 6,
                 },
@@ -88,6 +96,11 @@ function render() {
                   }),
             plugins: {
                 tooltip: {
+                    backgroundColor: themeColor('--chart-tooltip'),
+                    titleColor: themeColor('--chart-tooltip-foreground'),
+                    bodyColor: themeColor('--chart-tooltip-foreground'),
+                    borderColor: border,
+                    borderWidth: 1,
                     callbacks: {
                         label: (context) => {
                             const value = props.values[context.dataIndex] ?? 0;
@@ -110,6 +123,7 @@ function render() {
             },
         },
     });
+    probe.remove();
 }
 onMounted(() => {
     motion = matchMedia('(prefers-reduced-motion: reduce)');

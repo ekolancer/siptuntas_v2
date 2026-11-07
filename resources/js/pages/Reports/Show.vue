@@ -145,10 +145,15 @@ function submitAction() {
             ...correction.errors,
             ...statement.errors,
         }"
-        ><template #actions
-            >
-            <PermanentDeleteButton v-if="can('reports.delete') && covers_report" :url="'/laporan/' + report.id" :title="report.title" :version="report.lock_version" impact="Laporan beserta seluruh temuan, saran, bukti, penilaian, validasi, dan surat Pernyataan Tuntas akan dihapus." />
-<button
+        ><template #actions>
+            <PermanentDeleteButton
+                v-if="can('reports.delete') && covers_report"
+                :url="'/laporan/' + report.id"
+                :title="report.title"
+                :version="report.lock_version"
+                impact="Laporan beserta seluruh temuan, saran, bukti, penilaian, validasi, dan surat Pernyataan Tuntas akan dihapus."
+            />
+            <button
                 v-if="
                     can('reports.correct') &&
                     covers_report &&
@@ -277,7 +282,7 @@ function submitAction() {
                 berlaku.
             </p>
         </section>
-         <section
+        <section
             v-if="financialSummary"
             class="sip-tuntas-section report-financial report-financial-panel"
             aria-labelledby="report-financial-title"
@@ -431,9 +436,7 @@ function submitAction() {
         >
             <div class="report-panel-heading">
                 <div>
-                    <h2 id="report-findings-title">
-                        List Temuan
-                    </h2>
+                    <h2 id="report-findings-title">List Temuan</h2>
                     <p class="sip-tuntas-muted">
                         Setiap temuan dapat diselesaikan tanpa menunggu temuan
                         lainnya.
@@ -686,7 +689,7 @@ function submitAction() {
     grid-template-columns:
         minmax(5rem, 0.6fr) minmax(0, 1.4fr) minmax(0, 1fr)
         minmax(0, 1.2fr);
-    border-top: 1px solid var(--report-line);
+    border-top: 1px solid var(--border-subtle);
     padding-top: 1.5rem;
     gap: 1.5rem;
 }
@@ -711,14 +714,14 @@ function submitAction() {
     padding: 0.25rem 0.625rem;
     border-left: 3px solid var(--primary);
     background: var(--muted);
-    color: var(--primary);
+    color: var(--link);
     font-size: 0.8125rem;
     font-weight: 650;
 }
 .report-financial-data {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(10rem, 0.65fr);
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
     overflow: hidden;
 }
@@ -727,10 +730,10 @@ function submitAction() {
     padding: 1.5rem;
 }
 .report-financial-data > div + div {
-    border-left: 1px solid var(--report-line);
+    border-left: 1px solid var(--border-subtle);
 }
 .report-financial-data > div:first-child {
-    background: color-mix(in srgb, var(--primary) 6%, var(--card));
+    background: var(--surface-selected);
 }
 .report-financial-data dd {
     font-size: clamp(1.5rem, 2.5vw, 2.25rem) !important;
@@ -760,12 +763,12 @@ function submitAction() {
 }
 .report-followup .report-finding-record {
     padding: 1.25rem;
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
     transition: border-color 150ms;
 }
 .report-followup .report-finding-record:focus-within {
-    border-color: var(--primary);
+    border-color: var(--link);
 }
 .report-followup .report-record-number {
     display: grid;
@@ -775,7 +778,7 @@ function submitAction() {
     padding: 0;
     border-radius: 0.375rem;
     background: var(--muted);
-    color: var(--primary);
+    color: var(--link);
     font-weight: 650;
 }
 .report-followup .report-record-title {
@@ -790,16 +793,16 @@ function submitAction() {
     font-size: 1rem;
 }
 .report-followup .report-record-title:hover {
-    color: var(--primary);
+    color: var(--link);
 }
 .report-record-arrow {
     flex-shrink: 0;
-    color: var(--primary);
+    color: var(--link);
 }
 .report-followup .report-record-details {
     margin-top: 1.25rem;
     padding-top: 1.25rem;
-    border-top: 1px solid var(--report-line);
+    border-top: 1px solid var(--border-subtle);
 }
 .report-followup .report-record-details dd {
     font-size: 0.875rem;
@@ -817,7 +820,7 @@ function submitAction() {
     .report-financial-data > div:last-child {
         grid-column: 1 / -1;
         border-left: 0;
-        border-top: 1px solid var(--report-line);
+        border-top: 1px solid var(--border-subtle);
     }
 }
 @media (max-width: 42rem) {
@@ -832,7 +835,7 @@ function submitAction() {
     }
     .report-financial-data > div + div {
         border-left: 0;
-        border-top: 1px solid var(--report-line);
+        border-top: 1px solid var(--border-subtle);
     }
     .report-followup .report-finding-record {
         padding: 1rem;

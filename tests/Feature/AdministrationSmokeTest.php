@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\AccessService;
 use App\Services\FindingWorkflow;
+use App\Services\SettingsService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -156,9 +157,21 @@ class AdministrationSmokeTest extends TestCase
         $this->post('/konten/news', [])->assertNotFound();
         $this->get('/konten-publik/news')->assertNotFound();
         $this->get('/persuratan/ekspor')->assertNotFound();
-        $this->put('/pengaturan/aplikasi', ['settings' => ['site.name' => 'SipTuntas Fixture', 'theme.primary_color' => '#164e63'], 'reason' => 'Konfigurasi identitas fixture'])->assertRedirect();
+        $this->put('/pengaturan/aplikasi', ['settings' => ['site.name' => 'SipTuntas Fixture'], 'reason' => 'Konfigurasi identitas fixture'])->assertRedirect();
         $this->get('/')->assertRedirect('/login');
         $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard'));
+    }
+
+    public function test_theme_colors_cannot_be_overridden_through_platform_settings(): void
+    {
+        app(SettingsService::class)->put('theme.primary_color', '#164e63', $this->manager->id);
+        $this->putJson('/pengaturan/aplikasi', [
+            'settings' => ['theme.primary_color' => '#164e63'],
+        ])->assertUnprocessable();
+        $this->get('/pengaturan/aplikasi')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('settings', fn ($settings) => ! collect($settings)->has('theme.primary_color')));
+        $this->get('/dasbor')->assertOk()->assertDontSee('#164e63');
+        $this->assertSame('#164e63', app(SettingsService::class)->get('theme.primary_color'));
     }
 
     public function test_export_job_produces_a_private_csv_and_rechecks_permission(): void

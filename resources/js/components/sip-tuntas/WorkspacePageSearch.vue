@@ -150,7 +150,7 @@ function openFirst() {
 }
 .workspace-page-search-input > svg {
     flex-shrink: 0;
-    color: var(--primary);
+    color: var(--link);
 }
 .workspace-page-search-input input {
     width: 100%;
@@ -210,7 +210,7 @@ function openFirst() {
     border: 1px solid var(--border);
     border-radius: 9px;
     background: var(--card);
-    color: var(--primary);
+    color: var(--link);
 }
 .workspace-page-search-empty {
     display: grid;
@@ -222,7 +222,7 @@ function openFirst() {
     text-align: center;
 }
 .workspace-page-search-empty > svg {
-    color: var(--primary);
+    color: var(--link);
 }
 .workspace-page-search-empty p {
     color: var(--muted-foreground);

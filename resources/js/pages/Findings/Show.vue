@@ -96,10 +96,15 @@ const sectionNames: Record<string, string> = {
         back-label="Kembali ke laporan"
         :description="`Laporan: ${finding.report.title}`"
         :errors="{ ...correction.errors, ...assignment.errors }"
-        ><template #actions
-            >
-            <PermanentDeleteButton v-if="can('findings.delete')" :url="'/temuan/' + finding.id" :title="finding.title" :version="finding.lock_version" impact="Temuan beserta saran, bukti, penilaian, dan validasi akan dihapus. Surat Pernyataan Tuntas laporan menjadi tidak berlaku." />
-<button
+        ><template #actions>
+            <PermanentDeleteButton
+                v-if="can('findings.delete')"
+                :url="'/temuan/' + finding.id"
+                :title="finding.title"
+                :version="finding.lock_version"
+                impact="Temuan beserta saran, bukti, penilaian, dan validasi akan dihapus. Surat Pernyataan Tuntas laporan menjadi tidak berlaku."
+            />
+            <button
                 v-if="
                     can('findings.correct') &&
                     finding.report.lifecycle_status === 'open'
@@ -637,7 +642,7 @@ const sectionNames: Record<string, string> = {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.5rem;
     padding-block: 1.5rem;
-    border-top: 1px solid var(--report-line);
+    border-top: 1px solid var(--border-subtle);
 }
 .finding-responsibility dt,
 .finding-reference-values dt {
@@ -654,7 +659,7 @@ const sectionNames: Record<string, string> = {
 .finding-reference-values {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
     overflow: hidden;
 }
@@ -663,7 +668,7 @@ const sectionNames: Record<string, string> = {
     padding: 1.25rem;
 }
 .finding-reference-values > div + div {
-    border-left: 1px solid var(--report-line);
+    border-left: 1px solid var(--border-subtle);
 }
 .finding-reference-values dd {
     font-size: clamp(1.25rem, 2vw, 1.75rem);
@@ -674,7 +679,7 @@ const sectionNames: Record<string, string> = {
     overflow-wrap: anywhere;
 }
 .finding-current-baseline {
-    background: color-mix(in srgb, var(--primary) 6%, var(--card));
+    background: var(--surface-selected);
 }
 .finding-stage dd {
     display: flex;
@@ -691,7 +696,7 @@ const sectionNames: Record<string, string> = {
 }
 .finding-section-nav {
     padding: 0.5rem;
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
     background: var(--card);
     gap: 0.375rem;
@@ -713,7 +718,7 @@ const sectionNames: Record<string, string> = {
     padding: 1rem 1.25rem;
     margin-bottom: 1.5rem;
     border: 0;
-    border-left: 3px solid var(--report-line);
+    border-left: 3px solid var(--border-subtle);
     border-radius: 0 0.5rem 0.5rem 0;
     background: var(--background);
 }
@@ -736,7 +741,7 @@ const sectionNames: Record<string, string> = {
 }
 .finding-decisions .report-recommendation {
     padding: 1.25rem;
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
 }
 .finding-decisions .report-recommendation-label {
@@ -753,7 +758,7 @@ const sectionNames: Record<string, string> = {
 }
 .finding-decisions .report-recommendation-values {
     padding: 0;
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
     border-radius: 0.5rem;
     gap: 0;
     overflow: hidden;
@@ -763,7 +768,7 @@ const sectionNames: Record<string, string> = {
     min-width: 0;
 }
 .finding-decisions .report-recommendation-values > div + div {
-    border-left: 1px solid var(--report-line);
+    border-left: 1px solid var(--border-subtle);
 }
 .finding-decisions .report-recommendation-values dt {
     margin-bottom: 0.625rem;
@@ -785,7 +790,7 @@ const sectionNames: Record<string, string> = {
     .finding-reference-values .finding-stage {
         grid-column: 1 / -1;
         border-left: 0;
-        border-top: 1px solid var(--report-line);
+        border-top: 1px solid var(--border-subtle);
     }
 }
 @media (max-width: 42rem) {
@@ -795,7 +800,7 @@ const sectionNames: Record<string, string> = {
     }
     .finding-reference-values > div + div {
         border-left: 0;
-        border-top: 1px solid var(--report-line);
+        border-top: 1px solid var(--border-subtle);
     }
     .finding-section-nav .report-tab {
         flex: 1 1 40%;
@@ -810,7 +815,7 @@ const sectionNames: Record<string, string> = {
     }
     .finding-decisions .report-recommendation-values > div + div {
         border-left: 0;
-        border-top: 1px solid var(--report-line);
+        border-top: 1px solid var(--border-subtle);
     }
 }
 </style>

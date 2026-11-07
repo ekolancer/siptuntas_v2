@@ -2045,7 +2045,7 @@ function handleRecordAction(key: string, row: Row) {
 .record-detail-facts .record-detail-wide { grid-column: 1 / -1; }
 .record-permission-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1rem; }
 .record-permission-list li { display: flex; gap: 0.5rem; align-items: start; min-width: 0; font-size: 0.8rem; }
-.record-permission-list svg { flex-shrink: 0; margin-top: 0.2rem; color: var(--primary); }
+.record-permission-list svg { flex-shrink: 0; margin-top: 0.2rem; color: var(--link); }
 @media (max-width: 639px) { .record-permission-list { grid-template-columns: minmax(0, 1fr); } }
 .record-detail-facts dt { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); }
 .record-detail-facts dd { margin-top: 0.5rem; line-height: 1.7; }
@@ -2054,7 +2054,7 @@ function handleRecordAction(key: string, row: Row) {
 
 .account-detail-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 2rem; align-items: start; }
 .account-detail-identity { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 1.4rem; border: 1px solid var(--border); border-radius: 14px; background: var(--muted); }
-.account-detail-monogram { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 1.3rem; border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border)); border-radius: 20px; background: var(--accent); color: var(--accent-foreground); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.05em; }
+.account-detail-monogram { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 1.3rem; border: 1px solid var(--border-accent); border-radius: 20px; background: var(--accent); color: var(--accent-foreground); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.05em; }
 .account-detail-identity h3 { margin: 0; font-size: 1.35rem; font-weight: 730; line-height: 1.3; letter-spacing: -0.035em; overflow-wrap: anywhere; }
 .account-detail-username { margin-top: 0.35rem; font-size: 0.8rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .account-detail-identity > .organization-status { margin-top: 1rem; }
@@ -2066,7 +2066,7 @@ function handleRecordAction(key: string, row: Row) {
 .account-detail-information { min-width: 0; padding-top: 0.25rem; }
 .account-detail-section + .account-detail-section { margin-top: 2rem; }
 .account-detail-section > header { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1.2rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
-.account-detail-section > header > svg { color: var(--primary); flex-shrink: 0; }
+.account-detail-section > header > svg { color: var(--link); flex-shrink: 0; }
 .account-detail-section h3 { font-size: 0.9rem; font-weight: 700; letter-spacing: -0.015em; }
 .account-detail-facts { display: grid; gap: 1.1rem; }
 .account-detail-facts > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 1rem; align-items: baseline; }
@@ -2076,7 +2076,7 @@ function handleRecordAction(key: string, row: Row) {
 .account-detail-role > strong { display: block; margin-top: 0.3rem; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.025em; }
 .account-detail-role p, .account-detail-scope p { max-width: 48ch; margin-top: 0.35rem; font-size: 0.76rem; line-height: 1.6; color: var(--muted-foreground); }
 .account-detail-scope { display: flex; align-items: start; gap: 0.8rem; margin-top: 1.5rem; }
-.account-detail-scope > svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--primary); }
+.account-detail-scope > svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--link); }
 .account-detail-scope strong { display: block; margin-top: 0.3rem; font-size: 0.9rem; font-weight: 650; }
 @media (max-width: 767px) {
     .account-detail-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
@@ -2101,10 +2101,10 @@ function handleRecordAction(key: string, row: Row) {
 .admin-action-context strong { font-size: 1rem; font-weight: 700; }
 .admin-action-context > div > span:last-child:not(.admin-context-label) { font-size: 0.8rem; color: var(--muted-foreground); }
 .admin-action-impact { display: flex; align-items: start; gap: 0.7rem; padding: 1rem 0; margin-bottom: 1.1rem; }
-.admin-action-impact > svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--primary); }
+.admin-action-impact > svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--link); }
 .admin-action-impact strong { font-size: 0.8rem; font-weight: 650; }
 .admin-action-impact p { margin-top: 0.25rem; font-size: 0.8rem; color: var(--muted-foreground); line-height: 1.65; }
-.admin-action-impact.is-caution { padding: 1rem; margin-top: 1rem; border: 1px solid color-mix(in srgb, var(--destructive) 55%, var(--border)); border-radius: 10px; }
+.admin-action-impact.is-caution { padding: 1rem; margin-top: 1rem; border: 1px solid var(--destructive-border); border-radius: 10px; }
 .admin-action-impact.is-caution > svg { color: var(--destructive); }
 .admin-action-fields { padding-top: 0.25rem; }
 .admin-action-confirmation { margin-top: 1.5rem; padding-top: 1.4rem; border-top: 1px solid var(--border); }
@@ -2146,7 +2146,7 @@ function handleRecordAction(key: string, row: Row) {
     overflow: hidden;
     padding: 0;
     border-radius: 1rem;
-    box-shadow: 0 10px 28px rgb(32 38 58 / 0.07);
+    box-shadow: 0 10px 28px var(--shadow-soft);
 }
 
 .organization-directory-heading {
@@ -2242,7 +2242,7 @@ function handleRecordAction(key: string, row: Row) {
 }
 
 .organization-directory :deep(.sip-tuntas-table th) {
-    background: color-mix(in srgb, var(--muted) 72%, var(--card));
+    background: var(--surface-subtle);
     color: var(--muted-foreground);
     font-size: 0.7rem;
     font-weight: 700;
@@ -2261,11 +2261,11 @@ function handleRecordAction(key: string, row: Row) {
 }
 
 .organization-directory :deep(.sip-tuntas-table tbody tr:not(:last-child) td) {
-    border-bottom-color: color-mix(in srgb, var(--border) 68%, transparent);
+    border-bottom-color: var(--border-subtle);
 }
 
 .organization-directory :deep(.sip-tuntas-table tbody tr:hover td) {
-    background: color-mix(in srgb, var(--muted) 42%, var(--card));
+    background: var(--surface-subtle);
 }
 
 .organization-directory :deep(.sip-tuntas-table tbody tr td) {
@@ -2338,15 +2338,15 @@ function handleRecordAction(key: string, row: Row) {
 }
 
 .organization-status.is-active {
-    border-color: #a7d8bc;
-    background: #edf8f1;
-    color: #14532d;
+    border-color: var(--success-border);
+    background: var(--success-surface);
+    color: var(--success-foreground);
 }
 
 .dark .organization-status.is-active {
-    border-color: #376b4d;
-    background: #183a2a;
-    color: #c1f0d1;
+    border-color: var(--success-border);
+    background: var(--success-surface);
+    color: var(--success-foreground);
 }
 
 .organization-status.is-inactive {
@@ -2378,7 +2378,7 @@ function handleRecordAction(key: string, row: Row) {
 }
 
 .dark .organization-directory {
-    box-shadow: 0 12px 30px rgb(0 0 0 / 0.18);
+    box-shadow: 0 12px 30px var(--shadow-medium);
 }
 
 .employee-directory,
@@ -2386,7 +2386,7 @@ function handleRecordAction(key: string, row: Row) {
     overflow: hidden;
     padding: 0;
     border-radius: 1rem;
-    box-shadow: 0 10px 28px rgb(32 38 58 / 0.07);
+    box-shadow: 0 10px 28px var(--shadow-soft);
 }
 
 .admin-custom-heading {
@@ -2485,7 +2485,7 @@ function handleRecordAction(key: string, row: Row) {
 
 .employee-directory :deep(.sip-tuntas-table th),
 .training-register :deep(.sip-tuntas-table th) {
-    background: color-mix(in srgb, var(--muted) 72%, var(--card));
+    background: var(--surface-subtle);
     color: var(--muted-foreground);
     font-size: 0.7rem;
     font-weight: 700;
@@ -2509,7 +2509,7 @@ function handleRecordAction(key: string, row: Row) {
 
 .employee-directory :deep(.sip-tuntas-table tbody tr:hover td),
 .training-register :deep(.sip-tuntas-table tbody tr:hover td) {
-    background: color-mix(in srgb, var(--muted) 42%, var(--card));
+    background: var(--surface-subtle);
 }
 
 .employee-directory :deep(.sip-tuntas-table th:first-child),
@@ -2581,15 +2581,15 @@ function handleRecordAction(key: string, row: Row) {
 }
 
 .admin-record-status.is-active {
-    border-color: #a7d8bc;
-    background: #edf8f1;
-    color: #14532d;
+    border-color: var(--success-border);
+    background: var(--success-surface);
+    color: var(--success-foreground);
 }
 
 .dark .admin-record-status.is-active {
-    border-color: #376b4d;
-    background: #183a2a;
-    color: #c1f0d1;
+    border-color: var(--success-border);
+    background: var(--success-surface);
+    color: var(--success-foreground);
 }
 
 .admin-record-status.is-inactive {
@@ -2624,7 +2624,7 @@ function handleRecordAction(key: string, row: Row) {
 
 .dark .employee-directory,
 .dark .training-register {
-    box-shadow: 0 12px 30px rgb(0 0 0 / 0.18);
+    box-shadow: 0 12px 30px var(--shadow-medium);
 }
 
 .employee-roster {
@@ -2654,7 +2654,7 @@ function handleRecordAction(key: string, row: Row) {
     border-bottom: 0;
 }
 .employee-roster-row:hover {
-    background: color-mix(in srgb, var(--muted) 45%, var(--card));
+    background: var(--surface-subtle);
 }
 .employee-roster-index {
     align-self: start;
@@ -2761,7 +2761,7 @@ function handleRecordAction(key: string, row: Row) {
     border: 2px solid var(--primary);
     border-radius: 50%;
     background: var(--card);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 11%, var(--card));
+    box-shadow: 0 0 0 4px var(--surface-selected);
     content: '';
     transform: translateY(-50%);
 }
@@ -2817,7 +2817,7 @@ function handleRecordAction(key: string, row: Row) {
     background: var(--card);
 }
 .dark .employee-roster-row:hover {
-    background: color-mix(in srgb, var(--muted) 60%, var(--card));
+    background: var(--surface-subtle);
 }
 
 :global(.access-user-page .sip-tuntas-heading) {
@@ -2828,7 +2828,7 @@ function handleRecordAction(key: string, row: Row) {
     border: 1px solid var(--border);
     border-radius: 1rem;
     background: var(--card);
-    box-shadow: 0 8px 24px rgb(32 38 58 / 0.055);
+    box-shadow: 0 8px 24px var(--shadow-soft);
 }
 :global(.access-user-page .sip-tuntas-heading h1) {
     margin-bottom: 0.35rem;
@@ -2837,7 +2837,7 @@ function handleRecordAction(key: string, row: Row) {
 }
 :global(.access-user-page .sip-tuntas-heading .sip-tuntas-eyebrow) {
     margin-bottom: 0.4rem;
-    color: var(--primary);
+    color: var(--link);
     font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.055em;
@@ -2850,30 +2850,30 @@ function handleRecordAction(key: string, row: Row) {
     flex: 0 0 auto;
 }
 :global(.dark .access-user-page .sip-tuntas-heading) {
-    box-shadow: 0 10px 28px rgb(0 0 0 / 0.2);
+    box-shadow: 0 10px 28px var(--shadow-medium);
 }
 .access-directory {
     overflow: hidden;
     padding: 0;
     border-radius: 1rem;
-    box-shadow: 0 10px 28px rgb(32 38 58 / 0.07);
+    box-shadow: 0 10px 28px var(--shadow-soft);
 }
 
 .dark .access-directory {
-    box-shadow: 0 12px 30px rgb(0 0 0 / 0.18);
+    box-shadow: 0 12px 30px var(--shadow-medium);
 }
 .access-user-page :deep(.sip-tuntas-dialog.access-user-dialog) {
     width: min(46rem, calc(100vw - 2rem));
     max-width: none;
     padding: 1.4rem 1.55rem 1.5rem;
     border-radius: 1rem;
-    box-shadow: 0 24px 64px rgb(22 28 48 / 0.2);
+    box-shadow: 0 24px 64px var(--shadow-medium);
 }
 .access-user-page :deep(.sip-tuntas-dialog.access-user-dialog-editor) {
     width: min(54rem, calc(100vw - 2rem));
 }
 .dark .access-user-page :deep(.sip-tuntas-dialog.access-user-dialog) {
-    box-shadow: 0 26px 70px rgb(0 0 0 / 0.52);
+    box-shadow: 0 26px 70px var(--shadow-strong);
 }
 .access-user-page :deep(.access-user-dialog .sip-tuntas-dialog-header) {
     margin-bottom: 1.25rem;
@@ -2896,9 +2896,9 @@ function handleRecordAction(key: string, row: Row) {
 .access-user-page :deep(.access-user-dialog-intro) {
     margin-bottom: 1.15rem;
     padding: 0.95rem 1rem;
-    border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
+    border: 1px solid var(--border-accent);
     border-radius: 0.75rem;
-    background: color-mix(in srgb, var(--primary) 5%, var(--card));
+    background: var(--surface-selected);
 }
 .access-user-page :deep(.access-user-dialog-intro strong) {
     display: block;
@@ -2923,7 +2923,7 @@ function handleRecordAction(key: string, row: Row) {
     padding: 0.9rem 1rem;
     border: 1px solid var(--border);
     border-radius: 0.8rem;
-    background: color-mix(in srgb, var(--muted) 56%, var(--card));
+    background: var(--surface-subtle);
 }
 .access-user-page :deep(.access-user-dialog-profile > div),
 .access-user-page :deep(.access-user-detail-profile > div) {
@@ -2972,7 +2972,7 @@ function handleRecordAction(key: string, row: Row) {
     padding: 0.9rem 1rem;
     border: 1px solid var(--border);
     border-radius: 0.75rem;
-    background: color-mix(in srgb, var(--muted) 42%, var(--card));
+    background: var(--surface-subtle);
 }
 .access-user-page :deep(.access-user-detail-grid dt) {
     margin-bottom: 0.35rem;
@@ -2996,7 +2996,7 @@ function handleRecordAction(key: string, row: Row) {
     margin: 0;
     padding: 0.9rem 1.1rem 0.8rem;
     border-bottom: 1px solid var(--border);
-    background: color-mix(in srgb, var(--muted) 48%, var(--card));
+    background: var(--surface-subtle);
 }
 .access-directory-toolbar > .min-w-0 { min-width: 0; }
 .access-directory-toolbar :deep(.sip-tuntas-label) { margin-bottom: 0.3rem; font-size: 0.72rem; }
@@ -3036,7 +3036,7 @@ function handleRecordAction(key: string, row: Row) {
 .access-view-switch button.selected {
     background: var(--primary);
     color: var(--primary-foreground);
-    box-shadow: 0 1px 3px rgb(32 38 58 / 0.16);
+    box-shadow: 0 1px 3px var(--shadow-medium);
 }
 .access-view-switch button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .access-directory .admin-custom-result-range {
@@ -3070,7 +3070,7 @@ function handleRecordAction(key: string, row: Row) {
 .access-directory-roles :deep(.sip-tuntas-table th:nth-child(2)) { min-width: 18rem; }
 .access-directory :deep(.sip-tuntas-table th) {
     padding: 0.75rem 0.9rem;
-    background: color-mix(in srgb, var(--muted) 84%, var(--card));
+    background: var(--surface-subtle);
     color: var(--muted-foreground);
     font-size: 0.68rem;
     font-weight: 700;
@@ -3080,8 +3080,8 @@ function handleRecordAction(key: string, row: Row) {
     white-space: nowrap;
 }
 .access-directory :deep(.sip-tuntas-table td) { padding: 0.72rem 0.9rem; color: var(--foreground); font-size: 0.82rem; vertical-align: middle; }
-.access-directory :deep(.sip-tuntas-table tbody tr:not(:last-child) td) { border-bottom: 1px solid color-mix(in srgb, var(--border) 76%, transparent); }
-.access-directory :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) { background: color-mix(in srgb, var(--muted) 44%, var(--card)); }
+.access-directory :deep(.sip-tuntas-table tbody tr:not(:last-child) td) { border-bottom: 1px solid var(--border-subtle); }
+.access-directory :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) { background: var(--surface-subtle); }
 .access-directory :deep(.sip-tuntas-table td:last-child),
 .access-directory :deep(.sip-tuntas-table th:last-child) { width: 8.5rem; text-align: right; }
 .access-directory-users :deep(.sip-tuntas-table-wrap) {
@@ -3091,7 +3091,7 @@ function handleRecordAction(key: string, row: Row) {
     border-radius: 0;
 }
 .access-directory-users :deep(.sip-tuntas-table th) {
-    background: color-mix(in srgb, var(--muted) 72%, var(--card));
+    background: var(--surface-subtle);
     font-size: 0.7rem;
     letter-spacing: 0.035em;
 }
@@ -3111,10 +3111,10 @@ function handleRecordAction(key: string, row: Row) {
     padding-right: 1.5rem;
 }
 .access-directory-users :deep(.sip-tuntas-table tbody tr:not(:last-child) td) {
-    border-bottom-color: color-mix(in srgb, var(--border) 68%, transparent);
+    border-bottom-color: var(--border-subtle);
 }
 .access-directory-users :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) {
-    background: color-mix(in srgb, var(--muted) 42%, var(--card));
+    background: var(--surface-subtle);
 }
 .access-directory-users :deep(.sip-tuntas-table tbody tr td) {
     transition: background-color 150ms ease;
@@ -3127,7 +3127,7 @@ function handleRecordAction(key: string, row: Row) {
 .access-table-primary { color: var(--foreground); font-weight: 680; }
 .access-table-person small,
 .access-table-role small { color: var(--muted-foreground); font-size: 0.74rem; }
-.access-table-permission-count { display: inline-grid; min-width: 1.75rem; min-height: 1.75rem; place-items: center; margin-right: 0.25rem; border-radius: 0.45rem; background: color-mix(in srgb, var(--primary) 10%, var(--card)); color: var(--primary); font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.access-table-permission-count { display: inline-grid; min-width: 1.75rem; min-height: 1.75rem; place-items: center; margin-right: 0.25rem; border-radius: 0.45rem; background: var(--surface-selected); color: var(--link); font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .user-access-list,
 .role-register {
@@ -3153,13 +3153,13 @@ function handleRecordAction(key: string, row: Row) {
     border: 1px solid var(--border);
     border-radius: 0.9rem;
     background: var(--card);
-    box-shadow: 0 5px 16px rgb(32 38 58 / 0.035);
+    box-shadow: 0 5px 16px var(--shadow-soft);
     transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 .user-access-card:hover {
     transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--primary) 34%, var(--border));
-    box-shadow: 0 10px 24px rgb(32 38 58 / 0.08);
+    border-color: var(--border-accent);
+    box-shadow: 0 10px 24px var(--shadow-soft);
 }
 .user-access-card-heading {
     display: flex;
@@ -3197,7 +3197,7 @@ function handleRecordAction(key: string, row: Row) {
     border-bottom: 0;
 }
 .role-register-entry:hover {
-    background: color-mix(in srgb, var(--muted) 48%, var(--card));
+    background: var(--surface-subtle);
 }
 .user-access-identity {
     display: flex;
@@ -3211,10 +3211,10 @@ function handleRecordAction(key: string, row: Row) {
     width: 2.65rem;
     height: 2.65rem;
     place-items: center;
-    border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
+    border: 1px solid var(--border-accent);
     border-radius: 0.7rem;
-    background: color-mix(in srgb, var(--primary) 10%, var(--card));
-    color: var(--primary);
+    background: var(--surface-selected);
+    color: var(--link);
     font-size: 1.05rem;
     font-weight: 750;
 }
@@ -3288,7 +3288,7 @@ function handleRecordAction(key: string, row: Row) {
     border: 1px solid var(--border);
     border-radius: 0.8rem;
     background: var(--muted);
-    color: var(--primary);
+    color: var(--link);
     font-size: 0.8rem;
     font-weight: 750;
     letter-spacing: 0.04em;

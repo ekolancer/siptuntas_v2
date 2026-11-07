@@ -212,8 +212,8 @@ class OperationsController extends Controller
             }
         }
         abort_if(! $allowed, 403);
-        $values = array_filter($this->settings->snapshot(), fn ($key) => in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
-        $values += ['site.name' => 'SIP-TUNTAS', 'site.description' => 'Sistem informasi tindak lanjut audit', 'theme.primary_color' => '#7627e8', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'security.totp_required' => false, 'retention.audit_days' => 365, 'retention.system_days' => 30, 'monitoring.error_threshold' => 10];
+        $values = array_filter($this->settings->snapshot(), fn ($key) => ! str_starts_with($key, 'theme.') && in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
+        $values += ['site.name' => 'SIP-TUNTAS', 'site.description' => 'Sistem informasi tindak lanjut audit', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'security.totp_required' => false, 'retention.audit_days' => 365, 'retention.system_days' => 30, 'monitoring.error_threshold' => 10];
         $values = array_filter($values, fn ($key) => in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
 
         return Inertia::render('Settings/Platform', ['settings' => $values, 'smtp_password_configured' => in_array('smtp', $allowed, true) && $this->settings->get('smtp.password') !== null, 'allowedGroups' => $allowed, 'canTestSmtp' => $this->access->permissionAllowed($request->user(), 'settings.smtp.test')]);
@@ -223,7 +223,7 @@ class OperationsController extends Controller
     {
         $v = $request->validate(['settings' => 'required|array', 'reason' => 'nullable|string|max:2000']);
         $v['reason'] ??= 'Pembaruan konfigurasi aplikasi.';
-        $rules = ['site.name' => 'required|string|max:100', 'site.description' => 'nullable|string|max:2000', 'theme.primary_color' => 'required|regex:/^#[0-9a-fA-F]{6}$/', 'smtp.host' => 'nullable|string|max:255', 'smtp.port' => 'required|integer|min:1|max:65535', 'smtp.username' => 'nullable|string|max:255', 'smtp.password' => 'nullable|string|max:2000', 'smtp.encryption' => 'nullable|in:tls,ssl,none', 'smtp.from_address' => 'nullable|email|max:255', 'smtp.from_name' => 'nullable|string|max:100', 'security.totp_required' => 'required|boolean', 'retention.audit_days' => 'required|integer|min:30|max:3650', 'retention.system_days' => 'required|integer|min:7|max:3650', 'monitoring.error_threshold' => 'required|integer|min:1|max:100000'];
+        $rules = ['site.name' => 'required|string|max:100', 'site.description' => 'nullable|string|max:2000', 'smtp.host' => 'nullable|string|max:255', 'smtp.port' => 'required|integer|min:1|max:65535', 'smtp.username' => 'nullable|string|max:255', 'smtp.password' => 'nullable|string|max:2000', 'smtp.encryption' => 'nullable|in:tls,ssl,none', 'smtp.from_address' => 'nullable|email|max:255', 'smtp.from_name' => 'nullable|string|max:100', 'security.totp_required' => 'required|boolean', 'retention.audit_days' => 'required|integer|min:30|max:3650', 'retention.system_days' => 'required|integer|min:7|max:3650', 'monitoring.error_threshold' => 'required|integer|min:1|max:100000'];
         foreach ($v['settings'] as $key => $value) {
             abort_unless(array_key_exists($key, $rules), 422, 'Pengaturan tidak dikenal.');
             $this->access->authorize($request->user(), $this->groups()[explode('.', $key)[0]]);

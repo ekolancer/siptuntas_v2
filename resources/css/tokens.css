@@ -1,0 +1,452 @@
+/* ==========================================================================
+   Design tokens
+   Lapisan 1  PALETTE   : satu-satunya tempat nilai warna mentah (hex) berada.
+   Lapisan 2  SEMANTIC  : peran warna (primary, card, border, success, ...).
+   Lapisan 3  @theme    : pemetaan ke utility Tailwind.
+   Komponen hanya boleh memakai token semantic, bukan palette.
+   ========================================================================== */
+:root {
+    color-scheme: light;
+
+    /* ---------- 1. PALETTE (global) ---------- */
+    --palette-primary: #2563eb; /* biru: aksi utama, link, chart-1 */
+    --palette-primary-light: #60a5fa; /* varian terang untuk dark mode */
+    --palette-secondary: #0f172a; /* navy: teks, netral, sidebar */
+    --palette-accent: #f17b18; /* oranye BNPB: penanda & identitas (bukan teks) */
+    --palette-white: #ffffff;
+
+    --palette-success: #166534;
+    --palette-success-light: #4ade80;
+    --palette-warning: #854d0e;
+    --palette-warning-light: #fbbf24;
+    --palette-danger: #b91c1c;
+    --palette-danger-light: #f87171;
+
+    /* Palet data visualization: 5 hue berbeda, aman untuk buta warna */
+    --palette-data-1: var(--palette-primary); /* biru   */
+    --palette-data-2: #0f766e; /* teal   */
+    --palette-data-3: #7c3aed; /* ungu   */
+    --palette-data-4: #d97706; /* amber  */
+    --palette-data-5: #64748b; /* slate  */
+
+    /* ---------- 2. SEMANTIC ---------- */
+    --background: color-mix(
+        in srgb,
+        var(--palette-secondary) 3%,
+        var(--palette-white)
+    );
+    --foreground: var(--palette-secondary);
+    --card: var(--palette-white);
+    --card-foreground: var(--foreground);
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
+
+    --primary: var(--palette-primary);
+    /* Putih di atas #2563eb = 5,17:1 */
+    --primary-foreground: var(--palette-white);
+    --primary-hover: color-mix(
+        in srgb,
+        var(--palette-primary) 88%,
+        var(--palette-secondary)
+    );
+    --link: color-mix(
+        in srgb,
+        var(--palette-primary) 80%,
+        var(--palette-secondary)
+    );
+
+    --secondary: color-mix(
+        in srgb,
+        var(--palette-secondary) 8%,
+        var(--palette-white)
+    );
+    --secondary-foreground: var(--foreground);
+    --muted: color-mix(
+        in srgb,
+        var(--palette-secondary) 6%,
+        var(--palette-white)
+    );
+    --muted-foreground: color-mix(
+        in srgb,
+        var(--palette-secondary) 72%,
+        var(--palette-white)
+    );
+    --accent: color-mix(in srgb, var(--palette-primary) 12%, var(--card));
+    --accent-foreground: var(--link);
+
+    --border: color-mix(
+        in srgb,
+        var(--palette-secondary) 20%,
+        var(--palette-white)
+    );
+    --input: color-mix(
+        in srgb,
+        var(--palette-secondary) 48%,
+        var(--palette-white)
+    );
+    --ring: var(--palette-primary);
+    --border-subtle: color-mix(in srgb, var(--border) 70%, var(--card));
+    --border-accent: color-mix(in srgb, var(--primary) 40%, var(--border));
+    --surface-subtle: color-mix(in srgb, var(--muted) 60%, var(--card));
+    --surface-selected: color-mix(in srgb, var(--primary) 10%, var(--card));
+    --focus-halo: color-mix(in srgb, var(--ring) 30%, transparent);
+
+    /* Aksen identitas BNPB. Untuk fill, indikator, ikon, badge.
+       Teks oranye di atas putih hanya 2,8:1, gunakan --brand-accent-text. */
+    --brand-accent: var(--palette-accent);
+    --brand-accent-foreground: var(--palette-secondary);
+    --brand-accent-text: color-mix(
+        in srgb,
+        var(--palette-accent) 60%,
+        var(--palette-secondary)
+    );
+    --brand-accent-surface: color-mix(
+        in srgb,
+        var(--palette-accent) 12%,
+        var(--card)
+    );
+    --brand-accent-border: color-mix(
+        in srgb,
+        var(--palette-accent) 45%,
+        var(--card)
+    );
+
+    --inverse: var(--palette-secondary);
+    --inverse-foreground: var(--palette-white);
+    --inverse-muted: color-mix(
+        in srgb,
+        var(--palette-white) 75%,
+        var(--palette-secondary)
+    );
+    --inverse-border: color-mix(
+        in srgb,
+        var(--palette-white) 20%,
+        var(--palette-secondary)
+    );
+    --inverse-accent: color-mix(
+        in srgb,
+        var(--palette-primary-light) 70%,
+        var(--palette-white)
+    );
+    --overlay: color-mix(in srgb, var(--palette-secondary) 60%, transparent);
+    --shadow-soft: color-mix(in srgb, var(--palette-secondary) 8%, transparent);
+    --shadow-medium: color-mix(
+        in srgb,
+        var(--palette-secondary) 18%,
+        transparent
+    );
+    --shadow-strong: color-mix(
+        in srgb,
+        var(--palette-secondary) 28%,
+        transparent
+    );
+
+    --success: var(--palette-success);
+    --success-foreground: var(--success);
+    --success-surface: color-mix(
+        in srgb,
+        var(--palette-success) 8%,
+        var(--card)
+    );
+    --success-border: color-mix(
+        in srgb,
+        var(--palette-success) 40%,
+        var(--card)
+    );
+    --warning: var(--palette-warning);
+    --warning-foreground: var(--warning);
+    --warning-surface: color-mix(
+        in srgb,
+        var(--palette-warning) 8%,
+        var(--card)
+    );
+    --warning-border: color-mix(
+        in srgb,
+        var(--palette-warning) 40%,
+        var(--card)
+    );
+    --destructive: var(--palette-danger);
+    --destructive-foreground: var(--destructive);
+    --destructive-surface: color-mix(
+        in srgb,
+        var(--palette-danger) 7%,
+        var(--card)
+    );
+    --destructive-border: color-mix(
+        in srgb,
+        var(--palette-danger) 40%,
+        var(--card)
+    );
+    --on-destructive: var(--palette-white);
+    --info: var(--link);
+    --info-foreground: var(--link);
+    --info-surface: var(--accent);
+    --info-border: var(--border-accent);
+
+    --chart-1: var(--palette-data-1);
+    --chart-2: var(--palette-data-2);
+    --chart-3: var(--palette-data-3);
+    --chart-4: var(--palette-data-4);
+    --chart-5: var(--palette-data-5);
+    --chart-status-ss: var(--chart-2);
+    --chart-status-bss: var(--chart-4);
+    --chart-status-btl: var(--chart-5);
+    --chart-tooltip: var(--inverse);
+    --chart-tooltip-foreground: var(--inverse-foreground);
+
+    --sidebar-background: var(--inverse);
+    --sidebar: var(--sidebar-background);
+    --sidebar-foreground: var(--inverse-foreground);
+    --sidebar-primary: var(--inverse-accent);
+    --sidebar-primary-foreground: var(--palette-secondary);
+    --sidebar-accent: color-mix(
+        in srgb,
+        var(--palette-primary) 22%,
+        var(--palette-secondary)
+    );
+    --sidebar-accent-foreground: var(--inverse-foreground);
+    --sidebar-border: var(--inverse-border);
+    --sidebar-ring: var(--inverse-accent);
+    --sidebar-indicator: var(--brand-accent); /* penanda menu aktif */
+
+    /* Preview tema harus menampilkan kedua mode di tema aktif apa pun. */
+    --preview-light-background: color-mix(
+        in srgb,
+        var(--palette-secondary) 3%,
+        var(--palette-white)
+    );
+    --preview-light-card: var(--palette-white);
+    --preview-light-muted: color-mix(
+        in srgb,
+        var(--palette-secondary) 12%,
+        var(--palette-white)
+    );
+    --preview-light-border: color-mix(
+        in srgb,
+        var(--palette-secondary) 20%,
+        var(--palette-white)
+    );
+    --preview-dark-background: var(--palette-secondary);
+    --preview-dark-card: color-mix(
+        in srgb,
+        var(--palette-white) 6%,
+        var(--palette-secondary)
+    );
+    --preview-dark-muted: color-mix(
+        in srgb,
+        var(--palette-white) 14%,
+        var(--palette-secondary)
+    );
+    --preview-dark-border: color-mix(
+        in srgb,
+        var(--palette-white) 28%,
+        var(--palette-secondary)
+    );
+}
+
+:root.dark {
+    color-scheme: dark;
+
+    /* Palette yang berubah di dark mode */
+    --palette-data-1: var(--palette-primary-light);
+    --palette-data-2: #2dd4bf;
+    --palette-data-3: #a78bfa;
+    --palette-data-4: #fbbf24;
+    --palette-data-5: #94a3b8;
+
+    --background: var(--palette-secondary);
+    --foreground: var(--palette-white);
+    --card: color-mix(
+        in srgb,
+        var(--palette-white) 6%,
+        var(--palette-secondary)
+    );
+    --popover: color-mix(
+        in srgb,
+        var(--palette-white) 9%,
+        var(--palette-secondary)
+    );
+
+    /* Primary terang agar kontras di atas surface gelap; teks navy 6,9:1 */
+    --primary: var(--palette-primary-light);
+    --primary-foreground: var(--palette-secondary);
+    --primary-hover: color-mix(
+        in srgb,
+        var(--palette-primary-light) 85%,
+        var(--palette-white)
+    );
+    --link: color-mix(
+        in srgb,
+        var(--palette-primary-light) 60%,
+        var(--palette-white)
+    );
+    --ring: var(--palette-primary-light);
+
+    --secondary: color-mix(
+        in srgb,
+        var(--palette-white) 14%,
+        var(--palette-secondary)
+    );
+    --muted: color-mix(
+        in srgb,
+        var(--palette-white) 10%,
+        var(--palette-secondary)
+    );
+    --muted-foreground: color-mix(
+        in srgb,
+        var(--palette-white) 72%,
+        var(--palette-secondary)
+    );
+    --accent: color-mix(in srgb, var(--palette-primary-light) 18%, var(--card));
+    --border: color-mix(
+        in srgb,
+        var(--palette-white) 24%,
+        var(--palette-secondary)
+    );
+    --input: color-mix(
+        in srgb,
+        var(--palette-white) 42%,
+        var(--palette-secondary)
+    );
+    --shadow-soft: color-mix(
+        in srgb,
+        var(--palette-secondary) 35%,
+        transparent
+    );
+    --shadow-medium: color-mix(
+        in srgb,
+        var(--palette-secondary) 55%,
+        transparent
+    );
+    --shadow-strong: color-mix(
+        in srgb,
+        var(--palette-secondary) 80%,
+        transparent
+    );
+
+    --brand-accent-text: color-mix(
+        in srgb,
+        var(--palette-accent) 80%,
+        var(--palette-white)
+    );
+    --brand-accent-surface: color-mix(
+        in srgb,
+        var(--palette-accent) 12%,
+        var(--card)
+    );
+    --brand-accent-border: color-mix(
+        in srgb,
+        var(--palette-accent) 45%,
+        var(--card)
+    );
+
+    --success: var(--palette-success-light);
+    --success-surface: color-mix(
+        in srgb,
+        var(--palette-success-light) 12%,
+        var(--card)
+    );
+    --success-border: color-mix(in srgb, var(--success) 45%, var(--card));
+    --warning: var(--palette-warning-light);
+    --warning-surface: color-mix(
+        in srgb,
+        var(--palette-warning-light) 12%,
+        var(--card)
+    );
+    --warning-border: color-mix(in srgb, var(--warning) 45%, var(--card));
+    --destructive: var(--palette-danger-light);
+    --destructive-surface: color-mix(
+        in srgb,
+        var(--palette-danger-light) 12%,
+        var(--card)
+    );
+    --destructive-border: color-mix(
+        in srgb,
+        var(--destructive) 45%,
+        var(--card)
+    );
+    --on-destructive: var(--palette-secondary);
+}
+
+@theme inline {
+    --color-*: initial;
+    --shadow-2xs: 0 1px var(--shadow-soft);
+    --shadow-xs: 0 1px 2px var(--shadow-soft);
+    --shadow-sm: 0 1px 3px var(--shadow-soft), 0 1px 2px var(--shadow-soft);
+    --shadow-md: 0 4px 6px var(--shadow-medium), 0 2px 4px var(--shadow-soft);
+    --shadow-lg: 0 10px 15px var(--shadow-medium), 0 4px 6px var(--shadow-soft);
+    --shadow-xl:
+        0 20px 25px var(--shadow-medium), 0 8px 10px var(--shadow-soft);
+    --shadow-2xl: 0 25px 50px var(--shadow-strong);
+    --inset-shadow-2xs: inset 0 1px var(--shadow-soft);
+    --inset-shadow-xs: inset 0 1px 2px var(--shadow-soft);
+    --inset-shadow-sm: inset 0 2px 4px var(--shadow-soft);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary-hover: var(--primary-hover);
+    --color-link: var(--link);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+
+    --color-brand-accent: var(--brand-accent);
+    --color-brand-accent-foreground: var(--brand-accent-foreground);
+    --color-brand-accent-text: var(--brand-accent-text);
+    --color-brand-accent-surface: var(--brand-accent-surface);
+    --color-brand-accent-border: var(--brand-accent-border);
+
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-destructive-surface: var(--destructive-surface);
+    --color-destructive-border: var(--destructive-border);
+    --color-on-destructive: var(--on-destructive);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-success-surface: var(--success-surface);
+    --color-success-border: var(--success-border);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-warning-surface: var(--warning-surface);
+    --color-warning-border: var(--warning-border);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+    --color-info-surface: var(--info-surface);
+    --color-info-border: var(--info-border);
+
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-overlay: var(--overlay);
+    --color-inverse: var(--inverse);
+    --color-inverse-foreground: var(--inverse-foreground);
+    --color-surface-subtle: var(--surface-subtle);
+    --color-surface-selected: var(--surface-selected);
+    --color-border-subtle: var(--border-subtle);
+    --color-border-accent: var(--border-accent);
+
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-indicator: var(--sidebar-indicator);
+
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+}

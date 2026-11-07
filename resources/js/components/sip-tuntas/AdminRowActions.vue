@@ -97,10 +97,10 @@ const props = defineProps<{
     align-items: center;
     gap: 0.62rem;
     padding: 0.32rem 0.62rem 0.32rem 0.38rem;
-    border-color: color-mix(in srgb, var(--primary) 22%, var(--border));
+    border-color: var(--border-accent);
     border-radius: 0.68rem;
-    background: color-mix(in srgb, var(--accent) 26%, var(--card));
-    box-shadow: 0 1px 2px rgb(32 38 58 / 0.07);
+    background: var(--surface-selected);
+    box-shadow: 0 1px 2px var(--shadow-soft);
     transition:
         border-color 160ms ease,
         background-color 160ms ease,
@@ -110,9 +110,9 @@ const props = defineProps<{
 
 .admin-row-actions-trigger:hover,
 .admin-row-actions-trigger[data-state='open'] {
-    border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
-    background: color-mix(in srgb, var(--accent) 52%, var(--card));
-    box-shadow: 0 3px 9px rgb(32 38 58 / 0.1);
+    border-color: var(--border-accent);
+    background: var(--surface-selected);
+    box-shadow: 0 3px 9px var(--shadow-soft);
     transform: translateY(-1px);
 }
 
@@ -122,10 +122,10 @@ const props = defineProps<{
     height: 1.9rem;
     flex: 0 0 auto;
     place-items: center;
-    border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent);
+    border: 1px solid var(--focus-halo);
     border-radius: 0.48rem;
-    background: color-mix(in srgb, var(--primary) 12%, var(--card));
-    color: var(--primary);
+    background: var(--surface-selected);
+    color: var(--link);
 }
 
 .admin-row-actions-copy {

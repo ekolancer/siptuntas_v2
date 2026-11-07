@@ -90,8 +90,8 @@ defineExpose({ showModal, close });
     padding: 0;
     border-radius: 20px;
     background: var(--card);
-    border-color: color-mix(in srgb, var(--border) 85%, transparent);
-    box-shadow: 0 28px 80px rgb(20 25 48 / 0.22);
+    border-color: var(--border-subtle);
+    box-shadow: 0 28px 80px var(--shadow-strong);
 }
 .workspace-dialog-frame {
     display: flex;

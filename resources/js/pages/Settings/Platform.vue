@@ -5,7 +5,6 @@ import { useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import {
     Building2,
-    Palette,
     Mail,
     ShieldCheck,
     Database,
@@ -29,17 +28,6 @@ const groups = [
                 key: 'site.description',
                 label: 'Deskripsi situs',
                 type: 'textarea',
-            },
-        ],
-    },
-    {
-        name: 'Tema',
-        permission: 'settings.theme.manage',
-        fields: [
-            {
-                key: 'theme.primary_color',
-                label: 'Warna utama (hex)',
-                type: 'color',
             },
         ],
     },
@@ -126,10 +114,6 @@ const groupDetails = [
         description: 'Identitas yang ditampilkan kepada pengguna aplikasi.',
     },
     {
-        icon: Palette,
-        description: 'Warna merek untuk tindakan utama di dalam aplikasi.',
-    },
-    {
         icon: Mail,
         description: 'Koneksi server dan identitas pengirim email aplikasi.',
     },
@@ -156,6 +140,14 @@ function detailsFor(name: string) {
         description="Perubahan konfigurasi dicatat dalam audit. Pengaturan rahasia tidak ditampilkan kembali."
         :errors="form.errors"
     >
+        <section v-if="can('settings.theme.manage')" class="sip-tuntas-section">
+            <h2>Tema aplikasi</h2>
+            <p class="sip-tuntas-muted">
+                Biru untuk aksi utama, navy untuk warna dasar, dan oranye BNPB
+                untuk identitas digunakan secara konsisten di seluruh aplikasi.
+                Pilih mode terang atau gelap melalui pengaturan tampilan.
+            </p>
+        </section>
         <nav class="workspace-index" aria-label="Bagian pengaturan aplikasi">
             <a
                 v-for="group in visibleGroups"
@@ -237,31 +229,6 @@ function detailsFor(name: string) {
                                     ).value
                                 "
                             />
-                            <div
-                                v-else-if="field.type === 'color'"
-                                class="workspace-color"
-                            >
-                                <span
-                                    :style="{
-                                        backgroundColor: /^#[0-9a-f]{6}$/i.test(
-                                            String(form.settings[field.key]),
-                                        )
-                                            ? String(form.settings[field.key])
-                                            : 'transparent',
-                                    }"
-                                    aria-hidden="true"
-                                />
-                                <FormInput
-                                    :id="field.key"
-                                    v-model="form.settings[field.key]"
-                                    type="text"
-                                    pattern="#[0-9a-fA-F]{6}"
-                                    maxlength="7"
-                                    spellcheck="false"
-                                    placeholder="#7627e8"
-                                    aria-describedby="theme-color-hint"
-                                />
-                            </div>
                             <FormInput
                                 v-else
                                 :id="field.key"
@@ -273,13 +240,6 @@ function detailsFor(name: string) {
                                         : 'off'
                                 "
                             />
-                            <p
-                                v-if="field.type === 'color'"
-                                id="theme-color-hint"
-                                class="sip-tuntas-muted"
-                            >
-                                Gunakan kode hex enam digit, misalnya #7627e8.
-                            </p>
                             <p
                                 v-if="field.type === 'password'"
                                 class="sip-tuntas-muted"
@@ -295,7 +255,6 @@ function detailsFor(name: string) {
                 </div>
             </section>
             <section v-if="visibleGroups.length" class="sip-tuntas-section">
-
                 <div class="workspace-save">
                     <p>Perubahan konfigurasi dicatat dalam jejak audit.</p>
                     <button

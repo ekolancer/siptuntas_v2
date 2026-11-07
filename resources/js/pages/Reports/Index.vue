@@ -448,10 +448,10 @@ function submit() {
     align-items: end;
     min-height: 6.5rem;
     padding: 0.9rem 1.1rem 0.85rem;
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
     border-radius: 0.75rem;
     background: var(--card);
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 4%, transparent);
+    box-shadow: 0 1px 0 var(--shadow-soft);
     overflow: hidden;
 }
 .report-register-summary > div::before {
@@ -459,17 +459,17 @@ function submit() {
     position: absolute;
     inset: 0 auto 0 0;
     width: 0.2rem;
-    background: color-mix(in srgb, var(--primary) 32%, var(--report-line));
+    background: var(--border-accent);
 }
 .report-register-summary > div:first-child {
-    background: color-mix(in srgb, var(--primary) 6%, var(--card));
-    border-color: color-mix(in srgb, var(--primary) 30%, var(--card));
+    background: var(--surface-selected);
+    border-color: var(--surface-selected);
 }
 .report-register-summary > div:first-child::before {
     background: var(--primary);
 }
 .report-register-summary > div:last-child {
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
 }
 .report-register-summary dt {
     grid-column: 1 / -1;
@@ -516,7 +516,7 @@ function submit() {
 }
 .report-register-list .report-filter {
     grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
     padding: 1.25rem;
     border-radius: 0.625rem;
     gap: 1.25rem;
@@ -532,7 +532,7 @@ function submit() {
     margin-bottom: 1rem;
 }
 .report-register-list .sip-tuntas-table-wrap {
-    border: 1px solid var(--report-line);
+    border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
 }
 .report-register-list .sip-tuntas-table th {
@@ -555,10 +555,10 @@ function submit() {
     text-decoration: none;
 }
 .report-register-list .report-record-title:hover {
-    color: var(--primary);
+    color: var(--link);
 }
 .report-register-arrow {
-    color: var(--primary);
+    color: var(--link);
     flex-shrink: 0;
 }
 .report-register-list .report-source {
@@ -590,7 +590,7 @@ function submit() {
         font-size: 0.625rem;
     }
     .report-register-summary > div:nth-child(2) {
-        border-inline-end: 1px solid var(--report-line);
+        border-inline-end: 1px solid var(--border-subtle);
     }
     .report-register-list .report-filter {
         padding: 1rem;

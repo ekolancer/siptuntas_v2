@@ -14,13 +14,6 @@ class AccountSecurity
     {
         $settings = app(SettingsService::class);
         config(['app.name' => $settings->get('site.name', 'SIP-TUNTAS')]);
-        $color = $settings->get('theme.primary_color', '#7627e8');
-        $request->attributes->set('site_primary_color', is_string($color) && preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#7627e8');
-        $safeColor = $request->attributes->get('site_primary_color');
-        $channels = array_map(fn ($offset) => hexdec(substr($safeColor, $offset, 2)) / 255, [1, 3, 5]);
-        $linear = array_map(fn ($channel) => $channel <= 0.04045 ? $channel / 12.92 : (($channel + 0.055) / 1.055) ** 2.4, $channels);
-        $luminance = 0.2126 * $linear[0] + 0.7152 * $linear[1] + 0.0722 * $linear[2];
-        $request->attributes->set('site_primary_foreground', ($luminance + 0.05) / 0.05 >= 1.05 / ($luminance + 0.05) ? '#000000' : '#ffffff');
         if ($settings->get('smtp.host')) {
             $settings->applySmtp();
         }

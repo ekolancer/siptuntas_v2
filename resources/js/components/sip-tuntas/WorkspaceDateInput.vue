@@ -350,7 +350,7 @@ function onEnter(event: KeyboardEvent) {
     background: var(--muted);
 }
 .workspace-calendar-selection > svg {
-    color: var(--primary);
+    color: var(--link);
     flex-shrink: 0;
 }
 .workspace-calendar-selection > div {
@@ -410,10 +410,10 @@ function onEnter(event: KeyboardEvent) {
     margin: auto;
     border: 1px solid var(--border);
     border-radius: 16px;
-    box-shadow: 0 24px 80px rgb(25 28 49 / 0.25);
+    box-shadow: 0 24px 80px var(--shadow-strong);
 }
 .workspace-calendar::backdrop {
-    background: rgb(19 23 40 / 0.5);
+    background: var(--overlay);
 }
 .workspace-calendar header,
 .workspace-calendar-month,

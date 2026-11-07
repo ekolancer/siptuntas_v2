@@ -103,13 +103,13 @@ const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
 </template>
 
 <style scoped>
-:global(.workspace-mobile-navigation) { margin: 0.5rem; height: calc(100dvh - 1rem); max-width: calc(100vw - 1rem); width: 320px; border: 1px solid var(--border); border-radius: 18px; background: var(--card); gap: 0; overflow: hidden; box-shadow: 0 24px 80px rgb(0 0 0 / 0.22); }
-.workspace-mobile-navigation-heading { position: relative; padding: 1.25rem 3.5rem 1.1rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--muted); gap: 0.55rem; }
+:global(.workspace-mobile-navigation) { margin: 0.5rem; height: calc(100dvh - 1rem); max-width: calc(100vw - 1rem); width: 320px; border: 1px solid var(--sidebar-border); border-radius: 18px; background: var(--sidebar-background); color: var(--sidebar-foreground); gap: 0; overflow: hidden; box-shadow: 0 24px 80px var(--shadow-strong); }
+.workspace-mobile-navigation-heading { position: relative; padding: 1.25rem 3.5rem 1.1rem 1.25rem; border-bottom: 1px solid var(--sidebar-border); background: var(--sidebar-background); gap: 0.55rem; }
 .workspace-mobile-navigation-heading > div { display: flex; gap: 0.55rem; align-items: center; }
-.workspace-mobile-navigation-heading > div > svg { color: var(--primary); flex-shrink: 0; }
-.workspace-mobile-navigation-heading :deep(h2) { font-size: 0.85rem; letter-spacing: -0.02em; }
-.workspace-mobile-navigation-heading :deep(p) { font-size: 0.72rem; line-height: 1.6; }
-.workspace-mobile-navigation-heading > button { position: absolute; right: 0.65rem; top: 0.65rem; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.workspace-mobile-navigation-heading > div > svg { color: var(--sidebar-primary); flex-shrink: 0; }
+.workspace-mobile-navigation-heading :deep(h2) { color: var(--sidebar-foreground); font-size: 0.85rem; letter-spacing: -0.02em; }
+.workspace-mobile-navigation-heading :deep(p) { color: var(--inverse-muted); font-size: 0.72rem; line-height: 1.6; }
+.workspace-mobile-navigation-heading > button { position: absolute; right: 0.65rem; top: 0.65rem; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--sidebar-border); border-radius: 10px; background: var(--sidebar-accent); color: var(--sidebar-foreground); }
 .workspace-mobile-navigation-heading > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { :global(.workspace-mobile-navigation) { animation: none; transition: none; } }
 </style>
