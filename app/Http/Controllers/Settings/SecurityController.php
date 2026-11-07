@@ -65,6 +65,8 @@ class SecurityController extends Controller
             'password' => $request->password,
         ]);
 
+        $request->session()->passwordConfirmed();
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 
         return back()->with('success', 'Password Anda berhasil diperbarui.');

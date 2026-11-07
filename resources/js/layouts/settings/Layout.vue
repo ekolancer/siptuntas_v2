@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import { UserRound, ShieldCheck, Palette } from '@lucide/vue';
+import { Link, router } from '@inertiajs/vue3';
+import { UserRound, ShieldCheck } from '@lucide/vue';
 import '../../../css/premium-workspace.css';
 import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
+import { usePasswordConfirmation } from '@/composables/usePasswordConfirmation';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { toUrl } from '@/lib/utils';
-import { edit as editAppearance } from '@/routes/appearance';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 
@@ -19,18 +19,19 @@ const sidebarNavItems = [
     {
         title: 'Keamanan',
         href: editSecurity(),
+        requiresPassword: true,
         icon: ShieldCheck,
         description: 'Password dan autentikasi',
-    },
-    {
-        title: 'Tampilan',
-        href: editAppearance(),
-        icon: Palette,
-        description: 'Preferensi tema',
     },
 ];
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
+const { run: withPasswordConfirmation } = usePasswordConfirmation();
+function confirmNavigation(item: (typeof sidebarNavItems)[number]) {
+    if (!item.requiresPassword) return;
+    void withPasswordConfirmation(() => router.visit(item.href));
+    return false;
+}
 </script>
 
 <template>
@@ -49,6 +50,7 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                         v-for="item in sidebarNavItems"
                         :key="toUrl(item.href)"
                         :href="item.href"
+                        :on-before="() => confirmNavigation(item)"
                         :aria-current="
                             isCurrentOrParentUrl(item.href) ? 'page' : undefined
                         "

@@ -12,8 +12,6 @@ export type UseTwoFactorAuthReturn = {
     clearSetupData: () => void;
     clearErrors: () => void;
     clearTwoFactorAuthData: () => void;
-    fetchQrCode: () => Promise<void>;
-    fetchSetupKey: () => Promise<void>;
     fetchSetupData: () => Promise<void>;
     fetchRecoveryCodes: () => Promise<void>;
 };
@@ -39,7 +37,9 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
 
             qrCodeSvg.value = svg;
         } catch {
-            errors.value.push('Failed to fetch QR code');
+            errors.value.push(
+                'Kode QR tidak dapat dimuat. Tutup dialog dan coba lagi.',
+            );
             qrCodeSvg.value = null;
         }
     };
@@ -52,7 +52,9 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
 
             manualSetupKey.value = key;
         } catch {
-            errors.value.push('Failed to fetch a setup key');
+            errors.value.push(
+                'Kunci penyiapan tidak dapat dimuat. Tutup dialog dan coba lagi.',
+            );
             manualSetupKey.value = null;
         }
     };
@@ -80,7 +82,7 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
                 recoveryCodes(),
             )) as string[];
         } catch {
-            errors.value.push('Failed to fetch recovery codes');
+            errors.value.push('Kode pemulihan tidak dapat dimuat. Coba lagi.');
             recoveryCodesList.value = [];
         }
     };
@@ -104,8 +106,6 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
         clearSetupData,
         clearErrors,
         clearTwoFactorAuthData,
-        fetchQrCode,
-        fetchSetupKey,
         fetchSetupData,
         fetchRecoveryCodes,
     };

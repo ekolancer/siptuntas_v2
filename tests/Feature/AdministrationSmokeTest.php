@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\AccessService;
 use App\Services\FindingWorkflow;
+use App\Services\GlobalPalette;
 use App\Services\SettingsService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -162,16 +163,77 @@ class AdministrationSmokeTest extends TestCase
         $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard'));
     }
 
-    public function test_theme_colors_cannot_be_overridden_through_platform_settings(): void
+    public function test_global_palette_can_be_saved_and_applied_without_dark_mode(): void
     {
-        app(SettingsService::class)->put('theme.primary_color', '#164e63', $this->manager->id);
-        $this->putJson('/pengaturan/aplikasi', [
-            'settings' => ['theme.primary_color' => '#164e63'],
-        ])->assertUnprocessable();
+        $palette = app(GlobalPalette::class);
         $this->get('/pengaturan/aplikasi')->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('settings', fn ($settings) => ! collect($settings)->has('theme.primary_color')));
-        $this->get('/dasbor')->assertOk()->assertDontSee('#164e63');
-        $this->assertSame('#164e63', app(SettingsService::class)->get('theme.primary_color'));
+            ->has('paletteFields', count($palette->definitions()))
+            ->where('settings', fn ($settings) => collect($settings)->has('theme.palette_primary')));
+        $this->put('/pengaturan/aplikasi', [
+            'settings' => ['theme.palette_primary' => '#164e63', 'theme.palette_accent' => '#ed7621'],
+        ])->assertRedirect();
+        $this->assertSame('#164e63', $palette->overrides()['--palette-primary']);
+        $this->assertSame('#164e63', $palette->values()['--palette-data-1']);
+        $this->withCookie('appearance', 'dark')->get('/dasbor')->assertOk()
+            ->assertSee('--palette-primary: #164e63;', false)
+            ->assertSee('--palette-accent: #ed7621;', false)
+            ->assertDontSee('class="dark"', false)
+            ->assertDontSee('prefers-color-scheme', false);
+    }
+
+    public function test_palette_persists_when_submitted_with_all_visible_settings(): void
+    {
+        $settings = $this->get('/pengaturan/aplikasi')->viewData('page')['props']['settings'];
+        $settings += ['smtp.host' => '', 'smtp.username' => '', 'smtp.password' => '', 'smtp.from_address' => '', 'smtp.from_name' => ''];
+        $settings['theme.palette_primary'] = '#164e63';
+        $settings = array_filter($settings, fn ($value, $key) => ! str_starts_with($key, 'theme.') || $key === 'theme.palette_primary', ARRAY_FILTER_USE_BOTH);
+        $this->from('/pengaturan/aplikasi')->put('/pengaturan/aplikasi', ['settings' => $settings])->assertSessionHasNoErrors()->assertRedirect('/pengaturan/aplikasi');
+        $saved = $this->get('/pengaturan/aplikasi')->viewData('page')['props']['settings'];
+        $this->assertSame('#164e63', $saved['theme.palette_primary']);
+    }
+
+    public function test_expired_password_confirmation_can_be_completed_before_saving_palette(): void
+    {
+        $this->withSession(['auth.password_confirmed_at' => 0]);
+        $this->getJson('/user/confirmed-password-status')->assertOk()->assertJsonPath('confirmed', false);
+        $this->from('/pengaturan/aplikasi')->put('/pengaturan/aplikasi', ['settings' => ['theme.palette_primary' => '#164e63']])->assertRedirect('/user/confirm-password');
+        $this->assertArrayNotHasKey('--palette-primary', app(GlobalPalette::class)->overrides());
+        $this->postJson('/user/confirm-password', ['password' => 'incorrect'])->assertUnprocessable();
+        $this->postJson('/user/confirm-password', ['password' => 'password'])->assertSuccessful();
+        $this->getJson('/user/confirmed-password-status')->assertOk()->assertJsonPath('confirmed', true);
+        $this->from('/pengaturan/aplikasi')->put('/pengaturan/aplikasi', ['settings' => ['theme.palette_primary' => '#164e63']])->assertSessionHasNoErrors()->assertRedirect('/pengaturan/aplikasi');
+        $this->assertSame('#164e63', app(GlobalPalette::class)->overrides()['--palette-primary']);
+    }
+
+    public function test_saving_palette_does_not_change_other_settings(): void
+    {
+        $settings = app(SettingsService::class);
+        $settings->put('site.name', 'Identitas tetap', $this->manager->id);
+        $settings->put('smtp.port', 2525, $this->manager->id);
+        $this->put('/pengaturan/aplikasi', ['settings' => ['theme.palette_accent' => '#ed7621']])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('Identitas tetap', $settings->get('site.name'));
+        $this->assertSame(2525, $settings->get('smtp.port'));
+    }
+
+    public function test_palette_rejects_invalid_colors_and_unknown_tokens(): void
+    {
+        foreach (['red', '#fff', '#123456; background:red'] as $color) {
+            $this->putJson('/pengaturan/aplikasi', ['settings' => ['theme.palette_primary' => $color]])->assertUnprocessable();
+        }
+        $this->putJson('/pengaturan/aplikasi', ['settings' => ['theme.palette_unknown' => '#123456']])->assertUnprocessable();
+        $this->putJson('/pengaturan/aplikasi', ['settings' => ['theme.primary_color' => '#123456']])->assertUnprocessable();
+        app(SettingsService::class)->put('theme.palette_primary', '</style><script>alert(1)</script>', $this->manager->id);
+        $this->assertSame([], app(GlobalPalette::class)->overrides());
+    }
+
+    public function test_palette_requires_theme_management_permission(): void
+    {
+        $permission = DB::table('permissions')->where('code', 'settings.theme.manage')->value('id');
+        DB::table('role_permissions')->where('permission_id', $permission)->delete();
+        $this->putJson('/pengaturan/aplikasi', ['settings' => ['theme.palette_primary' => '#123456']])->assertForbidden();
+        $this->get('/pengaturan/aplikasi')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('paletteFields', 0)
+            ->where('settings', fn ($settings) => ! collect($settings)->has('theme.palette_primary')));
     }
 
     public function test_export_job_produces_a_private_csv_and_rechecks_permission(): void

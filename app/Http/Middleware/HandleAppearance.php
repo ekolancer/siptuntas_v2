@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\GlobalPalette;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
@@ -16,7 +17,7 @@ class HandleAppearance
      */
     public function handle(Request $request, Closure $next): Response
     {
-        View::share('appearance', $request->cookie('appearance') ?? 'system');
+        View::share('globalPalette', app(GlobalPalette::class)->overrides());
 
         return $next($request);
     }

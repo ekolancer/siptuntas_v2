@@ -23,7 +23,7 @@ defineOptions({
         <Heading
             variant="small"
             title="Tampilan ruang kerja"
-            description="Pilih tema yang nyaman. Pilihan langsung diterapkan dan disimpan pada perangkat ini."
+            description="Aplikasi menggunakan mode terang untuk seluruh pengguna."
         />
         <AppearanceTabs />
     </div>

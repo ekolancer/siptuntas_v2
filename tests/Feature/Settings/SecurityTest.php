@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class SecurityTest extends TestCase
@@ -90,6 +91,46 @@ class SecurityTest extends TestCase
             );
     }
 
+    public function test_all_totp_actions_are_protected_and_continue_after_confirmation(): void
+    {
+        $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
+        $user = User::factory()->create();
+        $this->actingAs($user)->withSession(['auth.password_confirmed_at' => 0]);
+
+        $protected = [
+            ['POST', 'two-factor.enable'],
+            ['POST', 'two-factor.confirm'],
+            ['DELETE', 'two-factor.disable'],
+            ['GET', 'two-factor.qr-code'],
+            ['GET', 'two-factor.secret-key'],
+            ['GET', 'two-factor.recovery-codes'],
+            ['POST', 'two-factor.regenerate-recovery-codes'],
+        ];
+        foreach ($protected as [$method, $route]) {
+            $this->json($method, route($route))->assertStatus(423);
+        }
+        $this->assertNull($user->refresh()->two_factor_secret);
+
+        $this->getJson(route('password.confirmation'))->assertJsonPath('confirmed', false);
+        $this->postJson(route('password.confirm.store'), ['password' => 'password'])->assertSuccessful();
+        $this->getJson(route('password.confirmation'))->assertJsonPath('confirmed', true);
+        $this->get(route('security.edit'))->assertOk();
+
+        $this->postJson(route('two-factor.enable'))->assertSuccessful();
+        $this->getJson(route('two-factor.qr-code'))->assertOk()->assertJsonStructure(['svg', 'url']);
+        $this->getJson(route('two-factor.secret-key'))->assertOk()->assertJsonStructure(['secretKey']);
+        $code = app(Google2FA::class)->getCurrentOtp(decrypt($user->refresh()->two_factor_secret));
+        $this->postJson(route('two-factor.confirm'), ['code' => $code])->assertSuccessful();
+        $this->assertTrue($user->refresh()->hasEnabledTwoFactorAuthentication());
+
+        $original = $this->getJson(route('two-factor.recovery-codes'))->assertOk()->json();
+        $this->postJson(route('two-factor.regenerate-recovery-codes'))->assertSuccessful();
+        $this->assertNotSame($original, $this->getJson(route('two-factor.recovery-codes'))->assertOk()->json());
+
+        $this->deleteJson(route('two-factor.disable'))->assertSuccessful();
+        $this->assertNull($user->refresh()->two_factor_secret);
+    }
+
     public function test_password_can_be_updated()
     {
         $user = User::factory()->create();
@@ -108,6 +149,8 @@ class SecurityTest extends TestCase
             ->assertRedirect(route('security.edit'));
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+        $this->getJson(route('password.confirmation'))->assertJsonPath('confirmed', true);
+        $this->get(route('security.edit'))->assertOk();
     }
 
     public function test_correct_password_must_be_provided_to_update_password()

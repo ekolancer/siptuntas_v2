@@ -31,19 +31,17 @@ const page = usePage();
 const { isCurrentUrl, currentUrl } = useCurrentUrl();
 const { state, isMobile, openMobile, setOpen } = useSidebar();
 const compact = computed(() => !isMobile.value && state.value === 'collapsed');
-const expandedGroups = ref<string[]>([]);
+const expandedGroup = ref<string | null>(null);
 watch(openMobile, (value) => {
-    if (value) expandedGroups.value = [];
+    if (value) expandedGroup.value = null;
 });
 function toggleGroup(id: string) {
     if (compact.value) {
         setOpen(true);
-        expandedGroups.value = [id];
+        expandedGroup.value = id;
         return;
     }
-    expandedGroups.value = expandedGroups.value.includes(id)
-        ? expandedGroups.value.filter((item) => item !== id)
-        : [...expandedGroups.value, id];
+    expandedGroup.value = expandedGroup.value === id ? null : id;
 }
 function isActive(href: NavItem['href']) {
     const path = String(href);
@@ -62,13 +60,13 @@ const entries = [
         permission: '',
     },
     {
-        title: 'Laporan dan temuan',
+        title: 'Laporan dan Temuan',
         href: '/laporan',
         icon: FileText,
         permission: 'reports.view',
     },
     {
-        title: 'Organisasi',
+        title: 'Unit Kerja / Organisasi',
         href: '/administrasi/organizations',
         icon: Building2,
         permission: 'organizational_units.view',
@@ -86,19 +84,19 @@ const entries = [
         permission: 'trainings.view',
     },
     {
-        title: 'Akun pengguna',
+        title: 'Akun Pengguna',
         href: '/administrasi/users',
         icon: Users,
         permission: 'users.view',
     },
     {
-        title: 'Role dan permission',
+        title: 'Role dan Permission',
         href: '/administrasi/roles',
         icon: ShieldCheck,
         permission: 'roles.view',
     },
     {
-        title: 'Audit aktivitas',
+        title: 'Audit Aktivitas',
         href: '/operasional/audit',
         icon: ShieldCheck,
         permission: 'audit_logs.view',
@@ -110,7 +108,7 @@ const entries = [
         permission: 'monitoring.view',
     },
     {
-        title: 'Log operasional',
+        title: 'Log Operasional',
         href: '/operasional/log',
         icon: FileText,
         permission: 'system_logs.view',
@@ -119,15 +117,15 @@ const entries = [
 const navigationGroups = [
     {
         id: 'oversight',
-        label: 'Pengawasan audit',
-        description: 'Ringkasan dan tindak lanjut',
+        label: 'Pengawasan Audit',
+        description: 'Ringkasan dan Tindak Lanjut',
         icon: Compass,
         paths: ['/dasbor', '/laporan'],
     },
     {
         id: 'people',
         label: 'Organisasi & SDM',
-        description: 'Unit, pegawai, dan kompetensi',
+        description: 'Unit, Pegawai, dan Kompetensi',
         icon: BriefcaseBusiness,
         paths: [
             '/administrasi/organizations',
@@ -137,22 +135,22 @@ const navigationGroups = [
     },
     {
         id: 'access',
-        label: 'Akun & kewenangan',
-        description: 'Pengguna, role, dan permission',
+        label: 'Akun & Kewenangan',
+        description: 'Pengguna, Role, dan Permission',
         icon: KeyRound,
         paths: ['/administrasi/users', '/administrasi/roles'],
     },
     {
         id: 'operations',
-        label: 'Operasional & audit',
-        description: 'Monitoring dan jejak aktivitas',
+        label: 'Operasional & Audit',
+        description: 'Monitoring dan Jejak Aktivitas',
         icon: Activity,
         paths: ['/operasional', '/operasional/audit', '/operasional/log'],
     },
     {
         id: 'configuration',
-        label: 'Konfigurasi aplikasi',
-        description: 'Identitas dan kebijakan sistem',
+        label: 'Konfigurasi Aplikasi',
+        description: 'Identitas dan Kebijakan Sistem',
         icon: Settings,
         paths: ['/pengaturan/aplikasi'],
     },
@@ -210,8 +208,7 @@ const settingsPermissions = [
                         height="42"
                     />
                     <span v-if="!compact" class="workspace-sidebar-brand-copy"
-                        ><strong>{{ page.props.name ?? 'SIP-TUNTAS' }}</strong
-                        ><small>Pengawasan & tindak lanjut</small></span
+                        ><strong>{{ page.props.name ?? 'SIP-TUNTAS' }}</strong></span
                     >
                 </Link>
             </div>
@@ -234,7 +231,7 @@ const settingsPermissions = [
                             isActive(item.href),
                         ),
                         'is-expanded':
-                            expandedGroups.includes(group.id) && !compact,
+                            expandedGroup === group.id && !compact,
                     }"
                 >
                     <button
@@ -242,7 +239,7 @@ const settingsPermissions = [
                         type="button"
                         class="workspace-nav-trigger"
                         :aria-expanded="
-                            expandedGroups.includes(group.id) && !compact
+                            expandedGroup === group.id && !compact
                         "
                         :aria-controls="'workspace-nav-panel-' + group.id"
                         :aria-label="compact ? group.label : undefined"
@@ -273,8 +270,9 @@ const settingsPermissions = [
                             aria-hidden="true"
                         />
                     </button>
+                    <Transition name="workspace-nav-panel">
                     <div
-                        v-show="expandedGroups.includes(group.id) && !compact"
+                        v-if="expandedGroup === group.id && !compact"
                         :id="'workspace-nav-panel-' + group.id"
                         role="region"
                         :aria-labelledby="'workspace-nav-trigger-' + group.id"
@@ -305,6 +303,7 @@ const settingsPermissions = [
                             </li>
                         </ul>
                     </div>
+                    </Transition>
                 </section>
             </nav>
         </SidebarContent>
@@ -352,7 +351,9 @@ const settingsPermissions = [
     gap: 0.2rem;
 }
 .workspace-sidebar-brand-copy strong {
-    font-size: 0.9rem;
+    color: var(--brand-accent);
+    -webkit-text-stroke: 0.25px var(--palette-white);
+    font-size: 1.8rem;
     font-weight: 750;
     letter-spacing: -0.035em;
     overflow: hidden;
@@ -451,7 +452,22 @@ const settingsPermissions = [
     color: var(--sidebar-primary);
 }
 .workspace-nav-panel {
+    overflow: hidden;
     padding: 0 0.5rem 0.55rem 0.8rem;
+}
+.workspace-nav-panel-enter-active,
+.workspace-nav-panel-leave-active {
+    max-height: 24rem;
+    overflow: hidden;
+    transition: max-height 220ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 180ms ease, transform 220ms ease, padding 220ms ease;
+}
+.workspace-nav-panel-enter-from,
+.workspace-nav-panel-leave-to {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(-5px);
 }
 .workspace-nav-panel ul {
     display: grid;
@@ -533,6 +549,10 @@ const settingsPermissions = [
 }
 @media (prefers-reduced-motion: reduce) {
     .workspace-nav-chevron {
+        transition: none;
+    }
+    .workspace-nav-panel-enter-active,
+    .workspace-nav-panel-leave-active {
         transition: none;
     }
 }

@@ -2,9 +2,11 @@
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
+import { applyGlobalPalette } from '@/lib/globalPalette';
 import {
     Building2,
+    Palette,
     Mail,
     ShieldCheck,
     Database,
@@ -13,9 +15,16 @@ import {
 } from '@lucide/vue';
 import Page from '@/components/sip-tuntas/Page.vue';
 import { useAccess } from '@/composables/useAccess';
+import { usePasswordConfirmation } from '@/composables/usePasswordConfirmation';
 const props = defineProps<{
     settings: Record<string, string | number | boolean | null>;
     smtp_password_configured?: boolean;
+    paletteFields: {
+        key: string;
+        token: string;
+        label: string;
+        type: string;
+    }[];
 }>();
 const { can } = useAccess();
 const groups = [
@@ -30,6 +39,11 @@ const groups = [
                 type: 'textarea',
             },
         ],
+    },
+    {
+        name: 'Palette global',
+        permission: 'settings.theme.manage',
+        fields: props.paletteFields,
     },
     {
         name: 'SMTP',
@@ -64,7 +78,7 @@ const groups = [
         ],
     },
     {
-        name: 'Retensi dan monitoring',
+        name: 'Retensi log',
         permission: 'log_retention.manage',
         fields: [
             {
@@ -81,7 +95,7 @@ const groups = [
     },
 ];
 groups.push({
-    name: 'Pengaturan monitoring',
+    name: 'Monitoring',
     permission: 'monitoring.manage',
     fields: [
         {
@@ -91,27 +105,100 @@ groups.push({
         },
     ],
 });
-const visibleGroups = computed(() => groups.filter((g) => can(g.permission)));
-const form = useForm({
-    settings: Object.fromEntries(
-        groups
-            .filter((g) => can(g.permission))
-            .flatMap((g) =>
-                g.fields.map((f) => [
-                    f.key,
-                    f.type === 'password'
-                        ? ''
-                        : (props.settings[f.key] ??
-                          (f.type === 'checkbox' ? false : '')),
-                ]),
-            ) as [string, string | number | boolean | null][],
-    ),
+type SettingsData = {
+    settings: Record<string, string | number | boolean | null>;
+};
+const sections = groups.map((group, index) => ({
+    ...group,
+    id: `config-${index}`,
+    form: useForm<SettingsData>({
+        settings: Object.fromEntries(
+            group.fields.map((field) => [
+                field.key,
+                field.type === 'password'
+                    ? ''
+                    : (props.settings[field.key] ??
+                      (field.type === 'checkbox' ? false : '')),
+            ]),
+        ),
+    }),
+}));
+type SettingsSection = (typeof sections)[number];
+const visibleGroups = computed(() =>
+    sections.filter((group) => can(group.permission)),
+);
+const activeTab = ref(visibleGroups.value[0]?.id);
+onMounted(() => {
+    const savedTab = visibleGroups.value.find(
+        (group) => group.id === window.location.hash.slice(1),
+    );
+    if (savedTab) activeTab.value = savedTab.id;
 });
+function selectTab(id: string) {
+    activeTab.value = id;
+    window.history.replaceState(window.history.state, '', `#${id}`);
+}
+async function moveTab(event: KeyboardEvent, index: number) {
+    const last = visibleGroups.value.length - 1;
+    const target =
+        event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : event.key === 'ArrowRight'
+                ? (index + 1) % (last + 1)
+                : event.key === 'ArrowLeft'
+                  ? (index + last) % (last + 1)
+                  : null;
+    if (target === null) return;
+    event.preventDefault();
+    const id = visibleGroups.value[target].id;
+    selectTab(id);
+    await nextTick();
+    document.getElementById(`${id}-tab`)?.focus();
+}
+const { run: withPasswordConfirmation, busy: checkingConfirmation } =
+    usePasswordConfirmation();
+function submitSettings(group: SettingsSection) {
+    if (!group.form.isDirty || group.form.processing) return;
+    void withPasswordConfirmation(() => {
+        group.form
+            .transform((data) => ({
+                settings: Object.fromEntries(
+                    Object.entries(data.settings).filter(
+                        ([key, value]) =>
+                            !key.startsWith('theme.') ||
+                            value !== props.settings[key],
+                    ),
+                ),
+            }))
+            .put('/pengaturan/aplikasi', {
+                preserveScroll: true,
+                onSuccess: () => {
+                    for (const field of group.fields) {
+                        group.form.settings[field.key] =
+                            field.type === 'password'
+                                ? ''
+                                : props.settings[field.key];
+                    }
+                    group.form.defaults();
+                    selectTab(group.id);
+                    if (group.permission === 'settings.theme.manage')
+                        applyGlobalPalette(props.paletteFields, props.settings);
+                },
+            });
+    });
+}
 const smtpTest = useForm({ recipient: '' });
 const groupDetails = [
     {
         icon: Building2,
         description: 'Identitas yang ditampilkan kepada pengguna aplikasi.',
+    },
+    {
+        icon: Palette,
+        description:
+            'Warna dasar untuk seluruh aplikasi. Perubahan langsung diterapkan setelah disimpan; pengguna lain menerimanya saat memuat halaman.',
     },
     {
         icon: Mail,
@@ -138,45 +225,63 @@ function detailsFor(name: string) {
     <Page
         title="Pengaturan aplikasi"
         description="Perubahan konfigurasi dicatat dalam audit. Pengaturan rahasia tidak ditampilkan kembali."
-        :errors="form.errors"
     >
-        <section v-if="can('settings.theme.manage')" class="sip-tuntas-section">
-            <h2>Tema aplikasi</h2>
-            <p class="sip-tuntas-muted">
-                Biru untuk aksi utama, navy untuk warna dasar, dan oranye BNPB
-                untuk identitas digunakan secara konsisten di seluruh aplikasi.
-                Pilih mode terang atau gelap melalui pengaturan tampilan.
-            </p>
-        </section>
-        <nav class="workspace-index" aria-label="Bagian pengaturan aplikasi">
-            <a
-                v-for="group in visibleGroups"
-                :key="group.name"
-                :href="'#config-' + groups.indexOf(group)"
-                ><component
+        <nav
+            class="settings-tabs"
+            role="tablist"
+            aria-label="Bagian pengaturan aplikasi"
+        >
+            <button
+                v-for="(group, index) in visibleGroups"
+                :id="`${group.id}-tab`"
+                :key="group.id"
+                role="tab"
+                type="button"
+                :aria-selected="activeTab === group.id"
+                :aria-controls="group.id"
+                :tabindex="activeTab === group.id ? 0 : -1"
+                @click="selectTab(group.id)"
+                @keydown="moveTab($event, index)"
+            >
+                <component
                     :is="detailsFor(group.name)?.icon"
                     :size="16"
                     aria-hidden="true"
-                />{{ group.name }}</a
-            >
+                />
+                {{ group.name }}
+                <span
+                    v-if="group.form.isDirty"
+                    class="settings-draft"
+                    aria-label="Ada perubahan belum disimpan"
+                    >•</span
+                >
+            </button>
         </nav>
-        <form
-            @submit.prevent="
-                form.put('/pengaturan/aplikasi', {
-                    preserveScroll: true,
-                    onSuccess: () => {
-                        if ('smtp.password' in form.settings)
-                            form.settings['smtp.password'] = '';
-                    },
-                })
-            "
+        <section
+            v-for="group in visibleGroups"
+            v-show="activeTab === group.id"
+            :id="group.id"
+            :key="group.id"
+            class="sip-tuntas-section workspace-config-section"
+            role="tabpanel"
+            :aria-labelledby="`${group.id}-tab`"
         >
-            <section
-                v-for="group in visibleGroups"
-                :key="group.name"
-                :id="'config-' + groups.indexOf(group)"
-                class="sip-tuntas-section workspace-config-section"
-            >
+            <form @submit.prevent="submitSettings(group)">
+                <div
+                    v-if="group.form.hasErrors"
+                    class="sip-tuntas-notice danger"
+                    role="alert"
+                >
+                    <strong>Periksa kembali isian pada bagian ini.</strong>
+                    <ul>
+                        <li
+                            v-for="(error, key) in group.form.errors"
+                            :key="key"
+                        >
+                            {{ error }}
+                        </li>
+                    </ul>
+                </div>
                 <header class="workspace-section-heading">
                     <component
                         :is="detailsFor(group.name)?.icon"
@@ -196,7 +301,13 @@ function detailsFor(name: string) {
                     login berikutnya. Faktor yang sudah aktif tetap
                     dipertahankan saat kebijakan kembali opsional.
                 </p>
-                <div class="sip-tuntas-form-grid">
+                <div
+                    class="sip-tuntas-form-grid"
+                    :class="{
+                        'palette-fields':
+                            group.permission === 'settings.theme.manage',
+                    }"
+                >
                     <div
                         v-for="field in group.fields"
                         :key="field.key"
@@ -213,7 +324,7 @@ function detailsFor(name: string) {
                             ><label class="sip-tuntas-check" :for="field.key"
                                 ><FormInput
                                     :id="field.key"
-                                    v-model="form.settings[field.key]"
+                                    v-model="group.form.settings[field.key]"
                                     type="checkbox"
                                 />{{ field.label }}</label
                             ></template
@@ -222,17 +333,49 @@ function detailsFor(name: string) {
                             ><FormTextarea
                                 v-if="field.type === 'textarea'"
                                 :id="field.key"
-                                :value="String(form.settings[field.key] ?? '')"
+                                :value="
+                                    String(group.form.settings[field.key] ?? '')
+                                "
                                 @input="
-                                    form.settings[field.key] = (
+                                    group.form.settings[field.key] = (
                                         $event.target as HTMLTextAreaElement
                                     ).value
                                 "
                             />
+                            <div
+                                v-else-if="field.type === 'color'"
+                                class="palette-color-control"
+                            >
+                                <input
+                                    :aria-label="'Pilih warna ' + field.label"
+                                    type="color"
+                                    :value="
+                                        String(group.form.settings[field.key])
+                                    "
+                                    class="palette-color-picker"
+                                    @input="
+                                        group.form.settings[field.key] = (
+                                            $event.target as HTMLInputElement
+                                        ).value
+                                    "
+                                />
+                                <FormInput
+                                    :id="field.key"
+                                    v-model="group.form.settings[field.key]"
+                                    type="text"
+                                    class="palette-color-hex"
+                                    :aria-label="'Kode HEX ' + field.label"
+                                    pattern="#[0-9a-fA-F]{6}"
+                                    maxlength="7"
+                                    required
+                                    spellcheck="false"
+                                    autocomplete="off"
+                                />
+                            </div>
                             <FormInput
                                 v-else
                                 :id="field.key"
-                                v-model="form.settings[field.key]"
+                                v-model="group.form.settings[field.key]"
                                 :type="field.type"
                                 :autocomplete="
                                     field.type === 'password'
@@ -253,60 +396,78 @@ function detailsFor(name: string) {
                         >
                     </div>
                 </div>
-            </section>
-            <section v-if="visibleGroups.length" class="sip-tuntas-section">
-                <div class="workspace-save">
-                    <p>Perubahan konfigurasi dicatat dalam jejak audit.</p>
+                <div class="workspace-save settings-save">
+                    <p v-if="group.form.recentlySuccessful" role="status">
+                        {{ group.name }} berhasil disimpan.
+                    </p>
+                    <p v-else>
+                        Hanya perubahan pada {{ group.name.toLowerCase() }} yang
+                        akan disimpan.
+                    </p>
                     <button
                         class="sip-tuntas-button"
-                        :disabled="form.processing"
+                        :disabled="
+                            group.form.processing ||
+                            !group.form.isDirty ||
+                            checkingConfirmation
+                        "
                     >
                         <Save :size="16" class="mr-2" aria-hidden="true" />
                         {{
-                            form.processing ? 'Menyimpan…' : 'Simpan pengaturan'
+                            group.form.processing
+                                ? 'Menyimpan…'
+                                : 'Simpan ' + group.name
                         }}
                     </button>
                 </div>
-            </section>
-        </form>
-        <section v-if="can('settings.smtp.test')" class="sip-tuntas-section">
-            <h2>Pengujian email SMTP</h2>
-            <p class="sip-tuntas-muted mb-4">
-                Gunakan alamat penerima yang Anda setujui. Server SMTP menerima
-                pesan tidak berarti pesan telah masuk ke inbox.
-            </p>
-            <form
-                class="sip-tuntas-actions"
-                @submit.prevent="
-                    smtpTest.post('/pengaturan/aplikasi/uji-smtp', {
-                        preserveScroll: true,
-                    })
-                "
-            >
-                <div class="sip-tuntas-field min-w-0 flex-1">
-                    <label for="test-recipient">Email penerima uji</label
-                    ><FormInput
-                        id="test-recipient"
-                        v-model="smtpTest.recipient"
-                        type="email"
-                        required
-                    />
-                </div>
-                <button
-                    class="sip-tuntas-button secondary mt-6"
-                    :disabled="smtpTest.processing"
-                >
-                    Kirim email uji
-                </button>
             </form>
-            <p
-                v-for="(error, key) in smtpTest.errors"
-                :key="key"
-                role="alert"
-                class="mt-2 text-sm text-destructive"
+            <section
+                v-if="
+                    group.permission === 'settings.smtp.manage' &&
+                    can('settings.smtp.test')
+                "
+                class="settings-smtp-test"
             >
-                {{ error }}
-            </p>
-        </section></Page
-    >
+                <h2>Pengujian email SMTP</h2>
+                <p class="sip-tuntas-muted mb-4">
+                    Gunakan alamat penerima yang Anda setujui. Server SMTP
+                    menerima pesan tidak berarti pesan telah masuk ke inbox.
+                </p>
+                <form
+                    class="sip-tuntas-actions"
+                    @submit.prevent="
+                        withPasswordConfirmation(() =>
+                            smtpTest.post('/pengaturan/aplikasi/uji-smtp', {
+                                preserveScroll: true,
+                            }),
+                        )
+                    "
+                >
+                    <div class="sip-tuntas-field min-w-0 flex-1">
+                        <label for="test-recipient">Email penerima uji</label
+                        ><FormInput
+                            id="test-recipient"
+                            v-model="smtpTest.recipient"
+                            type="email"
+                            required
+                        />
+                    </div>
+                    <button
+                        class="sip-tuntas-button secondary mt-6"
+                        :disabled="smtpTest.processing || checkingConfirmation"
+                    >
+                        Kirim email uji
+                    </button>
+                </form>
+                <p
+                    v-for="(error, key) in smtpTest.errors"
+                    :key="key"
+                    role="alert"
+                    class="mt-2 text-sm text-destructive"
+                >
+                    {{ error }}
+                </p>
+            </section>
+        </section>
+    </Page>
 </template>

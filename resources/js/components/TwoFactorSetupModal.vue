@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
-import { Form } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { useClipboard } from '@vueuse/core';
 import { Check, Copy, ScanLine } from '@lucide/vue';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
@@ -14,7 +14,7 @@ import {
     InputOTPSlot,
 } from '@/components/ui/input-otp';
 import { Spinner } from '@/components/ui/spinner';
-import { useAppearance } from '@/composables/useAppearance';
+import { usePasswordConfirmation } from '@/composables/usePasswordConfirmation';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
 import { confirm } from '@/routes/two-factor';
 import type { TwoFactorConfigContent } from '@/types';
@@ -23,8 +23,6 @@ type Props = {
     requiresConfirmation: boolean;
     twoFactorEnabled: boolean;
 };
-
-const { resolvedAppearance } = useAppearance();
 
 const props = defineProps<Props>();
 const isOpen = defineModel<boolean>('isOpen');
@@ -35,7 +33,23 @@ const { qrCodeSvg, manualSetupKey, clearSetupData, fetchSetupData, errors } =
     useTwoFactorAuth();
 
 const showVerificationStep = ref(false);
-const code = ref<string>('');
+const verification = useForm({ code: '' });
+const { run: withPasswordConfirmation, busy: confirming } =
+    usePasswordConfirmation();
+
+function submitVerification() {
+    if (verification.code.length !== 6 || verification.processing) return;
+    void withPasswordConfirmation(() =>
+        verification.post(confirm().url, {
+            errorBag: 'confirmTwoFactorAuthentication',
+            preserveScroll: true,
+            onSuccess: () => {
+                isOpen.value = false;
+            },
+            onFinish: () => verification.reset('code'),
+        }),
+    );
+}
 
 const pinInputContainerRef = useTemplateRef('pinInputContainerRef');
 
@@ -87,13 +101,13 @@ const resetModalState = () => {
     }
 
     showVerificationStep.value = false;
-    code.value = '';
+    verification.resetAndClearErrors();
 };
 
 watch(
     () => isOpen.value,
-    async (isOpen) => {
-        if (!isOpen) {
+    async (open) => {
+        if (!open) {
             setupDialog.value?.close();
             resetModalState();
 
@@ -104,7 +118,8 @@ watch(
         setupDialog.value?.showModal();
 
         if (!qrCodeSvg.value) {
-            await fetchSetupData();
+            await withPasswordConfirmation(fetchSetupData);
+            if (!qrCodeSvg.value && !errors.value.length) isOpen.value = false;
         }
     },
 );
@@ -147,12 +162,6 @@ watch(
                                 <div
                                     v-html="qrCodeSvg"
                                     class="flex aspect-square size-full items-center justify-center"
-                                    :style="{
-                                        filter:
-                                            resolvedAppearance === 'dark'
-                                                ? 'invert(1) brightness(1.5)'
-                                                : undefined,
-                                    }"
                                 />
                             </div>
                         </div>
@@ -218,15 +227,7 @@ watch(
             </template>
 
             <template v-else>
-                <Form
-                    v-bind="confirm.form()"
-                    error-bag="confirmTwoFactorAuthentication"
-                    reset-on-error
-                    @finish="code = ''"
-                    @success="isOpen = false"
-                    v-slot="{ errors, processing }"
-                >
-                    <FormInput type="hidden" name="code" :value="code" />
+                <form @submit.prevent="submitVerification">
                     <div
                         ref="pinInputContainerRef"
                         class="relative w-full space-y-3"
@@ -237,9 +238,11 @@ watch(
                             <InputOTP
                                 id="otp"
                                 aria-label="Kode autentikasi enam digit"
-                                v-model="code"
+                                v-model="verification.code"
                                 :maxlength="6"
-                                :disabled="processing"
+                                :disabled="
+                                    verification.processing || confirming
+                                "
                                 autofocus
                             >
                                 <InputOTPGroup>
@@ -250,7 +253,7 @@ watch(
                                     />
                                 </InputOTPGroup>
                             </InputOTP>
-                            <InputError :message="errors?.code" />
+                            <InputError :message="verification.errors.code" />
                         </div>
 
                         <div class="flex w-full items-center space-x-5">
@@ -259,22 +262,30 @@ watch(
                                 variant="outline"
                                 class="w-auto flex-1"
                                 @click="showVerificationStep = false"
-                                :disabled="processing"
+                                :disabled="
+                                    verification.processing || confirming
+                                "
                             >
                                 Kembali
                             </Button>
                             <Button
                                 type="submit"
                                 class="w-auto flex-1"
-                                :disabled="processing || code.length < 6"
+                                :disabled="
+                                    verification.processing ||
+                                    confirming ||
+                                    verification.code.length < 6
+                                "
                             >
                                 {{
-                                    processing ? 'Memverifikasi…' : 'Verifikasi'
+                                    verification.processing
+                                        ? 'Memverifikasi…'
+                                        : 'Verifikasi'
                                 }}
                             </Button>
                         </div>
                     </div>
-                </Form>
+                </form>
             </template>
         </div>
     </WorkspaceDialog>

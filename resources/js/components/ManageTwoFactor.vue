@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { usePage, Form } from '@inertiajs/vue3';
+import { usePage, useForm } from '@inertiajs/vue3';
 import { ShieldCheck } from '@lucide/vue';
 import { onUnmounted, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import TwoFactorRecoveryCodes from '@/components/TwoFactorRecoveryCodes.vue';
 import TwoFactorSetupModal from '@/components/TwoFactorSetupModal.vue';
 import { Button } from '@/components/ui/button';
+import { usePasswordConfirmation } from '@/composables/usePasswordConfirmation';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
 import { disable, enable } from '@/routes/two-factor';
 
@@ -27,6 +28,28 @@ const security = usePage().props.security as
 
 const { hasSetupData, clearTwoFactorAuthData } = useTwoFactorAuth();
 const showSetupModal = ref<boolean>(false);
+const action = useForm({});
+const { run: withPasswordConfirmation, busy: confirming } =
+    usePasswordConfirmation();
+
+function startSetup() {
+    void withPasswordConfirmation(() => {
+        if (hasSetupData.value) showSetupModal.value = true;
+        else
+            action.post(enable().url, {
+                preserveScroll: true,
+                onSuccess: () => {
+                    showSetupModal.value = true;
+                },
+            });
+    });
+}
+
+function disableTwoFactor() {
+    void withPasswordConfirmation(() =>
+        action.delete(disable().url, { preserveScroll: true }),
+    );
+}
 
 onUnmounted(() => clearTwoFactorAuthData());
 </script>
@@ -50,19 +73,13 @@ onUnmounted(() => clearTwoFactorAuthData());
             </p>
 
             <div>
-                <Button v-if="hasSetupData" @click="showSetupModal = true">
-                    <ShieldCheck />Lanjutkan aktivasi
-                </Button>
-                <Form
-                    v-else
-                    v-bind="enable.form()"
-                    @success="showSetupModal = true"
-                    #default="{ processing }"
+                <Button
+                    :disabled="action.processing || confirming"
+                    @click="startSetup"
                 >
-                    <Button type="submit" :disabled="processing">
-                        Aktifkan TOTP
-                    </Button>
-                </Form>
+                    <ShieldCheck v-if="hasSetupData" />
+                    {{ hasSetupData ? 'Lanjutkan aktivasi' : 'Aktifkan TOTP' }}
+                </Button>
             </div>
         </div>
 
@@ -77,15 +94,13 @@ onUnmounted(() => clearTwoFactorAuthData());
                 dinonaktifkan.
             </p>
             <div v-if="!security?.totp_required" class="relative inline">
-                <Form v-bind="disable.form()" #default="{ processing }">
-                    <Button
-                        variant="destructive"
-                        type="submit"
-                        :disabled="processing"
-                    >
-                        Nonaktifkan TOTP
-                    </Button>
-                </Form>
+                <Button
+                    variant="destructive"
+                    :disabled="action.processing || confirming"
+                    @click="disableTwoFactor"
+                >
+                    Nonaktifkan TOTP
+                </Button>
             </div>
 
             <TwoFactorRecoveryCodes />

@@ -197,7 +197,6 @@ export function auditDate(value: unknown, time = false): string {
 export function auditRoute(value: unknown): string {
     const routes: Record<string, string> = {
         dashboard: 'Dashboard',
-        home: 'Halaman masuk SIP-TUNTAS',
         'admin.index': 'Data administrasi',
         'admin.store': 'Penambahan data administrasi',
         'admin.update': 'Perubahan data administrasi',

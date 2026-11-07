@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\BuildReportExport;
 use App\Services\AccessService;
 use App\Services\AuditService;
+use App\Services\GlobalPalette;
 use App\Services\SettingsService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -214,9 +215,18 @@ class OperationsController extends Controller
         abort_if(! $allowed, 403);
         $values = array_filter($this->settings->snapshot(), fn ($key) => ! str_starts_with($key, 'theme.') && in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
         $values += ['site.name' => 'SIP-TUNTAS', 'site.description' => 'Sistem informasi tindak lanjut audit', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'security.totp_required' => false, 'retention.audit_days' => 365, 'retention.system_days' => 30, 'monitoring.error_threshold' => 10];
+        $palette = app(GlobalPalette::class);
+        $paletteFields = [];
+        if (in_array('theme', $allowed, true)) {
+            foreach ($palette->values() as $token => $color) {
+                $key = $palette->key($token);
+                $values[$key] = $color;
+                $paletteFields[] = ['key' => $key, 'token' => $token, 'label' => ucwords(str_replace('-', ' ', substr($token, 10))), 'type' => 'color'];
+            }
+        }
         $values = array_filter($values, fn ($key) => in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
 
-        return Inertia::render('Settings/Platform', ['settings' => $values, 'smtp_password_configured' => in_array('smtp', $allowed, true) && $this->settings->get('smtp.password') !== null, 'allowedGroups' => $allowed, 'canTestSmtp' => $this->access->permissionAllowed($request->user(), 'settings.smtp.test')]);
+        return Inertia::render('Settings/Platform', ['settings' => $values, 'paletteFields' => $paletteFields, 'smtp_password_configured' => in_array('smtp', $allowed, true) && $this->settings->get('smtp.password') !== null, 'allowedGroups' => $allowed, 'canTestSmtp' => $this->access->permissionAllowed($request->user(), 'settings.smtp.test')]);
     }
 
     public function updateSettings(Request $request): RedirectResponse
@@ -224,6 +234,10 @@ class OperationsController extends Controller
         $v = $request->validate(['settings' => 'required|array', 'reason' => 'nullable|string|max:2000']);
         $v['reason'] ??= 'Pembaruan konfigurasi aplikasi.';
         $rules = ['site.name' => 'required|string|max:100', 'site.description' => 'nullable|string|max:2000', 'smtp.host' => 'nullable|string|max:255', 'smtp.port' => 'required|integer|min:1|max:65535', 'smtp.username' => 'nullable|string|max:255', 'smtp.password' => 'nullable|string|max:2000', 'smtp.encryption' => 'nullable|in:tls,ssl,none', 'smtp.from_address' => 'nullable|email|max:255', 'smtp.from_name' => 'nullable|string|max:100', 'security.totp_required' => 'required|boolean', 'retention.audit_days' => 'required|integer|min:30|max:3650', 'retention.system_days' => 'required|integer|min:7|max:3650', 'monitoring.error_threshold' => 'required|integer|min:1|max:100000'];
+        $palette = app(GlobalPalette::class);
+        foreach (array_keys($palette->definitions()) as $token) {
+            $rules[$palette->key($token)] = 'required|string|regex:/^#[0-9a-fA-F]{6}$/D';
+        }
         foreach ($v['settings'] as $key => $value) {
             abort_unless(array_key_exists($key, $rules), 422, 'Pengaturan tidak dikenal.');
             $this->access->authorize($request->user(), $this->groups()[explode('.', $key)[0]]);
@@ -252,7 +266,7 @@ class OperationsController extends Controller
             $this->audit->record('settings.updated', 'site_settings', null, $changed, $v['reason']);
         });
 
-        return back()->with('success', 'Pengaturan disimpan. Kebijakan TOTP baru berlaku pada login berikutnya.');
+        return back()->with('success', array_key_exists('security.totp_required', $v['settings']) ? 'Kebijakan keamanan disimpan dan berlaku pada login berikutnya.' : 'Pengaturan disimpan.');
     }
 
     public function testSmtp(Request $request): RedirectResponse

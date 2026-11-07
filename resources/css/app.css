@@ -155,7 +155,8 @@
     font-size: 0.875rem;
     font-weight: 600;
 }
-.sip-tuntas-field input:not([type='checkbox']):not([type='radio']),
+.sip-tuntas-field
+    input:not([type='checkbox']):not([type='radio']):not([type='color']),
 .sip-tuntas-field select,
 .sip-tuntas-field textarea,
 .sip-tuntas-input {

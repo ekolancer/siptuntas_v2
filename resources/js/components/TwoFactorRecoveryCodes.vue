@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Form } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { Eye, EyeOff, LockKeyhole, RefreshCw } from '@lucide/vue';
-import { nextTick, onMounted, ref, useTemplateRef } from 'vue';
+import { nextTick, ref, useTemplateRef } from 'vue';
 import AlertError from '@/components/AlertError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,6 +11,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { usePasswordConfirmation } from '@/composables/usePasswordConfirmation';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
 import { regenerateRecoveryCodes } from '@/routes/two-factor';
 
@@ -18,24 +19,31 @@ const { recoveryCodesList, fetchRecoveryCodes, errors } = useTwoFactorAuth();
 const isRecoveryCodesVisible = ref<boolean>(false);
 const recoveryCodeSectionRef = useTemplateRef('recoveryCodeSectionRef');
 
-const toggleRecoveryCodesVisibility = async () => {
-    if (!isRecoveryCodesVisible.value && !recoveryCodesList.value.length) {
-        await fetchRecoveryCodes();
-    }
+const { run: withPasswordConfirmation, busy: confirming } =
+    usePasswordConfirmation();
+const regenerate = useForm({});
 
-    isRecoveryCodesVisible.value = !isRecoveryCodesVisible.value;
-
+function toggleRecoveryCodesVisibility() {
     if (isRecoveryCodesVisible.value) {
+        isRecoveryCodesVisible.value = false;
+        return;
+    }
+    void withPasswordConfirmation(async () => {
+        if (!recoveryCodesList.value.length) await fetchRecoveryCodes();
+        isRecoveryCodesVisible.value = true;
         await nextTick();
         recoveryCodeSectionRef.value?.scrollIntoView({ behavior: 'smooth' });
-    }
-};
+    });
+}
 
-onMounted(async () => {
-    if (!recoveryCodesList.value.length) {
-        await fetchRecoveryCodes();
-    }
-});
+function regenerateCodes() {
+    void withPasswordConfirmation(() =>
+        regenerate.post(regenerateRecoveryCodes().url, {
+            preserveScroll: true,
+            onSuccess: fetchRecoveryCodes,
+        }),
+    );
+}
 </script>
 
 <template>
@@ -53,7 +61,11 @@ onMounted(async () => {
             <div
                 class="flex flex-col gap-3 select-none sm:flex-row sm:items-center sm:justify-between"
             >
-                <Button @click="toggleRecoveryCodesVisibility" class="w-fit">
+                <Button
+                    @click="toggleRecoveryCodesVisibility"
+                    class="w-fit"
+                    :disabled="confirming"
+                >
                     <component
                         :is="isRecoveryCodesVisible ? EyeOff : Eye"
                         class="size-4"
@@ -65,31 +77,16 @@ onMounted(async () => {
                     }}
                 </Button>
 
-                <Form
+                <Button
                     v-if="isRecoveryCodesVisible && recoveryCodesList.length"
-                    v-bind="regenerateRecoveryCodes.form()"
-                    method="post"
-                    :options="{ preserveScroll: true }"
-                    @success="fetchRecoveryCodes"
-                    #default="{ processing }"
+                    variant="secondary"
+                    :disabled="regenerate.processing || confirming"
+                    @click="regenerateCodes"
                 >
-                    <Button
-                        variant="secondary"
-                        type="submit"
-                        :disabled="processing"
-                    >
-                        <RefreshCw /> Buat kode baru
-                    </Button>
-                </Form>
+                    <RefreshCw /> Buat kode baru
+                </Button>
             </div>
-            <div
-                :class="[
-                    'relative overflow-hidden transition-all duration-300',
-                    isRecoveryCodesVisible
-                        ? 'h-auto opacity-100'
-                        : 'h-0 opacity-0',
-                ]"
-            >
+            <div v-if="isRecoveryCodesVisible">
                 <div v-if="errors?.length" class="mt-6">
                     <AlertError :errors="errors" />
                 </div>

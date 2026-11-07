@@ -107,11 +107,6 @@ defineProps<{
                     </header>
                     <WorkspaceValidation><slot /></WorkspaceValidation>
                 </div>
-
-                <Link href="/login" class="login-return">
-                    <ArrowLeft :size="16" aria-hidden="true" />
-                    <span>Halaman masuk SIP-TUNTAS</span>
-                </Link>
             </div>
         </section>
     </main>
