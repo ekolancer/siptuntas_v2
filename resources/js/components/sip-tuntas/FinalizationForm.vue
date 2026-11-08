@@ -40,7 +40,7 @@ function submit() {
         form.recommendation_ids = [...bssIds.value];
     }
     form.post(
-        `/temuan/${props.finding.id}/${action.value === 'return_verifier' ? 'kembalikan-verifikator' : 'finalize'}`,
+        `/temuan/${props.finding.public_id}/${action.value === 'return_verifier' ? 'kembalikan-verifikator' : 'finalize'}`,
         {
             preserveScroll: true,
             onSuccess: () => {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Services\AccessService;
+use App\Support\PublicId;
 use App\Services\AuditService;
 use App\Services\CompletionStatementService;
 use App\Services\FindingWorkflow;
@@ -139,7 +140,7 @@ class ReportController extends Controller
         $allComplete = $covers && $visible->isNotEmpty() && $visible->every(fn (Finding $f) => $this->workflow->isComplete($f));
         $statement = $covers ? $this->statements->current($report) : null;
         $statementHistory = $covers && $this->access->permissionAllowed($request->user(), 'reports.statement_view')
-            ? DB::table('completion_statements as s')->join('file_assets as a', 'a.id', '=', 's.file_asset_id')->where('s.audit_report_id', $report->id)->orderByDesc('s.id')->get(['s.id', 's.uploaded_at', 's.uploaded_by', 's.invalidated_at', 'a.original_name'])->map(function ($item) use ($statement) {
+            ? DB::table('completion_statements as s')->join('file_assets as a', 'a.id', '=', 's.file_asset_id')->where('s.audit_report_id', $report->id)->orderByDesc('s.id')->get(['s.id', 's.public_id', 's.uploaded_at', 's.uploaded_by', 's.invalidated_at', 'a.original_name'])->map(function ($item) use ($statement) {
                 $item->is_current = $statement && $statement->id === $item->id;
 
                 return $item;
@@ -166,11 +167,11 @@ class ReportController extends Controller
         return back()->with('success', 'Surat Pernyataan Tuntas tersimpan untuk kondisi penyelesaian laporan saat ini.');
     }
 
-    public function downloadStatement(Request $request, AuditReport $report, int $statement): StreamedResponse
+    public function downloadStatement(Request $request, AuditReport $report, string $statement): StreamedResponse
     {
         $this->access->authorize($request->user(), 'reports.statement_view');
         abort_unless($this->access->coversReport($request->user(), $report->id), 403);
-        $record = DB::table('completion_statements')->where('id', $statement)->where('audit_report_id', $report->id)->first();
+        $record = PublicId::where(DB::table('completion_statements'), $statement)->where('audit_report_id', $report->id)->first();
         abort_unless($record !== null, 404);
         $asset = DB::table('file_assets')->where('id', $record->file_asset_id)->first();
         abort_unless($asset && $asset->scan_status === 'validated' && Storage::disk($asset->storage_disk)->exists($asset->storage_key), 404);

@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Str;
 use App\Models\Finding;
 use App\Services\AccessService;
+use App\Support\PublicId;
 use App\Services\AuditService;
 use App\Services\FindingWorkflow;
 use Illuminate\Http\RedirectResponse;
@@ -50,7 +52,7 @@ class EvidenceController extends Controller
                         throw new \RuntimeException('Penyimpanan berkas gagal.');
                     }
                     $paths[] = $path;
-                    $assetId = DB::table('file_assets')->insertGetId([
+                    $assetId = DB::table('file_assets')->insertGetId(['public_id' => (string) Str::uuid(),
                         'storage_disk' => 'local', 'storage_key' => $path, 'original_name' => $file->getClientOriginalName(),
                         'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(), 'checksum' => hash_file('sha256', $file->getRealPath()),
                         'uploaded_by' => $request->user()->id, 'scan_status' => 'validated', 'access_class' => 'private', 'created_at' => now(), 'updated_at' => now(),
@@ -69,16 +71,16 @@ class EvidenceController extends Controller
         return back()->with('success', 'Pengajuan bukti tersimpan. Review dan finalisasi temuan ini harus diulang.');
     }
 
-    public function download(Request $request, int $attachment): StreamedResponse|RedirectResponse
+    public function download(Request $request, string $attachment): StreamedResponse|RedirectResponse
     {
-        $record = DB::table('submission_attachments')->where('id', $attachment)->first();
+        $record = PublicId::where(DB::table('submission_attachments'), $attachment)->first();
         abort_unless($record !== null, 404);
         $submission = DB::table('evidence_submissions')->where('id', $record->submission_id)->first();
         abort_unless($submission !== null, 404);
         $finding = Finding::whereKey((int) $submission->finding_id)->firstOrFail();
         $this->access->authorize($request->user(), 'evidence.view', $finding);
         $this->access->authorize($request->user(), 'evidence.download', $finding);
-        $this->audit->record($record->kind === 'link' ? 'evidence.link_opened' : 'evidence.downloaded', 'finding', $finding->id, ['attachment_id' => $attachment]);
+        $this->audit->record($record->kind === 'link' ? 'evidence.link_opened' : 'evidence.downloaded', 'finding', $finding->id, ['attachment_id' => $record->id]);
         if ($record->kind === 'link') {
             abort_unless(in_array(strtolower((string) parse_url($record->external_url, PHP_URL_SCHEME)), ['https', 'http'], true), 422);
 

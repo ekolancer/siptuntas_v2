@@ -13,6 +13,7 @@ import type {
 } from '@/components/sip-tuntas/FindingFields.vue';
 import { useAccess } from '@/composables/useAccess';
 type Report = {
+    public_id: string;
     id: number;
     title: string;
     source: string;
@@ -41,7 +42,7 @@ onUnmounted(() => {
     clearTimeout(exportTimer);
     exportRequest.abort();
 });
-function downloadExport(id: number) {
+function downloadExport(id: string) {
     const link = document.createElement('a');
     link.href = `/ekspor/${id}/unduh`;
     link.download = 'sip-tuntas-laporan.csv';
@@ -50,7 +51,7 @@ function downloadExport(id: number) {
     link.remove();
     exporting.value = false;
 }
-async function pollExport(id: number) {
+async function pollExport(id: string) {
     try {
         const response = await fetch(`/ekspor/${id}`, {
             headers: { Accept: 'application/json' },
@@ -94,7 +95,7 @@ async function queueExport() {
         });
         if (!response.ok) throw new Error('queue');
         const job = await response.json();
-        await pollExport(job.id);
+        await pollExport(job.public_id);
     } catch {
         if (exportRequest.signal.aborted) return;
         exporting.value = false;
@@ -384,7 +385,7 @@ function submit() {
                         <tr v-for="report in reports.data" :key="report.id">
                             <td>
                                 <Link
-                                    :href="'/laporan/' + report.id"
+                                    :href="'/laporan/' + report.public_id"
                                     class="sip-tuntas-link report-record-title"
                                     ><span>{{ report.title }}</span
                                     ><span

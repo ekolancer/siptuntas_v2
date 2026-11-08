@@ -19,7 +19,7 @@ const form = useForm({
     })),
 });
 function submit() {
-    form.post('/temuan/' + props.finding.id + '/review', {
+    form.post('/temuan/' + props.finding.public_id + '/review', {
         preserveScroll: true,
         onSuccess: () => form.reset(),
     });

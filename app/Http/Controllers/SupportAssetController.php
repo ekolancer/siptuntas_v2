@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AccessService;
+use App\Support\PublicId;
 use App\Services\AuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,9 +14,9 @@ class SupportAssetController extends Controller
 {
     public function __construct(private AccessService $access, private AuditService $audit) {}
 
-    public function download(Request $request, int $asset): StreamedResponse
+    public function download(Request $request, string $asset): StreamedResponse
     {
-        $file = DB::table('file_assets')->where('id', $asset)->first();
+        $file = PublicId::where(DB::table('file_assets'), $asset)->first();
         abort_unless($file !== null, 404);
 
         $allowed = false;
@@ -33,13 +34,13 @@ class SupportAssetController extends Controller
             }
             $employeeIds = DB::table('employees')->where('is_active', true)->whereIn('organizational_unit_id', $units->select('id'));
             if ($this->access->permissionAllowed($request->user(), 'employees.view')) {
-                $allowed = (clone $employeeIds)->where('photo_asset_id', $asset)->exists();
+                $allowed = (clone $employeeIds)->where('photo_asset_id', $file->id)->exists();
             }
         }
 
         abort_unless($allowed, 404);
         abort_unless($file->storage_disk === 'local' && Storage::disk('local')->exists($file->storage_key), 404);
-        $this->audit->record('support_asset.downloaded', 'file_assets', $asset);
+        $this->audit->record('support_asset.downloaded', 'file_assets', $file->id);
 
         return Storage::disk('local')->download($file->storage_key, $file->original_name, ['X-Content-Type-Options' => 'nosniff']);
     }

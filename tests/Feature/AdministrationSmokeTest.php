@@ -244,7 +244,7 @@ class AdministrationSmokeTest extends TestCase
         $this->post('/ekspor', ['source' => 'BPK', 'q' => 'Export fixture'])->assertRedirect();
         $job = DB::table('export_jobs')->latest('id')->first();
         $this->assertSame('completed', $job->status);
-        $response = $this->get('/ekspor/'.$job->id.'/unduh')->assertOk();
+        $response = $this->get('/ekspor/'.$job->public_id.'/unduh')->assertOk();
         $csv = $response->streamedContent();
         $this->assertStringContainsString('Temuan ekspor', $csv);
         $this->assertStringNotContainsString('fillable', $csv);

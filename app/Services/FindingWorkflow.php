@@ -342,7 +342,7 @@ class FindingWorkflow
                 if (! $targetIds || array_diff($targetIds, array_keys($itemIds))) {
                     $this->problem('Hubungan lampiran ke saran tidak valid.', 'links');
                 }
-                $attachmentId = DB::table('submission_attachments')->insertGetId(['submission_id' => $id, 'kind' => $a['kind'], 'file_asset_id' => $a['file_asset_id'] ?? null, 'external_url' => $a['external_url'] ?? null, 'description' => $a['description'], 'created_by' => $user->id, 'created_at' => now()]);
+                $attachmentId = DB::table('submission_attachments')->insertGetId(['public_id' => (string) Str::uuid(), 'submission_id' => $id, 'kind' => $a['kind'], 'file_asset_id' => $a['file_asset_id'] ?? null, 'external_url' => $a['external_url'] ?? null, 'description' => $a['description'], 'created_by' => $user->id, 'created_at' => now()]);
                 foreach ($targetIds as $recId) {
                     DB::table('attachment_item_links')->insert(['attachment_id' => $attachmentId, 'submission_item_id' => $itemIds[$recId]]);
                     $supported[$recId] = true;

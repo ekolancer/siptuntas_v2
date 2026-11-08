@@ -600,7 +600,7 @@ function recordActions(row: Row) {
 function recordLinks(row: Row) {
     const links: { label: string; href: string }[] = [];
     const assetId =
-        row.file_asset_id ?? row.photo_asset_id ?? row.certificate_asset_id;
+        row.photo_public_id ?? row.file_asset_id ?? row.photo_asset_id ?? row.certificate_asset_id;
     if (assetId) {
         links.push({
             label: isEmployeeDirectory.value
@@ -1558,7 +1558,8 @@ function handleRecordAction(key: string, row: Row) {
                                 :href="
                                     '/berkas/' +
                                     String(
-                                        row.file_asset_id ??
+                                        row.photo_public_id ??
+                                            row.file_asset_id ??
                                             row.photo_asset_id ??
                                             row.certificate_asset_id,
                                     )

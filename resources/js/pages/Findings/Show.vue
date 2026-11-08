@@ -64,7 +64,7 @@ function final(id: number) {
 }
 function submitCorrection() {
     correction.lock_version = props.finding.lock_version;
-    correction.post('/temuan/' + props.finding.id + '/correct', {
+    correction.post('/temuan/' + props.finding.public_id + '/correct', {
         preserveScroll: true,
         onSuccess: () => (correcting.value = false),
     });
@@ -92,14 +92,14 @@ const sectionNames: Record<string, string> = {
         :title="finding.title"
         eyebrow="Berkas temuan"
         :reference="'Temuan #' + finding.id"
-        :back-href="'/laporan/' + finding.report.id"
+        :back-href="'/laporan/' + finding.report.public_id"
         back-label="Kembali ke laporan"
         :description="`Laporan: ${finding.report.title}`"
         :errors="{ ...correction.errors, ...assignment.errors }"
         ><template #actions>
             <PermanentDeleteButton
                 v-if="can('findings.delete')"
-                :url="'/temuan/' + finding.id"
+                :url="'/temuan/' + finding.public_id"
                 :title="finding.title"
                 :version="finding.lock_version"
                 impact="Temuan beserta saran, bukti, penilaian, dan validasi akan dihapus. Surat Pernyataan Tuntas laporan menjadi tidak berlaku."
@@ -262,7 +262,7 @@ const sectionNames: Record<string, string> = {
             <form
                 @submit.prevent="
                     assignment.lock_version = finding.lock_version;
-                    assignment.post('/temuan/' + finding.id + '/reassign', {
+                    assignment.post('/temuan/' + finding.public_id + '/reassign', {
                         preserveScroll: true,
                         onSuccess: () => (reassigning = false),
                     });
@@ -465,7 +465,7 @@ const sectionNames: Record<string, string> = {
                             <a
                                 v-if="can('evidence.download')"
                                 class="sip-tuntas-link inline-flex min-h-11 items-center"
-                                :href="'/bukti/' + file.id + '/unduh'"
+                                :href="'/bukti/' + file.public_id + '/unduh'"
                                 target="_blank"
                                 rel="noopener"
                                 >{{

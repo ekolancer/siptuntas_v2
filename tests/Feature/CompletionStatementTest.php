@@ -88,6 +88,7 @@ class CompletionStatementTest extends TestCase
         $statement = app(CompletionStatementService::class)->current($this->report);
         $this->assertNotNull($statement);
         $this->get('/laporan/'.$this->report->id.'/surat-pernyataan/'.$statement->id.'/unduh')->assertOk();
+        $this->get('/laporan/'.$this->report->public_id.'/surat-pernyataan/'.$statement->public_id.'/unduh')->assertOk();
         $this->post('/laporan/'.$this->report->id.'/close', ['lock_version' => $this->report->lock_version, 'reason' => 'All complete with statement'])->assertRedirect()->assertSessionHasNoErrors();
         $this->post('/laporan/'.$this->report->id.'/reopen', ['lock_version' => $this->report->fresh()->lock_version, 'reason' => 'Revisit evidence', 'affected_finding_ids' => $this->report->findings()->pluck('id')->all()])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertNull(app(CompletionStatementService::class)->current($this->report->fresh()));

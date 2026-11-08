@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Str;
 use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Models\User;
@@ -69,13 +70,13 @@ class CompletionStatementService
                 if (! $path) {
                     throw new \RuntimeException('Penyimpanan surat gagal.');
                 }
-                $asset = DB::table('file_assets')->insertGetId([
+                $asset = DB::table('file_assets')->insertGetId(['public_id' => (string) Str::uuid(),
                     'storage_disk' => 'local', 'storage_key' => $path, 'original_name' => $file->getClientOriginalName(),
                     'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(), 'checksum' => hash_file('sha256', $file->getRealPath()),
                     'uploaded_by' => $user->id, 'scan_status' => 'validated', 'access_class' => 'private', 'created_at' => now(), 'updated_at' => now(),
                 ]);
                 $this->invalidate($report);
-                $id = DB::table('completion_statements')->insertGetId([
+                $id = DB::table('completion_statements')->insertGetId(['public_id' => (string) Str::uuid(),
                     'audit_report_id' => $report->id, 'file_asset_id' => $asset, 'completion_fingerprint' => $this->fingerprint($report),
                     'uploaded_by' => $user->id, 'uploaded_at' => now(),
                 ]);

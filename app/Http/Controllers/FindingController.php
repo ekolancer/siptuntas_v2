@@ -32,7 +32,7 @@ class FindingController extends Controller
             throw ValidationException::withMessages(['reason' => 'Penghapusan dibatalkan karena relasi data berubah. Muat ulang halaman dan coba kembali.']);
         }
 
-        return to_route('reports.show', $reportId)->with('success', 'Temuan dan seluruh transaksi turunannya dihapus permanen.');
+        return to_route('reports.show', AuditReport::findOrFail($reportId))->with('success', 'Temuan dan seluruh transaksi turunannya dihapus permanen.');
     }
 
     public function store(Request $request, AuditReport $report): RedirectResponse

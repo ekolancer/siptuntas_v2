@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Str;
 use App\Models\User;
 use App\Services\AccessService;
 use App\Services\AuditService;
@@ -105,7 +106,8 @@ class AdministrationController extends Controller
                 ->select('organizational_units.*', 'parent_unit.name as parent_name');
         } elseif ($resource === 'employees') {
             $q->leftJoin('organizational_units as work_unit', 'work_unit.id', '=', 'employees.organizational_unit_id')
-                ->select('employees.*', 'work_unit.name as organizational_unit_name');
+                ->leftJoin('file_assets as photo', 'photo.id', '=', 'employees.photo_asset_id')
+                ->select('employees.*', 'work_unit.name as organizational_unit_name', 'photo.public_id as photo_public_id');
         }
         if (in_array($resource, ['users', 'roles'], true) && in_array($request->input('status'), ['active', 'inactive'], true)) {
             $q->where($resource.'.is_active', $request->input('status') === 'active');
@@ -291,7 +293,7 @@ class AdministrationController extends Controller
                 if ($request->hasFile('file') && $resource === 'employees') {
                     $file = $request->file('file');
                     $storedPath = $file->store('people', 'local');
-                    $asset = DB::table('file_assets')->insertGetId(['storage_disk' => 'local', 'storage_key' => $storedPath, 'original_name' => basename($file->getClientOriginalName()), 'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(), 'checksum' => hash_file('sha256', $file->getRealPath()), 'uploaded_by' => auth()->id(), 'scan_status' => 'validated', 'access_class' => 'private', 'created_at' => now(), 'updated_at' => now()]);
+                    $asset = DB::table('file_assets')->insertGetId(['public_id' => (string) Str::uuid(), 'storage_disk' => 'local', 'storage_key' => $storedPath, 'original_name' => basename($file->getClientOriginalName()), 'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(), 'checksum' => hash_file('sha256', $file->getRealPath()), 'uploaded_by' => auth()->id(), 'scan_status' => 'validated', 'access_class' => 'private', 'created_at' => now(), 'updated_at' => now()]);
                     $write['photo_asset_id'] = $asset;
                 }
                 $write['updated_at'] = now();

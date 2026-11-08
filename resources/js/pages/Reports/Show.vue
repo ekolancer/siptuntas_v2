@@ -14,6 +14,7 @@ import type {
 } from '@/components/sip-tuntas/FindingFields.vue';
 import { useAccess, money, dateTime } from '@/composables/useAccess';
 type Finding = {
+    public_id: string;
     audited_unit_id: number;
     handling_unit_id: number;
     id: number;
@@ -39,6 +40,7 @@ const props = defineProps<{
         unfinalized: number;
     } | null;
     report: {
+        public_id: string;
         id: number;
         title: string;
         source: string;
@@ -55,6 +57,7 @@ const props = defineProps<{
     all_complete: boolean;
     statement_current: boolean;
     statements: {
+        public_id: string;
         id: number;
         uploaded_at: string;
         uploaded_by: number;
@@ -79,7 +82,7 @@ const statement = useForm({
 });
 function uploadStatement() {
     statement.lock_version = props.report.lock_version;
-    statement.post(`/laporan/${props.report.id}/surat-pernyataan`, {
+    statement.post(`/laporan/${props.report.public_id}/surat-pernyataan`, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => statement.reset(),
@@ -121,7 +124,7 @@ function openAction(value: 'close' | 'reopen') {
     dialog.value?.showModal();
 }
 function submitAction() {
-    lifecycle.post(`/laporan/${props.report.id}/${operation.value}`, {
+    lifecycle.post(`/laporan/${props.report.public_id}/${operation.value}`, {
         preserveScroll: true,
         onSuccess: () => dialog.value?.close(),
     });
@@ -148,7 +151,7 @@ function submitAction() {
         ><template #actions>
             <PermanentDeleteButton
                 v-if="can('reports.delete') && covers_report"
-                :url="'/laporan/' + report.id"
+                :url="'/laporan/' + report.public_id"
                 :title="report.title"
                 :version="report.lock_version"
                 impact="Laporan beserta seluruh temuan, saran, bukti, penilaian, validasi, dan surat Pernyataan Tuntas akan dihapus."
@@ -215,7 +218,7 @@ function submitAction() {
                 >
                     <a
                         class="sip-tuntas-link inline-flex min-h-11 items-center"
-                        :href="`/laporan/${report.id}/surat-pernyataan/${letter.id}/unduh`"
+                        :href="`/laporan/${report.public_id}/surat-pernyataan/${letter.public_id}/unduh`"
                         >{{ letter.original_name }}</a
                     >
                     <p class="sip-tuntas-muted">
@@ -375,7 +378,7 @@ function submitAction() {
             <form
                 @submit.prevent="
                     correction.lock_version = report.lock_version;
-                    correction.post('/laporan/' + report.id + '/correct', {
+                    correction.post('/laporan/' + report.public_id + '/correct', {
                         onSuccess: () => (showCorrection = false),
                     });
                 "
@@ -461,7 +464,7 @@ function submitAction() {
                 class="mb-6"
                 @submit.prevent="
                     finding.lock_version = report.lock_version;
-                    finding.post('/laporan/' + report.id + '/temuan', {
+                    finding.post('/laporan/' + report.public_id + '/temuan', {
                         onSuccess: () => {
                             showNew = false;
                             finding.reset();
@@ -494,7 +497,7 @@ function submitAction() {
                             <div>
                                 <Link
                                     class="sip-tuntas-link report-record-title"
-                                    :href="'/temuan/' + item.id"
+                                    :href="'/temuan/' + item.public_id"
                                     ><span>{{ item.title }}</span
                                     ><span
                                         class="report-record-arrow"

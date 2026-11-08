@@ -96,16 +96,18 @@ class WorkflowSmokeTest extends TestCase
         $report = $this->createReport(2);
         $this->get('/laporan')->assertOk();
         $this->get('/laporan/'.$report->id)->assertOk();
+        $this->get('/laporan/'.$report->public_id)->assertOk();
         $findings = $report->findings()->orderBy('id')->get();
         $this->assertSame('BTL', $findings[0]->business_status);
         $a = $this->finalize($this->review($this->submit($findings[0])));
         $this->assertSame('BTL', $findings[1]->fresh()->business_status);
         $this->get('/temuan/'.$a->id)->assertOk();
+        $this->get('/temuan/'.$a->public_id)->assertOk();
         $this->assertSame('100000000', (string) DB::table('finalization_items')->where('finalization_batch_id', $a->current_finalization_id)->value('recognized_amount'));
         $this->postJson('/laporan/'.$report->id.'/close', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Attempt while finding B pending'])->assertUnprocessable();
         $b = $this->finalize($this->review($this->submit($findings[1]->fresh())));
         $this->post('/laporan/'.$report->id.'/surat-pernyataan', ['lock_version' => $report->fresh()->lock_version, 'statement' => UploadedFile::fake()->createWithContent('tuntas.pdf', '%PDF-1.4 synthetic statement')])->assertRedirect()->assertSessionHasNoErrors();
-        $this->post('/laporan/'.$report->id.'/close', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'All findings complete'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/laporan/'.$report->public_id.'/close', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'All findings complete'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('closed', $report->fresh()->lifecycle_status);
         $this->postJson('/temuan/'.$a->id.'/review', ['lock_version' => $a->lock_version, 'content_version' => $a->content_version, 'submission_id' => $a->current_submission_id, 'items' => [['recommendation_id' => $a->recommendations()->first()->id, 'recommended_status' => 'SS', 'reviewed_amount' => '100000000', 'review_description' => 'Cannot change closed report']]])->assertUnprocessable();
         $this->post('/laporan/'.$report->id.'/reopen', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Revisit finding A only', 'affected_finding_ids' => [$a->id]])->assertRedirect()->assertSessionHasNoErrors();
@@ -129,6 +131,7 @@ class WorkflowSmokeTest extends TestCase
         $finding = $this->createReport()->findings()->firstOrFail();
         DB::table('user_access_assignments')->where('user_id', $this->actor->id)->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->otherUnit]);
         $this->get('/temuan/'.$finding->id)->assertNotFound();
+        $this->get('/temuan/'.$finding->public_id)->assertNotFound();
         $this->postJson('/temuan/'.$finding->id.'/reassign', ['lock_version' => 0, 'handling_unit_id' => $this->inspectorate, 'reason' => 'Out of scope action'])->assertNotFound();
         $this->get('/laporan/'.$finding->audit_report_id)->assertNotFound();
     }

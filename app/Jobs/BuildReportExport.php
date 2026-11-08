@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use Illuminate\Support\Str;
 use App\Models\User;
 use App\Services\AccessService;
 use App\Services\AuditService;
@@ -83,7 +84,7 @@ class BuildReportExport implements ShouldQueue
                 throw new \RuntimeException('Failed to persist export file.');
             }
             DB::transaction(function () use ($job, $user, $key, $content, $audit, $filters, $rows) {
-                $asset = DB::table('file_assets')->insertGetId(['storage_disk' => 'local', 'storage_key' => $key, 'original_name' => 'sip-tuntas-laporan.csv',
+                $asset = DB::table('file_assets')->insertGetId(['public_id' => (string) Str::uuid(), 'storage_disk' => 'local', 'storage_key' => $key, 'original_name' => 'sip-tuntas-laporan.csv',
                     'mime_type' => 'text/csv', 'size_bytes' => strlen($content), 'checksum' => hash('sha256', $content),
                     'uploaded_by' => $user->id, 'scan_status' => 'validated', 'access_class' => 'private', 'created_at' => now(), 'updated_at' => now()]);
                 DB::table('export_jobs')->where('id', $job->id)->update(['status' => 'completed', 'result_asset_id' => $asset,

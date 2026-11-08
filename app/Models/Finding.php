@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
+ * @property string $public_id
  * @property int $content_version
  * @property int $lock_version
  * @property int $audit_report_id
@@ -17,7 +19,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Finding extends Model
 {
-    protected $guarded = ['id'];
+    use HasPublicId;
+
+    protected $guarded = ['id', 'public_id'];
 
     protected function casts(): array
     {

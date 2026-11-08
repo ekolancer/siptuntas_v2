@@ -17,6 +17,7 @@ export type Submission = {
         followup_description: string;
     }[];
     attachments: {
+        public_id: string;
         id: number;
         kind: string;
         description: string;
@@ -46,6 +47,7 @@ export type Finalization = {
     }[];
 };
 export type Finding = {
+    public_id: string;
     id: number;
     title: string;
     description: string | null;
@@ -58,5 +60,5 @@ export type Finding = {
     content_version: number;
     lock_version: number;
     recommendations: Recommendation[];
-    report: { id: number; title: string; lifecycle_status: string };
+    report: { id: number; public_id: string; title: string; lifecycle_status: string };
 };

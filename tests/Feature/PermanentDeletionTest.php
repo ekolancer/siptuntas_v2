@@ -79,7 +79,7 @@ class PermanentDeletionTest extends TestCase
     {
         $report = $this->report();
         $finding = $report->findings()->firstOrFail();
-        $this->delete('/temuan/'.$finding->id, ['lock_version' => $finding->lock_version, 'reason' => 'Remove one fixture', 'confirmation' => 'HAPUS'])->assertRedirect('/laporan/'.$report->id)->assertSessionHasNoErrors();
+        $this->delete('/temuan/'.$finding->id, ['lock_version' => $finding->lock_version, 'reason' => 'Remove one fixture', 'confirmation' => 'HAPUS'])->assertRedirect('/laporan/'.$report->public_id)->assertSessionHasNoErrors();
         $this->assertDatabaseCount('findings', 1);
         $this->assertDatabaseCount('recommendations', 1);
         $this->assertDatabaseHas('audit_reports', ['id' => $report->id]);

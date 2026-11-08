@@ -78,15 +78,17 @@ class ReportWorkspaceTest extends TestCase
         $response = $this->postJson('/ekspor', ['source' => 'APIP']);
         $response->assertAccepted();
         $id = $response->json('id');
+        $publicId = $response->json('public_id');
+        $this->assertTrue(\Illuminate\Support\Str::isUuid($publicId));
         $this->assertDatabaseHas('export_jobs', ['id' => $id, 'requested_by' => $this->actor->id, 'status' => 'pending']);
         $this->getJson('/ekspor/'.$id)->assertOk()->assertExactJson(['id' => $id, 'status' => 'pending']);
         DB::table('export_jobs')->where('id', $id)->update(['status' => 'completed']);
-        $this->getJson('/ekspor/'.$id)->assertOk()->assertJsonPath('status', 'completed');
+        $this->getJson('/ekspor/'.$publicId)->assertOk()->assertJsonPath('status', 'completed');
         $other = User::factory()->create();
         $assignment = DB::table('user_access_assignments')->insertGetId(['user_id' => $other->id, 'role_id' => DB::table('roles')->value('id'), 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Other assignment']);
         DB::table('export_jobs')->where('id', $id)->update(['assignment_id' => $assignment]);
-        $this->getJson('/ekspor/'.$id)->assertForbidden();
+        $this->getJson('/ekspor/'.$publicId)->assertForbidden();
         DB::table('export_jobs')->where('id', $id)->update(['requested_by' => $other->id]);
-        $this->getJson('/ekspor/'.$id)->assertNotFound();
+        $this->getJson('/ekspor/'.$publicId)->assertNotFound();
     }
 }

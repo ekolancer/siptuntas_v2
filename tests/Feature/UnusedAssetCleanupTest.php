@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Str;
 use App\Services\UnusedAssetCleanup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -15,7 +16,7 @@ class UnusedAssetCleanupTest extends TestCase
         Storage::fake('local');
         Storage::disk('local')->put('shared.txt', 'shared');
         Storage::disk('local')->put('unused.txt', 'unused');
-        $asset = fn (string $key) => DB::table('file_assets')->insertGetId(['storage_disk' => 'local', 'storage_key' => $key, 'original_name' => $key, 'mime_type' => 'text/plain', 'size_bytes' => 6, 'checksum' => hash('sha256', 'shared'), 'scan_status' => 'validated', 'access_class' => 'private']);
+        $asset = fn (string $key) => DB::table('file_assets')->insertGetId(['public_id' => (string) Str::uuid(), 'storage_disk' => 'local', 'storage_key' => $key, 'original_name' => $key, 'mime_type' => 'text/plain', 'size_bytes' => 6, 'checksum' => hash('sha256', 'shared'), 'scan_status' => 'validated', 'access_class' => 'private']);
         $referenced = $asset('shared.txt');
         $unused = $asset('unused.txt');
         $unit = DB::table('organizational_units')->insertGetId(['code' => 'ASSET', 'name' => 'Unit', 'organization_level' => 'eselon2', 'classification' => 'general']);

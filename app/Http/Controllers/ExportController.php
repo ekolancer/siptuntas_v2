@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\BuildReportExport;
 use App\Services\AccessService;
+use App\Support\PublicId;
 use App\Services\AuditService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
@@ -29,8 +30,9 @@ class ExportController extends Controller
         $access->authorize($request->user(), 'reports.export');
         $access->authorize($request->user(), 'findings.view');
         $filters = $request->validate(['source' => 'nullable|in:APIP,BPK,BPKP', 'q' => 'nullable|string|max:200']);
-        $id = DB::transaction(function () use ($request, $access, $audit, $filters) {
-            $id = DB::table('export_jobs')->insertGetId(['requested_by' => $request->user()->id,
+        $publicId = (string) Str::uuid();
+        $id = DB::transaction(function () use ($request, $access, $audit, $filters, $publicId) {
+            $id = DB::table('export_jobs')->insertGetId(['public_id' => $publicId, 'requested_by' => $request->user()->id,
                 'assignment_id' => $access->assignment($request->user())->id, 'resource_kind' => 'reports',
                 'filters' => json_encode($filters), 'status' => 'pending',
                 'request_id' => $request->attributes->get('request_id') ?? (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
@@ -41,26 +43,26 @@ class ExportController extends Controller
         });
 
         if ($request->expectsJson()) {
-            return response()->json(['id' => $id], 202);
+            return response()->json(['id' => $id, 'public_id' => $publicId], 202);
         }
 
         return back()->with('success', 'Ekspor sedang disiapkan.');
     }
 
-    public function status(Request $request, int $export, AccessService $access): JsonResponse
+    public function status(Request $request, string $export, AccessService $access): JsonResponse
     {
         $access->authorize($request->user(), 'reports.export');
-        $job = DB::table('export_jobs')->where('id', $export)->where('requested_by', $request->user()->id)->first();
+        $job = PublicId::where(DB::table('export_jobs'), $export)->where('requested_by', $request->user()->id)->first();
         abort_unless($job, 404);
         abort_unless((int) $access->assignment($request->user())?->id === (int) $job->assignment_id, 403);
 
         return response()->json(['id' => $job->id, 'status' => $job->status]);
     }
 
-    public function download(Request $request, int $export, AccessService $access, AuditService $audit): StreamedResponse
+    public function download(Request $request, string $export, AccessService $access, AuditService $audit): StreamedResponse
     {
         $access->authorize($request->user(), 'reports.export');
-        $job = DB::table('export_jobs')->where('id', $export)->where('requested_by', $request->user()->id)->first();
+        $job = PublicId::where(DB::table('export_jobs'), $export)->where('requested_by', $request->user()->id)->first();
         abort_unless($job && $job->status === 'completed' && $job->expires_at && now()->lt($job->expires_at), 404);
         abort_unless((int) $access->assignment($request->user())?->id === (int) $job->assignment_id, 403);
         $asset = DB::table('file_assets')->where('id', $job->result_asset_id)->first();
@@ -69,7 +71,7 @@ class ExportController extends Controller
         $filters = json_decode($job->filters, true);
         $snapshot = $filters['_finding_ids'] ?? [];
         abort_unless(count($snapshot) === $access->findings($request->user())->whereIn('id', $snapshot)->count(), 403, 'Cakupan ekspor telah berubah. Buat ekspor baru.');
-        $audit->record('reports.export_downloaded', 'export', $export);
+        $audit->record('reports.export_downloaded', 'export', $job->id);
 
         return Storage::disk('local')->download($asset->storage_key, 'sip-tuntas-laporan.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
