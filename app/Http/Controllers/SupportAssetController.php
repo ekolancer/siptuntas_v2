@@ -19,7 +19,7 @@ class SupportAssetController extends Controller
         abort_unless($file !== null, 404);
 
         $allowed = false;
-        if ($request->user() !== null && ($this->access->permissionAllowed($request->user(), 'employees.view') || $this->access->permissionAllowed($request->user(), 'trainings.view'))) {
+        if ($request->user() !== null && $this->access->permissionAllowed($request->user(), 'employees.view')) {
             $assignment = $this->access->assignment($request->user());
             abort_unless($assignment !== null, 404);
             $units = DB::table('organizational_units')->where('is_active', true);
@@ -34,9 +34,6 @@ class SupportAssetController extends Controller
             $employeeIds = DB::table('employees')->where('is_active', true)->whereIn('organizational_unit_id', $units->select('id'));
             if ($this->access->permissionAllowed($request->user(), 'employees.view')) {
                 $allowed = (clone $employeeIds)->where('photo_asset_id', $asset)->exists();
-            }
-            if (! $allowed && $this->access->permissionAllowed($request->user(), 'trainings.view')) {
-                $allowed = DB::table('employee_trainings')->where('certificate_asset_id', $asset)->whereIn('employee_id', $employeeIds->select('id'))->exists();
             }
         }
 

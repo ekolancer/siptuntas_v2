@@ -6,7 +6,6 @@ import {
     Activity,
     Building2,
     FileText,
-    GraduationCap,
     LayoutGrid,
     Search,
     ShieldCheck,
@@ -62,13 +61,6 @@ const destinations = [
         group: 'Data master',
         icon: Users,
         permission: 'employees.view',
-    },
-    {
-        title: 'Diklat',
-        href: '/administrasi/trainings',
-        group: 'Data master',
-        icon: GraduationCap,
-        permission: 'trainings.view',
     },
     {
         title: 'Akun pengguna',

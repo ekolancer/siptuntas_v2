@@ -47,6 +47,20 @@ class ContentModuleRemovalMigrationTest extends TestCase
         }
     }
 
+    public function test_training_module_migration_removes_its_table_and_permissions(): void
+    {
+        $permission = DB::table('permissions')->insertGetId(['code' => 'trainings.view', 'module' => 'trainings', 'description' => 'Diklat', 'resource_kind' => 'trainings']);
+        $role = DB::table('roles')->insertGetId(['code' => 'training-fixture', 'name' => 'Training fixture', 'is_active' => true]);
+        DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
+
+        $migration = require database_path('migrations/2026_11_07_000001_remove_training_module.php');
+        $migration->up();
+
+        $this->assertFalse(Schema::hasTable('employee_trainings'));
+        $this->assertDatabaseMissing('permissions', ['code' => 'trainings.view']);
+        $this->assertDatabaseMissing('role_permissions', ['permission_id' => $permission]);
+    }
+
     public function test_migration_preserves_access_manager_grants_on_a_mixed_role(): void
     {
         $permissionIds = [];

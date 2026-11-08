@@ -9,7 +9,6 @@ import {
     ShieldCheck,
     Activity,
     Settings,
-    GraduationCap,
     ChevronDown,
     Compass,
     BriefcaseBusiness,
@@ -78,12 +77,6 @@ const entries = [
         permission: 'employees.view',
     },
     {
-        title: 'Diklat',
-        href: '/administrasi/trainings',
-        icon: GraduationCap,
-        permission: 'trainings.view',
-    },
-    {
         title: 'Akun Pengguna',
         href: '/administrasi/users',
         icon: Users,
@@ -125,12 +118,11 @@ const navigationGroups = [
     {
         id: 'people',
         label: 'Organisasi & SDM',
-        description: 'Unit, Pegawai, dan Kompetensi',
+        description: 'Unit dan Pegawai',
         icon: BriefcaseBusiness,
         paths: [
             '/administrasi/organizations',
             '/administrasi/employees',
-            '/administrasi/trainings',
         ],
     },
     {
@@ -352,7 +344,7 @@ const settingsPermissions = [
 }
 .workspace-sidebar-brand-copy strong {
     color: var(--brand-accent);
-    -webkit-text-stroke: 0.25px var(--palette-white);
+    -webkit-text-stroke: 0.25px var(--primary-foreground);
     font-size: 1.8rem;
     font-weight: 750;
     letter-spacing: -0.035em;

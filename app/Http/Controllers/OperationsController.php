@@ -55,11 +55,24 @@ class OperationsController extends Controller
         abort_unless($a !== null, 403);
         if ($a->scope_type !== 'global') {
             $ids = $this->access->findings($request->user())->select('findings.id');
-            $q->where(function ($sub) use ($ids, $a) {
-                $sub->whereIn('finding_id', $ids);
-                if ($a->scope_type === 'handling_inspectorate') {
-                    $sub->orWhere('handling_unit_id', $a->scope_unit_id);
-                }
+            $unitIds = [$a->scope_unit_id];
+            $assignmentTypes = [$a->scope_type];
+            if ($a->scope_type === 'audited_eselon1') {
+                $unitIds = DB::table('organizational_units')->where('parent_id', $a->scope_unit_id)
+                    ->where('organization_level', 'eselon2')->pluck('id')->push($a->scope_unit_id)->all();
+                $assignmentTypes = ['audited_eselon1', 'audited_eselon2'];
+            }
+            $authAssignments = DB::table('user_access_assignments')->select('id')
+                ->whereIn('scope_unit_id', $unitIds)->whereIn('scope_type', $assignmentTypes);
+            $q->where(function ($scope) use ($ids, $a, $authAssignments) {
+                $scope->where(function ($sub) use ($ids, $a) {
+                    $sub->whereIn('finding_id', $ids);
+                    if ($a->scope_type === 'handling_inspectorate') {
+                        $sub->orWhere('handling_unit_id', $a->scope_unit_id);
+                    }
+                })->orWhere(function ($sub) use ($authAssignments) {
+                    $sub->whereIn('module', ['auth', 'access'])->whereIn('assignment_id', $authAssignments);
+                });
             });
         }
         $v = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'action' => 'nullable|string|max:100', 'module' => 'nullable|string|max:100', 'result' => 'nullable|in:succeeded,failed,denied', 'actor' => 'nullable|integer', 'request_id' => 'nullable|uuid', 'search' => 'nullable|string|max:100']);

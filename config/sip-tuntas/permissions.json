@@ -7,11 +7,6 @@
             "archive",
             "delete"
         ],
-        "trainings": [
-            "view",
-            "manage",
-            "delete"
-        ],
         "users": [
             "view",
             "manage",
@@ -131,8 +126,6 @@
                 "employees.create",
                 "employees.update",
                 "employees.archive",
-                "trainings.view",
-                "trainings.manage",
                 "security_policy.manage",
                 "settings.site.manage",
                 "settings.theme.manage",

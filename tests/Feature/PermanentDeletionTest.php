@@ -85,16 +85,14 @@ class PermanentDeletionTest extends TestCase
         $this->assertDatabaseHas('audit_reports', ['id' => $report->id]);
     }
 
-    public function test_used_unit_and_own_account_cannot_be_deleted_and_unused_training_can(): void
+    public function test_used_unit_and_own_account_cannot_be_deleted_and_training_routes_are_removed(): void
     {
         $this->report();
         $payload = ['reason' => 'Delete fixture data', 'confirmation' => 'HAPUS'];
         $this->delete('/administrasi/organizations/'.$this->unit, $payload)->assertSessionHasErrors('reason');
         $this->delete('/administrasi/users/'.$this->actor->id, $payload)->assertSessionHasErrors('reason');
-        $employee = DB::table('employees')->insertGetId(['name' => 'Training employee', 'organizational_unit_id' => $this->unit, 'is_active' => true]);
-        $training = DB::table('employee_trainings')->insertGetId(['name' => 'Training fixture', 'employee_id' => $employee]);
-        $this->delete('/administrasi/trainings/'.$training, $payload)->assertSessionHasNoErrors();
-        $this->assertDatabaseMissing('employee_trainings', ['id' => $training]);
+        $this->get('/administrasi/trainings')->assertNotFound();
+        $this->assertDatabaseMissing('permissions', ['code' => 'trainings.view']);
     }
 
     public function test_partial_scope_and_closed_report_block_unsafe_finding_or_report_deletion(): void
@@ -111,20 +109,17 @@ class PermanentDeletionTest extends TestCase
         $this->assertDatabaseCount('findings', 2);
     }
 
-    public function test_unused_accounts_roles_and_employee_training_children_can_be_deleted(): void
+    public function test_unused_accounts_roles_and_employees_can_be_deleted(): void
     {
         $payload = ['reason' => 'Delete unused fixture', 'confirmation' => 'HAPUS'];
         $user = User::factory()->create();
         $role = DB::table('roles')->insertGetId(['code' => 'unused-delete', 'name' => 'Unused role', 'is_active' => true]);
         $employee = DB::table('employees')->insertGetId(['name' => 'Unused employee', 'organizational_unit_id' => $this->unit]);
-        DB::table('employee_trainings')->insert(['name' => 'Owned training', 'employee_id' => $employee]);
         $this->delete('/administrasi/users/'.$user->id, $payload)->assertSessionHasNoErrors();
         $this->delete('/administrasi/roles/'.$role, $payload)->assertSessionHasNoErrors();
         $this->delete('/administrasi/employees/'.$employee, $payload)->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertDatabaseMissing('roles', ['id' => $role]);
         $this->assertDatabaseMissing('employees', ['id' => $employee]);
-        $this->assertDatabaseMissing('employee_trainings', ['employee_id' => $employee]);
-        $this->post('/administrasi/trainings/123/arsipkan', ['reason' => 'Try legacy delete'])->assertSessionHasErrors('reason');
     }
 }

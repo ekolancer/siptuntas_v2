@@ -66,7 +66,7 @@ const props = defineProps<{
 }>();
 const resourceGuides: Record<string, { title: string; description: string }> = {
     organizations: { title: 'Struktur organisasi', description: 'Unit organisasi menjadi dasar penempatan pegawai dan pembatasan cakupan akses.' },
-    employees: { title: 'Data pegawai sebagai sumber identitas', description: 'Lengkapi identitas dan penempatan pegawai sebelum menautkannya ke akun pengguna atau riwayat diklat.' },
+    employees: { title: 'Data pegawai sebagai sumber identitas', description: 'Lengkapi identitas dan penempatan pegawai sebelum menautkannya ke akun pengguna.' },
     trainings: { title: 'Rekam pengembangan kompetensi', description: 'Hubungkan kegiatan diklat dengan pegawai yang mengikuti dan sertifikat pendukungnya.' },
     users: { title: 'Identitas, role, dan cakupan akses', description: 'Akun terhubung ke pegawai. Role menentukan tindakan yang diizinkan, sedangkan cakupan menentukan data yang dapat diakses.' },
     roles: { title: 'Permission menentukan kewenangan', description: 'Kelompokkan tindakan ke dalam role sesuai tanggung jawab. Penetapan role kepada akun dikelola melalui Akun pengguna.' },
@@ -531,7 +531,7 @@ const actionDescription = computed(() => activeAction.value === 'permissions'
     : isUserDirectory.value ? accountActionDescriptions[activeAction.value] ?? ''
     : `Tinjau tindakan untuk ${resourceName.value} ini.`);
 const actionImpact = computed(() => ({
-    delete: 'Data ini akan dihapus permanen dan tidak dapat dipulihkan melalui aplikasi. Diklat milik pegawai ikut dihapus. Jika data masih digunakan oleh relasi atau riwayat transaksi, penghapusan ditolak. Audit aktivitas tetap disimpan.',
+    delete: 'Data ini akan dihapus permanen dan tidak dapat dipulihkan melalui aplikasi. Jika data masih digunakan oleh relasi atau riwayat transaksi, penghapusan ditolak. Audit aktivitas tetap disimpan.',
     permissions: 'Perubahan permission berlaku bagi akun yang menggunakan role ini. Periksa kembali kewenangan sebelum menyimpan.',
     access: 'Penugasan baru menggantikan satu penugasan aktif sebelumnya. Role menentukan tindakan; cakupan menentukan data yang dapat diakses.',
     password: 'Password masuk pengguna akan diganti dengan password baru yang Anda tentukan.',

@@ -33,7 +33,6 @@ class AdministrationController extends Controller
         return match ($resource) {
             'organizations' => ['organizational_units', 'Unit organisasi', 'organizational_units', ['code', 'name', 'parent_id', 'organization_level', 'classification', 'is_active']],
             'employees' => ['employees', 'Pegawai', 'employees', ['organizational_unit_id', 'employee_number', 'name', 'position', 'grade', 'is_active']],
-            'trainings' => ['employee_trainings', 'Diklat pegawai', 'trainings', ['employee_id', 'name', 'organizer', 'training_year', 'completed_at']],
             'users' => ['users', 'Akun pengguna', 'users', ['employee_id', 'name', 'username', 'email', 'is_active']],
             'roles' => ['roles', 'Role dan permission', 'roles', ['code', 'name', 'description', 'is_active']],
             default => abort(404),
@@ -43,9 +42,6 @@ class AdministrationController extends Controller
     private function permission(string $resource, string $action): string
     {
         $base = $this->definition($resource)[2];
-        if ($resource === 'trainings' && $action !== 'view') {
-            return 'trainings.manage';
-        }
         if (in_array($resource, ['organizations', 'users', 'roles'], true) && $action !== 'view') {
             return $base.'.manage';
         }
@@ -88,8 +84,6 @@ class AdministrationController extends Controller
                 $q->whereIn('organizational_units.id', $units);
             } elseif ($resource === 'employees') {
                 $q->whereIn('organizational_unit_id', $units);
-            } elseif ($resource === 'trainings') {
-                $q->whereIn('employee_trainings.employee_id', DB::table('employees')->whereIn('organizational_unit_id', $units)->select('id'));
             } else {
                 abort(403);
             }
@@ -112,9 +106,6 @@ class AdministrationController extends Controller
         } elseif ($resource === 'employees') {
             $q->leftJoin('organizational_units as work_unit', 'work_unit.id', '=', 'employees.organizational_unit_id')
                 ->select('employees.*', 'work_unit.name as organizational_unit_name');
-        } elseif ($resource === 'trainings') {
-            $q->leftJoin('employees as training_employee', 'training_employee.id', '=', 'employee_trainings.employee_id')
-                ->select('employee_trainings.*', 'training_employee.name as employee_name');
         }
         if (in_array($resource, ['users', 'roles'], true) && in_array($request->input('status'), ['active', 'inactive'], true)) {
             $q->where($resource.'.is_active', $request->input('status') === 'active');
@@ -148,7 +139,6 @@ class AdministrationController extends Controller
                     $qualifiedTable = match ($resource) {
                         'organizations' => 'organizational_units',
                         'employees' => 'employees',
-                        'trainings' => 'employee_trainings',
                         default => null,
                     };
                     $sub->orWhere($qualifiedTable ? $qualifiedTable.'.'.$col : $col, 'ilike', $search);
@@ -157,8 +147,6 @@ class AdministrationController extends Controller
                     $sub->orWhere('parent_unit.name', 'ilike', $search);
                 } elseif ($resource === 'employees') {
                     $sub->orWhere('work_unit.name', 'ilike', $search);
-                } elseif ($resource === 'trainings') {
-                    $sub->orWhere('training_employee.name', 'ilike', $search);
                 }
             });
         }
@@ -169,13 +157,12 @@ class AdministrationController extends Controller
         } else {
             $q->orderByDesc(match ($resource) {
                 'employees' => 'employees.id',
-                'trainings' => 'employee_trainings.id',
                 default => 'id',
             });
         }
         $records = $q->paginate(20)->withQueryString();
-        $units = in_array($resource, ['organizations', 'employees', 'users', 'trainings'], true) ? $this->query($request, 'organizations')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
-        $employees = in_array($resource, ['users', 'trainings'], true) ? $this->query($request, 'employees')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+        $units = in_array($resource, ['organizations', 'employees', 'users'], true) ? $this->query($request, 'organizations')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+        $employees = $resource === 'users' ? $this->query($request, 'employees')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
         $options = ['units' => $units, 'employees' => $employees, 'roles' => [], 'permissions' => []];
         if (in_array($resource, ['organizations', 'users', 'roles'], true)) {
             $options['roles'] = DB::table('roles')->orderBy('name')->get(['id', 'name']);
@@ -206,7 +193,7 @@ class AdministrationController extends Controller
                 'status' => $request->input('status', ''),
                 'permission_module' => $request->input('permission_module', ''),
             ],
-            'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => ($resource !== 'trainings' || $a !== 'archive') && $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [
+            'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [
                 'delete' => $this->access->permissionAllowed($request->user(), $this->definition($resource)[2].'.delete'),
                 'assignAccess' => $this->access->permissionAllowed($request->user(), 'access_assignments.manage'),
                 'rolePermissions' => $this->access->permissionAllowed($request->user(), 'roles.manage'),
@@ -230,7 +217,6 @@ class AdministrationController extends Controller
         return match ($resource) {
             'organizations' => [$field('code', 'Kode', 'text', true), $field('name', 'Nama unit', 'text', true), $field('parent_id', 'Unit induk', 'select', false, $units), $field('organization_level', 'Tingkat organisasi', 'select', true, [['value' => 'eselon1', 'label' => 'Eselon I'], ['value' => 'eselon2', 'label' => 'Eselon II']]), $field('classification', 'Klasifikasi', 'select', true, [['value' => 'general', 'label' => 'Unit umum'], ['value' => 'inspectorate', 'label' => 'Inspektorat']]), $active],
             'employees' => [$field('name', 'Nama pegawai', 'text', true), $field('employee_number', 'NIP'), $field('organizational_unit_id', 'Unit kerja', 'select', true, $units), $field('position', 'Jabatan'), $field('grade', 'Pangkat/golongan'), $field('file', 'Foto pegawai (PNG/JPEG)', 'file'), $active],
-            'trainings' => [$field('employee_id', 'Pegawai', 'select', true, $people), $field('name', 'Nama diklat', 'text', true), $field('organizer', 'Penyelenggara'), $field('training_year', 'Tahun', 'number'), $field('completed_at', 'Tanggal selesai', 'date'), $field('file', 'Sertifikat (PDF)', 'file')],
             'users' => [$field('employee_id', 'Pegawai', 'select', true, $people), $field('name', 'Nama', 'text', true), $field('username', 'Username', 'text', true), $field('email', 'Email', 'email', true), $field('password', 'Password awal / baru (kosongkan saat tidak diganti)', 'password'), $field('password_confirmation', 'Konfirmasi password', 'password'), $active],
             'roles' => [$field('code', 'Kode role', 'text', true), $field('name', 'Nama role', 'text', true), $field('description', 'Deskripsi', 'textarea'), $active],
             default => abort(404),
@@ -257,13 +243,12 @@ class AdministrationController extends Controller
         $rules = match ($resource) {
             'organizations' => ['code' => ['required', 'string', 'max:100', Rule::unique($table, 'code')->ignore($id)], 'name' => 'required|string|max:255', 'parent_id' => 'nullable|integer|exists:organizational_units,id', 'organization_level' => 'required|in:eselon1,eselon2', 'classification' => 'required|in:general,inspectorate', 'is_active' => 'required|boolean'],
             'employees' => ['name' => 'required|string|max:255', 'organizational_unit_id' => 'required|integer|exists:organizational_units,id', 'employee_number' => ['nullable', 'string', 'max:100', Rule::unique($table, 'employee_number')->ignore($id)], 'position' => 'nullable|string|max:255', 'grade' => 'nullable|string|max:100', 'is_active' => 'required|boolean'],
-            'trainings' => ['employee_id' => 'required|integer|exists:employees,id', 'name' => 'required|string|max:255', 'organizer' => 'nullable|string|max:255', 'training_year' => 'nullable|integer|min:1900|max:2200', 'completed_at' => 'nullable|date'],
             'users' => ['employee_id' => ['required', 'integer', 'exists:employees,id', Rule::unique('users', 'employee_id')->ignore($id)], 'name' => 'required|string|max:255', 'username' => ['required', 'alpha_dash', 'max:100', Rule::unique('users', 'username')->ignore($id)], 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)], 'is_active' => 'required|boolean', 'password' => [$id ? 'nullable' : 'required', 'string', 'min:12', 'confirmed']],
             'roles' => ['code' => ['required', 'alpha_dash', 'max:100', Rule::unique($table, 'code')->ignore($id)], 'name' => 'required|string|max:255', 'description' => 'nullable|string|max:2000', 'is_active' => 'required|boolean'],
             default => abort(404),
         };
-        if (in_array($resource, ['employees', 'trainings'], true)) {
-            $rules['file'] = $resource === 'employees' ? 'nullable|file|mimes:png,jpg,jpeg|max:5120' : 'nullable|file|mimes:pdf|max:10240';
+        if ($resource === 'employees') {
+            $rules['file'] = 'nullable|file|mimes:png,jpg,jpeg|max:5120';
         }
         $data = $request->validate($rules + ['reason' => ['nullable', 'string', 'max:2000']]);
         $data['reason'] ??= 'Pembaruan data administrasi.';
@@ -285,9 +270,6 @@ class AdministrationController extends Controller
                 if ($resource === 'users') {
                     abort_unless(DB::table('employees')->where('id', $data['employee_id'])->where('is_active', true)->exists(), 422, 'Pegawai harus aktif.');
                 }
-                if ($resource === 'trainings') {
-                    abort_unless($this->query($request, 'employees')->where('id', $data['employee_id'])->exists(), 403);
-                }
                 if ($resource === 'organizations') {
                     $this->validateOrganization($id, $data);
                 }
@@ -306,11 +288,11 @@ class AdministrationController extends Controller
                 if ($resource === 'users' && ! empty($data['password'])) {
                     $write['password'] = Hash::make($data['password']);
                 }
-                if ($request->hasFile('file') && in_array($resource, ['employees', 'trainings'], true)) {
+                if ($request->hasFile('file') && $resource === 'employees') {
                     $file = $request->file('file');
                     $storedPath = $file->store('people', 'local');
                     $asset = DB::table('file_assets')->insertGetId(['storage_disk' => 'local', 'storage_key' => $storedPath, 'original_name' => basename($file->getClientOriginalName()), 'mime_type' => $file->getMimeType(), 'size_bytes' => $file->getSize(), 'checksum' => hash_file('sha256', $file->getRealPath()), 'uploaded_by' => auth()->id(), 'scan_status' => 'validated', 'access_class' => 'private', 'created_at' => now(), 'updated_at' => now()]);
-                    $write[$resource === 'employees' ? 'photo_asset_id' : 'certificate_asset_id'] = $asset;
+                    $write['photo_asset_id'] = $asset;
                 }
                 $write['updated_at'] = now();
                 if ($id) {
@@ -324,7 +306,26 @@ class AdministrationController extends Controller
                     $write['created_at'] = now();
                     $id = DB::table($table)->insertGetId($write);
                 }
-                $this->audit->record($resource.($old ? '.updated' : '.created'), $table, $id, array_diff_key($write, array_flip(['password'])), $data['reason'] ?? null);
+                $auditChanges = array_diff_key($write, array_flip(['password', 'created_at', 'updated_at']));
+                if ($old) {
+                    $before = [];
+                    $after = [];
+                    foreach ($auditChanges as $key => $value) {
+                        $previous = $old->{$key} ?? null;
+                        $same = $previous === $value;
+                        if (! $same && $previous !== null && $value !== null) {
+                            $same = $key === 'is_active'
+                                ? (bool) $previous === (bool) $value
+                                : (string) $previous === (string) $value;
+                        }
+                        if (! $same) {
+                            $before[$key] = $previous;
+                            $after[$key] = $value;
+                        }
+                    }
+                    $auditChanges = ['before' => $before, 'after' => $after];
+                }
+                $this->audit->record($resource.($old ? '.updated' : '.created'), $table, $id, $auditChanges, $data['reason'] ?? null);
             });
         } catch (\Throwable $e) {
             if ($storedPath) {
@@ -391,7 +392,7 @@ class AdministrationController extends Controller
                 }
                 foreach (Schema::getTables() as $definition) {
                     $related = $definition['name'];
-                    if (in_array($related, ['audit_logs', 'sessions', 'passkeys', 'role_permissions'], true) || ($resource === 'employees' && $related === 'employee_trainings')) {
+                    if (in_array($related, ['audit_logs', 'sessions', 'passkeys', 'role_permissions'], true)) {
                         continue;
                     }
                     foreach (Schema::getForeignKeys($related) as $foreign) {
@@ -400,17 +401,10 @@ class AdministrationController extends Controller
                         }
                     }
                 }
-                $assets = match ($resource) {
-                    'employees' => array_merge($record->photo_asset_id ? [(int) $record->photo_asset_id] : [], DB::table('employee_trainings')->where('employee_id', $id)->whereNotNull('certificate_asset_id')->pluck('certificate_asset_id')->map(fn ($asset) => (int) $asset)->values()->all()),
-                    'trainings' => $record->certificate_asset_id ? [(int) $record->certificate_asset_id] : [],
-                    default => [],
-                };
+                $assets = $resource === 'employees' && $record->photo_asset_id ? [(int) $record->photo_asset_id] : [];
                 $this->audit->record($module.'.deleted', $table, $id, ['name' => $record->name ?? null], $data['reason']);
                 if ($resource === 'roles') {
                     DB::table('role_permissions')->where('role_id', $id)->delete();
-                }
-                if ($resource === 'employees') {
-                    DB::table('employee_trainings')->where('employee_id', $id)->delete();
                 }
                 if ($resource === 'users') {
                     DB::table('sessions')->where('user_id', $id)->delete();
@@ -433,9 +427,6 @@ class AdministrationController extends Controller
     public function archive(Request $request, string $resource, int $id): RedirectResponse
     {
         [$table] = $this->definition($resource);
-        if ($resource === 'trainings') {
-            throw ValidationException::withMessages(['reason' => 'Gunakan Hapus permanen dengan permission hapus diklat untuk menghapus catatan diklat.']);
-        }
         $this->access->authorize($request->user(), $this->permission($resource, 'archive'));
         if (in_array($resource, ['organizations', 'users', 'roles'], true)) {
             abort_unless($this->assignment($request)?->scope_type === 'global', 403);
@@ -455,11 +446,7 @@ class AdministrationController extends Controller
                     $this->protectManagers('user', (int) $accountId);
                 }
             }
-            if ($resource === 'trainings') {
-                DB::table($table)->where('id', $id)->delete();
-            } else {
-                DB::table($table)->where('id', $id)->update(['is_active' => false, 'updated_at' => now()]);
-            }
+            DB::table($table)->where('id', $id)->update(['is_active' => false, 'updated_at' => now()]);
             if ($resource === 'employees') {
                 DB::table('users')->where('employee_id', $id)->update(['is_active' => false, 'auth_version' => DB::raw('auth_version + 1')]);
             }

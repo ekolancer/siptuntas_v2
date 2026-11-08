@@ -20,10 +20,10 @@ SIP-TUNTAS difokuskan pada pencatatan laporan pemeriksaan, penyelesaian temuan, 
 | Pengajuan bukti, penilaian Verifikator, validasi Admin, pengembalian     | Modul Dokumen publik/privat mandiri                                              |
 | Pernyataan Tuntas, close/reopen, riwayat                                 | Surat masuk/keluar dan ekspor persuratan                                         |
 | Dashboard, analitik, ekspor laporan, notifikasi tindak lanjut            | Disposisi surat                                                                  |
-| Organisasi, pegawai, diklat, akun, role, assignment                      | Portal publik berita/dokumen                                                     |
+| Organisasi, pegawai, akun, role, assignment                              | Portal publik berita/dokumen dan modul diklat                                  |
 | Audit aktivitas, keamanan akun/TOTP, pengaturan dan monitoring pendukung | Permission serta role khusus pengelolaan konten yang tidak lagi mempunyai fungsi |
 
-Bukti tindak lanjut dan surat Pernyataan Tuntas tetap merupakan bagian inti aplikasi. Foto pegawai, sertifikat diklat, dan hasil ekspor laporan juga tetap dipertahankan.
+Bukti tindak lanjut dan surat Pernyataan Tuntas tetap merupakan bagian inti aplikasi. Foto pegawai dan hasil ekspor laporan juga tetap dipertahankan. Diklat bukan bagian dari SIP-TUNTAS dan dihapus bersama tabel serta permission-nya.
 
 Halaman `/` menjadi pintu masuk ke `/login`; middleware autentikasi yang mengarahkan pengguna yang sudah masuk ke tujuan sesuai status sesi/akses. Nama route `home` tetap tersedia untuk kompatibilitas. Akun tanpa assignment mengikuti dashboard akun yang sudah diterapkan. Pengaturan TOTP tetap mengikuti kebijakan yang berlaku.
 
@@ -32,8 +32,8 @@ Halaman `/` menjadi pintu masuk ke `/login`; middleware autentikasi yang mengara
 | Area              | Bukti kode saat penyusunan                                                                                                                                                          | Implikasi pekerjaan                                                                                                                                    |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Endpoint konten   | [routes/web.php](../../routes/web.php) memuat `/konten`, `/konten-publik`, `/persuratan/ekspor`, unduhan dokumen publik, `/berkas/{asset}`, dan `/aset/{asset}/unduh`               | Periksa pemakaian kedua jalur unduhan aset sebelum melepas route; route lama konten akhirnya tidak dapat digunakan.                                    |
-| Controller konten | [ContentController](../../app/Http/Controllers/ContentController.php), [PublicPortalController](../../app/Http/Controllers/PublicPortalController.php)                              | Hapus fungsi khusus konten setelah fungsi unduh pegawai/diklat dipindahkan.                                                                            |
-| Berkas bersama    | `ContentController::download()` juga melayani foto pegawai dan sertifikat diklat; `file_assets` juga direferensikan bukti, Pernyataan Tuntas, dan ekspor                            | Buat endpoint unduhan pendukung dengan pemeriksaan akses setara. Jangan menghapus tabel `file_assets` atau membersihkan seluruh direktori penyimpanan. |
+| Controller konten | [ContentController](../../app/Http/Controllers/ContentController.php), [PublicPortalController](../../app/Http/Controllers/PublicPortalController.php)                              | Fungsi unduh foto pegawai dipindahkan; sertifikat diklat tidak lagi menjadi aset aplikasi.                                                              |
+| Berkas bersama    | `ContentController::download()` juga melayani foto pegawai; `file_assets` juga direferensikan bukti, Pernyataan Tuntas, dan ekspor                                             | Buat endpoint unduhan pendukung dengan pemeriksaan akses setara. Jangan menghapus tabel `file_assets` atau membersihkan seluruh direktori penyimpanan. |
 | Schema khusus     | [Migration schema awal](../../database/migrations/2026_10_27_000001_create_sidilan_schema.php): `news_articles`, `documents`, `correspondence_items`, `correspondence_dispositions` | Hapus melalui migration tambahan setelah arsip terverifikasi; urutan disposisi sebelum surat karena foreign key.                                       |
 | UI                | `Welcome.vue`, `pages/Public/`, `PublicLayout.vue`, `AppSidebar.vue`, `CommandPalette.vue`, `pages/Admin/Index.vue`, layout login/auth                                              | Bersihkan menu, pencarian perintah, formulir konten generik, tombol kembali ke portal, layout, serta CSS khusus yang tidak lagi dipakai.               |
 | Permission        | [Katalog permission](../../config/sip-tuntas/permissions.json): `news.*`, `documents.*`, `correspondence.*`, role `content_manager`                                                 | Bersihkan seed dan instalasi berjalan; pertahankan akun serta riwayat assignment, jangan memberi role pengganti otomatis.                              |
@@ -60,7 +60,7 @@ Status task diperbarui setelah perubahan aplikasi. Penghapusan fisik data lama t
 
 Dependensi: F-01.
 
-- [x] Pindahkan unduhan foto pegawai/sertifikat diklat ke `SupportAssetController`; pertahankan permission, scope, status berkas, dan audit.
+- [x] Pindahkan unduhan foto pegawai ke `SupportAssetController`; pertahankan permission, scope, status berkas, dan audit.
 - [x] Pertahankan URL unduhan aset di bawah autentikasi pada `/berkas/{asset}`; endpoint publik lama telah dihapus.
 - [x] Uji regresi workflow laporan, bukti, surat, ekspor dan migrasi. Unduhan foto/sertifikat belum diuji melalui browser; aksesnya tetap diperiksa pada endpoint privat.
 
@@ -99,7 +99,8 @@ Dependensi: F-01 sampai F-04; arsip/pemulihan sudah diverifikasi dan tidak ada w
 - [x] Migration menghapus `correspondence_dispositions`, `correspondence_items`, `documents`, dan `news_articles` sesuai urutan foreign key ketika gerbang diizinkan.
 - [ ] Gunakan manifest aset dari F-01. Pisahkan pembersihan record/aset dan penghapusan berkas fisik dari migration schema karena operasi filesystem tidak mengikuti rollback transaksi database.
 - [ ] Pembersihan aset mempunyai mode pratinjau. Hanya aset milik modul yang dihapus dan tidak direferensikan modul lain yang boleh dibersihkan setelah arsipnya terverifikasi.
-- [x] `file_assets`, tabel pegawai/diklat, workflow, surat Pernyataan Tuntas, ekspor, audit, serta notifikasi inti tidak dihapus migration.
+- [x] `file_assets`, tabel pegawai, workflow, surat Pernyataan Tuntas, ekspor, audit, serta notifikasi inti tidak dihapus migration.
+- [x] Hapus tabel `employee_trainings` beserta datanya dan permission diklat melalui migration `2026_11_07_000001_remove_training_module`.
 - [x] Test migration memverifikasi penghapusan tabel modul, perlindungan role pengelola akses, serta keberlangsungan tabel aset inti; `down()` migration tidak mengklaim dapat memulihkan data.
 
 **Hasil:** schema akhir tidak memuat keempat tabel khusus; aset inti dan seluruh relasinya tetap utuh. Berkas arsip berada di luar jalur publik aplikasi.
@@ -125,7 +126,7 @@ Dependensi: F-02 sampai F-05.
 | FT-03 | Buat laporan dengan dua temuan                                          | Setiap temuan tepat satu saran aktif; keduanya dapat diproses independen.                                                                                                      |
 | FT-04 | PIC → Verifikator → Admin, kedua jalur pengembalian, revisi             | Status, nominal, bukti, versi, dan pembatalan tetap sesuai flowchart; tidak ada data inti yang hilang.                                                                         |
 | FT-05 | Seluruh temuan SS, unggah Pernyataan Tuntas, close/reopen               | Surat tetap privat; close memerlukan surat berlaku; reopen membatalkan surat dan penilaian temuan terpilih sesuai aturan.                                                      |
-| FT-06 | Unduh bukti, surat, ekspor, foto pegawai, dan sertifikat diklat         | Berhasil untuk pengguna berizin; pengguna tanpa permission/scope ditolak; tidak ada ketergantungan pada tabel konten yang sudah dihapus.                                       |
+| FT-06 | Unduh bukti, surat, ekspor, dan foto pegawai                              | Berhasil untuk pengguna berizin; pengguna tanpa permission/scope ditolak; tidak ada ketergantungan pada tabel konten yang sudah dihapus.                                       |
 | FT-07 | Aset direferensikan konten dan modul yang dipertahankan                 | Aset/berkas tersebut tidak dihapus; pratinjau menjelaskan alasan dipertahankan.                                                                                                |
 | FT-08 | Upgrade berisi konten dan assignment Pengelola Konten                   | Arsip diverifikasi lebih dulu; akun/riwayat tetap ada; tidak memperoleh hak pengganti otomatis; role custom yang masih mempunyai fungsi inti ditangani berdasarkan inventaris. |
 | FT-09 | Migrasi pada data berisi tanpa bukti arsip                              | Penghapusan diblokir dengan alasan yang jelas; tidak terjadi penghapusan sebagian tanpa pelaporan.                                                                             |
@@ -136,7 +137,7 @@ Dependensi: F-02 sampai F-05.
 ### Hasil implementasi dan validasi
 
 - Route `/` mengarah ke `/login`; endpoint konten/publikasi/persuratan sudah dilepas. Menu sidebar dan Command Palette hanya menawarkan fitur inti/pendukung.
-- Unduhan foto pegawai dan sertifikat diklat memakai endpoint privat yang memeriksa role, scope unit, status berkas, dan audit. `file_assets` serta tabel bukti/surat/ekspor tetap dipertahankan.
+- Unduhan foto pegawai memakai endpoint privat yang memeriksa role, scope unit, status berkas, dan audit. `file_assets` serta tabel bukti/surat/ekspor tetap dipertahankan.
 - Migration schema belum dijalankan terhadap instalasi aplikasi. Saat dijalankan, migration langsung menghapus empat tabel khusus beserta baris di dalamnya. Data/file lampiran fisik tidak dibersihkan oleh migration; tabel aset bersama tetap dipertahankan.
 - Smoke test terbaru: 36 test lulus, 486 assertion. `npm run build`, PHPStan terarah dan Pint terarah lulus. `npm run types:check` masih gagal pada 12 penggunaan Wayfinder `.form` route Fortify yang tidak terkait pekerjaan ini.
 - Jumlah data pada database lokal tidak diketahui; akses inventaris DB tidak berhasil dalam sandbox. Data lama belum dihapus.

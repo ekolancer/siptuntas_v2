@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { ArrowUpRight, ShieldCheck, UserRound, Clock3 } from '@lucide/vue';
+import { Eye, ShieldCheck, UserRound } from '@lucide/vue';
 import WorkspaceDialog from './WorkspaceDialog.vue';
 import AuditValue from './AuditValue.vue';
 import {
@@ -10,6 +10,7 @@ import {
     auditDate,
     auditModules,
     auditResult,
+    auditRoutePath,
     parseAudit,
     readableKey,
     type AuditRecord,
@@ -26,36 +27,122 @@ function inspect(row: AuditRecord) {
     selected.value = row;
     dialog.value?.showModal();
 }
-function moduleName(row: AuditRecord) {
-    return (
-        auditModules[String(row.module)] ??
-        readableKey(row.module || 'Modul tidak tercatat')
-    );
-}
-function objectName(row: AuditRecord) {
+function resourceName(row: AuditRecord) {
+    const changes = parseAudit(row.sanitized_changes);
+    const details = changes && typeof changes === 'object'
+        ? changes as Record<string, unknown>
+        : {};
     if (row.resource_type === 'route') {
-        const changes = parseAudit(row.sanitized_changes);
+        const path = auditRoutePath(details.path);
+        if (path) return path;
         const route =
             row.route_name ??
-            (changes && typeof changes === 'object' && 'route' in changes
-                ? changes.route
-                : null);
+            details.route;
         return auditRoute(route);
     }
     return row.resource_type
-        ? `${auditModules[String(row.resource_type)] ?? readableKey(row.resource_type)}${row.resource_id != null ? ' #' + row.resource_id : ''}`
-        : 'Tidak terkait objek tertentu';
+        ? auditModules[String(row.resource_type)] ?? readableKey(row.resource_type)
+        : '—';
 }
-function changeSummary(row: AuditRecord) {
+type AuditChange = {
+    key: string;
+    before: unknown;
+    after: unknown;
+    hasBefore: boolean;
+    hasAfter: boolean;
+};
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+function changeEntries(row: AuditRecord): AuditChange[] {
     const changes = parseAudit(row.sanitized_changes);
-    if (!changes || typeof changes !== 'object' || !Object.keys(changes).length)
-        return 'Tidak ada rincian perubahan data';
-    if (row.module === 'http') return 'Akses halaman dan hasil permintaan';
-    const keys = Object.keys(changes);
-    return (
-        keys.slice(0, 3).map(readableKey).join(' · ') +
-        (keys.length > 3 ? ` · +${keys.length - 3} lainnya` : '')
-    );
+    if (!isRecord(changes)) return [];
+    const ignored = new Set([
+        'route', 'path', 'status', 'response_status', 'reason', 'created_at', 'updated_at',
+    ]);
+    if ('before' in changes || 'after' in changes) {
+        const before = isRecord(changes.before) ? changes.before : {};
+        const after = isRecord(changes.after) ? changes.after : {};
+        const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+        if (keys.length) {
+            return keys.map((key) => ({
+                key,
+                before: before[key],
+                after: after[key],
+                hasBefore: key in before,
+                hasAfter: key in after,
+            }));
+        }
+        if (isRecord(changes.before) && isRecord(changes.after)) return [];
+        return [{
+            key: 'Perubahan',
+            before: changes.before,
+            after: changes.after,
+            hasBefore: 'before' in changes,
+            hasAfter: 'after' in changes,
+        }];
+    }
+
+    return Object.entries(changes)
+        .filter(([key]) => !ignored.has(key))
+        .flatMap(([key, value]) => {
+            if (isRecord(value) && ('before' in value || 'after' in value)) {
+                return [{
+                    key,
+                    before: value.before,
+                    after: value.after,
+                    hasBefore: 'before' in value,
+                    hasAfter: 'after' in value,
+                }];
+            }
+            if (isRecord(value) && value.changed === true) {
+                return [{
+                    key,
+                    before: 'Tidak ditampilkan',
+                    after: 'Diperbarui; nilai disamarkan',
+                    hasBefore: true,
+                    hasAfter: true,
+                }];
+            }
+            if (String(row.action ?? '').endsWith('.deleted')) {
+                return [{ key, before: value, after: 'Dihapus', hasBefore: true, hasAfter: true }];
+            }
+            return [{ key, before: undefined, after: value, hasBefore: false, hasAfter: true }];
+        });
+}
+function clientInfo(row: AuditRecord) {
+    const context = parseAudit(row.client_context);
+    const details = isRecord(context) ? context : {};
+    const agent = typeof details.user_agent === 'string' ? details.user_agent : '';
+    const browser = agent.includes('Edg/')
+        ? 'Microsoft Edge'
+        : agent.includes('OPR/')
+          ? 'Opera'
+          : agent.includes('CriOS/')
+            ? 'Chrome'
+            : agent.includes('FxiOS/') || agent.includes('Firefox/')
+              ? 'Firefox'
+              : agent.includes('Chrome/')
+                ? 'Chrome'
+                : agent.includes('Safari/')
+                  ? 'Safari'
+                  : '';
+    const platform = /iPhone|iPad|iPod/.test(agent)
+        ? 'iOS'
+        : agent.includes('Android')
+          ? 'Android'
+          : agent.includes('Windows')
+            ? 'Windows'
+            : /Mac OS X|Macintosh/.test(agent)
+              ? 'macOS'
+              : agent.includes('Linux')
+                ? 'Linux'
+                : '';
+    const device = [browser, platform].filter(Boolean).join(' · ') || agent;
+    return {
+        ip: typeof details.ip === 'string' && details.ip ? details.ip : 'Tidak tercatat',
+        device: device || 'Tidak tercatat',
+    };
 }
 </script>
 <template>
@@ -69,15 +156,7 @@ function changeSummary(row: AuditRecord) {
                     }}
                     dari {{ total.toLocaleString('id-ID') }} aktivitas
                 </p>
-                <p>
-                    Telusuri siapa yang bertindak, apa yang berubah, dan
-                    hasilnya.
-                </p>
             </div>
-            <span
-                ><Clock3 :size="15" aria-hidden="true" />Waktu Indonesia Barat
-                (WIB)</span
-            >
         </header>
         <div
             class="audit-table-scroll"
@@ -94,7 +173,7 @@ function changeSummary(row: AuditRecord) {
                         <th scope="col">Waktu kejadian</th>
                         <th scope="col">Pelaku</th>
                         <th scope="col">Aktivitas & perubahan</th>
-                        <th scope="col">Objek terkait</th>
+                        <th scope="col">Resource</th>
                         <th scope="col">Hasil</th>
                         <th scope="col"><span class="sr-only">Detail</span></th>
                     </tr>
@@ -121,37 +200,20 @@ function changeSummary(row: AuditRecord) {
                                 /></span>
                                 <div>
                                     <strong>{{ auditActor(row) }}</strong
-                                    ><small
-                                        >{{
-                                            row.actor_type === 'system'
-                                                ? 'Proses sistem'
-                                                : row.actor_type === 'anonymous'
-                                                  ? 'Tanpa autentikasi'
-                                                  : 'Akun pengguna'
-                                        }}<template
-                                            v-if="row.actor_user_id != null"
-                                        >
-                                            · #{{ row.actor_user_id }}</template
-                                        ></small
-                                    >
+                                    ><small v-if="row.actor_type !== 'user'">{{
+                                        row.actor_type === 'system'
+                                            ? 'Proses sistem'
+                                            : 'Tanpa autentikasi'
+                                    }}</small>
                                 </div>
                             </div>
                         </td>
                         <td>
-                            <span class="audit-module">{{
-                                moduleName(row)
-                            }}</span
-                            ><strong>{{ auditAction(row) }}</strong
-                            ><small class="audit-change-summary">{{
-                                changeSummary(row)
-                            }}</small>
-                            <p v-if="row.reason" class="audit-reason-preview">
-                                {{ row.reason }}
-                            </p>
+                            <strong class="audit-action">{{ auditAction(row) }}</strong>
                         </td>
                         <td>
                             <span class="audit-object">{{
-                                objectName(row)
+                                resourceName(row)
                             }}</span>
                         </td>
                         <td>
@@ -166,12 +228,10 @@ function changeSummary(row: AuditRecord) {
                                 type="button"
                                 class="audit-detail-button"
                                 :aria-label="`Lihat detail ${auditAction(row)} oleh ${auditActor(row)} pada ${auditDate(row.occurred_at)}, ${auditDate(row.occurred_at, true)}`"
+                                :title="`Lihat detail ${auditAction(row)}`"
                                 @click="inspect(row)"
                             >
-                                Detail<ArrowUpRight
-                                    :size="15"
-                                    aria-hidden="true"
-                                />
+                                <Eye :size="18" aria-hidden="true" />
                             </button>
                         </td>
                     </tr>
@@ -192,9 +252,9 @@ function changeSummary(row: AuditRecord) {
     </section>
     <WorkspaceDialog
         ref="dialog"
+        class="audit-trail-dialog"
+        compact
         title="Detail aktivitas"
-        eyebrow="Jejak audit"
-        description="Catatan pelaku, alasan, dan data yang disimpan saat aktivitas terjadi."
         id-prefix="audit-trail-detail"
         ><template #icon
             ><ShieldCheck :size="22" aria-hidden="true"
@@ -202,9 +262,8 @@ function changeSummary(row: AuditRecord) {
         <div v-if="selected" class="audit-detail">
             <header class="audit-event-heading">
                 <div>
-                    <span>{{ moduleName(selected) }}</span>
                     <h3>{{ auditAction(selected) }}</h3>
-                    <p>{{ objectName(selected) }}</p>
+                    <p>{{ resourceName(selected) }}</p>
                 </div>
                 <span class="audit-result" :class="String(selected.result)">{{
                     auditResult(selected.result)
@@ -223,65 +282,37 @@ function changeSummary(row: AuditRecord) {
                     </dd>
                 </div>
             </dl>
-            <section class="audit-detail-section">
+            <section v-if="changeEntries(selected).length" class="audit-detail-section">
+                <h3>Perubahan data</h3>
+                <div class="audit-change-scroll" role="region" aria-label="Perbandingan sebelum dan sesudah">
+                    <table class="audit-change-table">
+                        <thead>
+                            <tr><th scope="col">Data</th><th scope="col">Sebelum</th><th scope="col">Sesudah</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="change in changeEntries(selected)" :key="change.key">
+                                <th scope="row">{{ readableKey(change.key) }}</th>
+                                <td>
+                                    <AuditValue v-if="change.hasBefore" :value="change.before" :field="change.key" />
+                                    <span v-else class="audit-unrecorded">{{ String(selected.action).endsWith('.created') ? 'Belum ada nilai' : 'Tidak tersedia di catatan ini' }}</span>
+                                </td>
+                                <td>
+                                    <AuditValue v-if="change.hasAfter" :value="change.after" :field="change.key" />
+                                    <span v-else class="audit-unrecorded">{{ String(selected.action).endsWith('.created') ? 'Belum ada nilai' : 'Tidak tersedia di catatan ini' }}</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section v-if="selected.reason" class="audit-detail-section">
                 <h3>Alasan tindakan</h3>
-                <p class="audit-full-reason">
-                    {{
-                        selected.reason ||
-                        'Tidak ada alasan yang dicatat untuk aktivitas ini.'
-                    }}
-                </p>
+                <p class="audit-full-reason">{{ selected.reason }}</p>
             </section>
-            <section class="audit-detail-section">
-                <h3>Data yang dicatat</h3>
-                <p class="audit-section-note">
-                    Rincian berikut berasal dari catatan saat kejadian. Nilai
-                    sebelum perubahan hanya tersedia jika ikut dicatat.
-                </p>
-                <AuditValue :value="selected.sanitized_changes" />
-            </section>
-            <details class="audit-technical">
-                <summary>Informasi teknis & konteks akses</summary>
-                <dl class="audit-technical-facts">
-                    <div>
-                        <dt>Kode aktivitas</dt>
-                        <dd>{{ selected.action }}</dd>
-                    </div>
-                    <div>
-                        <dt>ID catatan</dt>
-                        <dd>{{ selected.id }}</dd>
-                    </div>
-                    <div>
-                        <dt>ID permintaan</dt>
-                        <dd>{{ selected.request_id || 'Tidak tercatat' }}</dd>
-                    </div>
-                    <div>
-                        <dt>Rute aplikasi</dt>
-                        <dd>{{ selected.route_name || 'Tidak tercatat' }}</dd>
-                    </div>
-                    <div>
-                        <dt>Metode / status HTTP</dt>
-                        <dd>
-                            {{ selected.http_method || '—' }} /
-                            {{ selected.response_status ?? 'Tidak tercatat' }}
-                        </dd>
-                    </div>
-                </dl>
-                <h4>Kewenangan saat kejadian</h4>
-                <AuditValue :value="selected.authority_snapshot" />
-                <h4>Konteks perangkat</h4>
-                <AuditValue :value="selected.client_context" />
-            </details>
-            <footer class="audit-detail-footer">
-                <span>Catatan audit #{{ selected.id }}</span
-                ><button
-                    type="button"
-                    class="sip-tuntas-button secondary"
-                    @click="dialog?.close()"
-                >
-                    Tutup detail
-                </button>
-            </footer>
+            <dl class="audit-client-facts">
+                <div><dt>Alamat IP</dt><dd>{{ clientInfo(selected).ip }}</dd></div>
+                <div><dt>Perangkat</dt><dd>{{ clientInfo(selected).device }}</dd></div>
+            </dl>
         </div>
     </WorkspaceDialog>
 </template>
@@ -291,29 +322,24 @@ function changeSummary(row: AuditRecord) {
     border-radius: 14px;
     overflow: hidden;
     background: var(--card);
+    box-shadow: 0 10px 28px var(--shadow-soft);
 }
 .audit-register-heading {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
-    padding: 1.3rem 1.4rem;
+    padding: 0.9rem 1.1rem;
 }
 .audit-register-heading h2 {
     font-size: 1rem;
     font-weight: 700;
     letter-spacing: -0.025em;
+    color: var(--primary);
 }
 .audit-register-heading p {
     margin-top: 0.3rem;
     font-size: 0.8rem;
-    color: var(--muted-foreground);
-}
-.audit-register-heading > span {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    font-size: 0.72rem;
     color: var(--muted-foreground);
 }
 .audit-table-scroll {
@@ -321,34 +347,35 @@ function changeSummary(row: AuditRecord) {
 }
 .audit-table {
     width: 100%;
-    min-width: 1040px;
+    min-width: 960px;
     border-collapse: collapse;
-    text-align: left;
+    text-align: center;
 }
 .audit-table th {
-    padding: 0.85rem 1.2rem;
+    padding: 0.7rem 0.8rem;
     border-block: 1px solid var(--border);
-    background: var(--muted);
-    color: var(--muted-foreground);
+    background: var(--surface-selected);
+    color: var(--foreground);
     font-size: 0.7rem;
     font-weight: 650;
     white-space: nowrap;
 }
 .audit-table td {
-    padding: 1.15rem 1.2rem;
+    padding: 0.75rem 0.8rem;
     border-bottom: 1px solid var(--border);
-    vertical-align: top;
-    font-size: 0.8rem;
+    vertical-align: middle;
+    text-align: center;
+    font-size: 0.76rem;
 }
 .audit-table tbody tr:last-child td {
     border-bottom: 0;
 }
 .audit-table tbody tr:hover {
-    background: var(--surface-subtle);
+    background: var(--surface-selected);
 }
 .audit-table td:nth-child(3) {
-    min-width: 290px;
-    max-width: 420px;
+    min-width: 220px;
+    max-width: 340px;
 }
 .audit-table strong,
 .audit-table time {
@@ -365,43 +392,29 @@ function changeSummary(row: AuditRecord) {
 }
 .audit-actor {
     display: flex;
-    gap: 0.6rem;
-    align-items: start;
-    min-width: 150px;
+    justify-content: center;
+    gap: 0.5rem;
+    align-items: center;
+    min-width: 125px;
 }
 .audit-actor-icon {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    color: var(--link);
-    background: var(--muted);
+    color: var(--info-foreground);
+    background: var(--info-surface);
+    border-color: var(--info-border);
     flex-shrink: 0;
 }
-.audit-module {
-    display: block;
-    margin-bottom: 0.3rem;
-    font-size: 0.65rem;
-    color: var(--muted-foreground);
-}
-.audit-reason-preview {
-    margin-top: 0.6rem;
-    padding-left: 0.6rem;
-    border-left: 2px solid var(--border);
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    line-height: 1.6;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: anywhere;
+.audit-action {
+    color: var(--primary);
 }
 .audit-object {
     display: block;
-    min-width: 115px;
+    min-width: 90px;
     line-height: 1.6;
 }
 .audit-result {
@@ -426,22 +439,25 @@ function changeSummary(row: AuditRecord) {
     border-color: var(--destructive-border);
 }
 .audit-detail-button {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    min-height: 40px;
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 0.75rem;
-    font-weight: 600;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-inline: auto;
+    border: 1px solid var(--info-border);
+    border-radius: 12px;
+    background: var(--info-surface);
+    color: var(--info-foreground);
+    transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 .audit-detail-button:hover {
-    background: var(--accent);
+    background: var(--surface-selected);
+    border-color: var(--primary);
+    transform: translateY(-1px);
 }
 .audit-detail-button:focus-visible,
 .audit-table-scroll:focus-visible,
-.audit-technical summary:focus-visible {
+.audit-change-scroll:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;
 }
@@ -451,7 +467,7 @@ function changeSummary(row: AuditRecord) {
 }
 .audit-empty > svg {
     margin: 0 auto 0.8rem;
-    color: var(--link);
+    color: var(--info-foreground);
 }
 .audit-empty p {
     margin-top: 0.4rem;
@@ -462,88 +478,142 @@ function changeSummary(row: AuditRecord) {
     justify-content: space-between;
     gap: 1rem;
     align-items: start;
-    padding-bottom: 1.2rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--info-border);
     border-bottom: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--info-surface);
 }
 .audit-event-heading h3 {
-    margin-top: 0.4rem;
-    font-size: 1.25rem;
+    font-size: 1.05rem;
     font-weight: 700;
     letter-spacing: -0.03em;
-}
-.audit-event-heading p,
-.audit-event-heading > div > span {
-    font-size: 0.75rem;
-    color: var(--muted-foreground);
+    color: var(--primary);
 }
 .audit-event-heading p {
     margin-top: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
 }
 .audit-event-facts,
-.audit-technical-facts {
+.audit-client-facts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-    padding-block: 1.2rem;
+    gap: 0.7rem 1rem;
+    padding-block: 0.8rem;
 }
 .audit-event-facts dt,
-.audit-technical-facts dt {
+.audit-client-facts dt {
     color: var(--muted-foreground);
     font-size: 0.7rem;
 }
 .audit-event-facts dd,
-.audit-technical-facts dd {
+.audit-client-facts dd {
     margin-top: 0.35rem;
     font-size: 0.8rem;
     overflow-wrap: anywhere;
 }
 .audit-detail-section {
-    padding-block: 1.2rem;
+    padding-block: 0.8rem;
     border-top: 1px solid var(--border);
 }
-.audit-detail-section h3,
-.audit-technical h4 {
+.audit-detail-section h3 {
     margin-bottom: 0.8rem;
     font-size: 0.85rem;
     font-weight: 650;
+    color: var(--primary);
 }
 .audit-full-reason {
-    font-size: 0.85rem;
-    line-height: 1.7;
+    font-size: 0.8rem;
+    line-height: 1.55;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
-.audit-section-note {
-    margin-bottom: 1.2rem;
-    font-size: 0.75rem;
-    line-height: 1.6;
-    color: var(--muted-foreground);
-}
-.audit-technical {
-    padding: 1rem;
+.audit-change-scroll {
+    overflow-x: auto;
     border: 1px solid var(--border);
     border-radius: 10px;
 }
-.audit-technical summary {
-    cursor: pointer;
-    font-size: 0.8rem;
+.audit-change-table {
+    width: 100%;
+    min-width: 400px;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.75rem;
+}
+.audit-change-table thead {
+    background: var(--surface-selected);
+    color: var(--primary);
+}
+.audit-change-table th,
+.audit-change-table td {
+    padding: 0.55rem 0.65rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+}
+.audit-change-table tbody tr:last-child > * {
+    border-bottom: 0;
+}
+.audit-change-table tbody th {
+    width: 28%;
+    color: var(--foreground);
     font-weight: 600;
 }
-.audit-technical h4 {
-    margin-top: 1.5rem;
-}
-.audit-detail-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    margin-top: 1.5rem;
-    padding-top: 1.2rem;
-    border-top: 1px solid var(--border);
-}
-.audit-detail-footer > span {
-    font-size: 0.7rem;
+.audit-unrecorded {
     color: var(--muted-foreground);
+    font-style: italic;
+}
+.audit-client-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem 1rem;
+    margin-top: 0.8rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--info-border);
+    border-radius: 10px;
+    background: var(--info-surface);
+}
+.audit-client-facts dt {
+    color: var(--info-foreground);
+    font-size: 0.68rem;
+}
+.audit-client-facts dd {
+    margin-top: 0.2rem;
+    color: var(--foreground);
+    font-size: 0.76rem;
+    overflow-wrap: anywhere;
+}
+.audit-detail :deep(.audit-value-fields dt) {
+    color: var(--info-foreground);
+    font-weight: 650;
+}
+.audit-detail :deep(.audit-value-fields dd) {
+    color: var(--foreground);
+}
+.audit-detail :deep(.audit-value-fields .audit-value-fields) {
+    border-color: var(--border-accent);
+}
+.audit-detail :deep(.audit-value-list > li) {
+    background: var(--info-surface);
+    border-color: var(--info-border);
+    color: var(--info-foreground);
+}
+.audit-trail-dialog :deep(.workspace-dialog-header) {
+    background: var(--surface-selected);
+    padding: 0.9rem 1.1rem;
+}
+.audit-trail-dialog :deep(.workspace-dialog-icon) {
+    background: var(--info-surface);
+    color: var(--info-foreground);
+}
+.audit-trail-dialog :deep(.workspace-dialog-body) {
+    padding: 1rem 1.1rem;
+}
+.audit-detail :deep(.audit-value-fields) {
+    gap: 0.6rem;
+}
+.audit-detail :deep(.audit-value-fields dt) {
+    margin-bottom: 0.2rem;
 }
 @media (max-width: 767px) {
     .audit-register-heading {
@@ -551,11 +621,16 @@ function changeSummary(row: AuditRecord) {
         align-items: start;
     }
     .audit-event-facts,
-    .audit-technical-facts {
+    .audit-client-facts {
         grid-template-columns: minmax(0, 1fr);
     }
     .audit-event-heading h3 {
         font-size: 1.05rem;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .audit-detail-button {
+        transition: none;
     }
 }
 </style>

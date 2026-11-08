@@ -44,9 +44,27 @@ class AppServiceProvider extends ServiceProvider
             }
             app(AuditService::class)->record('auth.login', 'user', $event->user->id);
         });
-        Event::listen(Failed::class, function () {
+        Event::listen(Failed::class, function (Failed $event) {
             try {
-                app(AuditService::class)->record('auth.login_failed', 'user', null, [], null, 'failed');
+                $identifier = $event->credentials['email'] ?? $event->credentials['username'] ?? null;
+                $changes = is_string($identifier) && trim($identifier) !== ''
+                    ? ['login_identifier' => mb_substr(trim($identifier), 0, 255)]
+                    : [];
+                if ($identifier) {
+                    $account = DB::table('users')->where(function ($query) use ($identifier) {
+                        $query->where('email', $identifier)->orWhere('username', $identifier);
+                    })->first(['id']);
+                    if ($account) {
+                        $assignmentId = DB::table('user_access_assignments')
+                            ->where('user_id', $account->id)
+                            ->whereNull('revoked_at')
+                            ->where('valid_from', '<=', now())
+                            ->latest('id')
+                            ->value('id');
+                        request()->attributes->set('audit_context', ['assignment_id' => $assignmentId]);
+                    }
+                }
+                app(AuditService::class)->record('auth.login_failed', 'user', null, $changes, null, 'failed');
             } catch (\Throwable $e) {
                 Log::channel('stderr')->warning('Login audit unavailable', ['exception_type' => $e::class]);
             }

@@ -7,7 +7,7 @@ function scalar(value: unknown): string {
 }
 export type AuditRecord = Record<string, unknown> & { id: number };
 export const auditModules: Record<string, string> = {
-    route: 'Halaman aplikasi',
+    route: 'Akses aplikasi',
     'settings.site': 'Identitas situs',
     'settings.smtp': 'Email SMTP',
     'settings.theme': 'Tema aplikasi',
@@ -18,6 +18,7 @@ export const auditModules: Record<string, string> = {
     finalizations: 'Finalisasi',
     dashboards: 'Dashboard',
     users: 'Akun pengguna',
+    user: 'Akun pengguna',
     roles: 'Role',
     access_assignments: 'Penugasan akses',
     organizational_units: 'Organisasi',
@@ -26,6 +27,7 @@ export const auditModules: Record<string, string> = {
     trainings: 'Diklat',
     reports: 'Laporan',
     audit_reports: 'Laporan',
+    audit_report: 'Laporan',
     findings: 'Temuan',
     evidence: 'Bukti tindak lanjut',
     audit_logs: 'Audit aktivitas',
@@ -34,6 +36,7 @@ export const auditModules: Record<string, string> = {
     site_settings: 'Pengaturan aplikasi',
     auth: 'Autentikasi',
     http: 'Permintaan aplikasi',
+    access: 'Akses aplikasi',
     smtp: 'Email',
     retention: 'Retensi log',
     user_access_assignments: 'Penugasan akses',
@@ -41,9 +44,9 @@ export const auditModules: Record<string, string> = {
     report: 'Laporan',
     export: 'Ekspor',
     attachment: 'Lampiran',
+    file_assets: 'Berkas pendukung',
 };
 const verbs: Record<string, string> = {
-    accessed: 'Mengakses halaman aplikasi',
     created: 'Menambahkan data',
     updated: 'Mengubah data',
     archived: 'Mengarsipkan data',
@@ -76,6 +79,9 @@ const verbs: Record<string, string> = {
     succeeded: 'Memproses permintaan',
     failed: 'Permintaan gagal',
     denied: 'Akses ditolak',
+    deleted: 'Menghapus data secara permanen',
+    closed: 'Menutup laporan',
+    reopened: 'Membuka kembali laporan',
 };
 export const auditFields: Record<string, string> = {
     route: 'Halaman yang diakses',
@@ -121,6 +127,23 @@ export const auditFields: Record<string, string> = {
     route_name: 'Rute aplikasi',
     request_id: 'ID permintaan',
     handling_unit_id: 'ID inspektorat penanganan',
+    login_identifier: 'Akun yang dicoba',
+    source: 'Sumber laporan',
+    business_status: 'Status rekomendasi',
+    decision_source: 'Pihak yang menetapkan keputusan',
+    affected_finding_ids: 'Temuan yang terdampak',
+    finding_ids: 'Temuan yang dihapus',
+    submission_id: 'Pengajuan bukti',
+    revision_no: 'Versi bukti',
+    review_id: 'Penilaian',
+    finalization_id: 'Verifikasi akhir',
+    attachment_id: 'Lampiran',
+    statement_id: 'Surat pernyataan',
+    archive_name: 'Nama arsip',
+    sha256: 'Sidik jari arsip',
+    archived_events: 'Catatan yang diarsipkan',
+    removed_rotated_logs: 'Catatan lama yang dihapus',
+    recipient: 'Penerima email uji',
 };
 export function readableKey(value: unknown): string {
     const text = scalar(value);
@@ -153,14 +176,43 @@ export function auditActor(row: AuditRecord): string {
         return snapshot.name;
     if (row.actor_type === 'system') return 'Sistem otomatis';
     if (row.actor_type === 'anonymous') return 'Pengunjung tanpa login';
-    return row.actor_user_id != null
-        ? `Pengguna #${scalar(row.actor_user_id)}`
-        : 'Pelaku tidak tercatat';
+    return 'Nama pengguna tidak tersedia';
 }
 export function auditAction(row: AuditRecord): string {
     const code = scalar(row.action);
     const verb = code.split('.').slice(1).join('.');
     return verbs[verb] ?? readableKey(code || 'Aktivitas tidak tercatat');
+}
+export function auditDescription(row: AuditRecord): string {
+    const changes = parseAudit(row.sanitized_changes);
+    const details = changes && typeof changes === 'object'
+        ? changes as Record<string, unknown>
+        : {};
+    const route = auditRoute(details.route);
+
+    if (row.action === 'auth.login') return 'Pengguna berhasil masuk ke aplikasi.';
+    if (row.action === 'auth.logout') return 'Pengguna keluar dari aplikasi.';
+    if (row.action === 'auth.login_failed') {
+        return details.login_identifier
+            ? `Gagal masuk menggunakan akun ${scalar(details.login_identifier)}.`
+            : 'Upaya masuk gagal; nama akun tidak tersedia.';
+    }
+    if (row.action === 'access.denied') return `Akses ke ${route} ditolak.`;
+    if (row.action === 'reports.closed') return 'Laporan ditutup setelah tindak lanjut selesai.';
+    if (row.action === 'reports.reopened') return 'Laporan dibuka kembali untuk tindak lanjut.';
+    if (row.action === 'findings.reassigned') return 'Penanggung jawab tindak lanjut temuan diubah.';
+    if (row.action === 'evidence.submitted') return 'Bukti tindak lanjut dikirim untuk ditinjau.';
+    if (row.action === 'evidence.reviewed') return 'Bukti tindak lanjut telah ditinjau.';
+    if (row.action === 'findings.returned') return 'Tindak lanjut dikembalikan untuk diperbaiki.';
+    if (row.action === 'findings.finalized') return 'Hasil tindak lanjut temuan diverifikasi dan ditetapkan.';
+
+    const relevant = Object.entries(details)
+        .filter(([key]) => !['route', 'status', 'response_status'].includes(key))
+        .slice(0, 2)
+        .map(([key, value]) => `${readableKey(key)}: ${auditValue(value, key)}`);
+    return relevant.length
+        ? `${auditAction(row)}. ${relevant.join(' · ')}.`
+        : `${auditAction(row)}.`;
 }
 export function auditResult(value: unknown): string {
     return (
@@ -197,9 +249,9 @@ export function auditDate(value: unknown, time = false): string {
 export function auditRoute(value: unknown): string {
     const routes: Record<string, string> = {
         dashboard: 'Dashboard',
-        'admin.index': 'Data administrasi',
-        'admin.store': 'Penambahan data administrasi',
-        'admin.update': 'Perubahan data administrasi',
+        'admin.index': 'Daftar administrasi',
+        'admin.store': 'Form tambah data administrasi',
+        'admin.update': 'Form ubah data administrasi',
         'admin.archive': 'Pengarsipan data administrasi',
         'operations.index': 'Monitoring',
         'operations.audit': 'Audit aktivitas',
@@ -216,6 +268,35 @@ export function auditRoute(value: unknown): string {
     return (
         routes[scalar(value)] ?? readableKey(value || 'Halaman tidak tercatat')
     );
+}
+export function auditRoutePath(value: unknown): string | null {
+    const path = scalar(value).replace(/^\/+|\/+$/g, '');
+    const segments = path.split('/').filter(Boolean);
+    if (!segments.length) return null;
+
+    if (segments[0] === 'administrasi') {
+        const labels: Record<string, string> = {
+            organizations: 'Unit organisasi',
+            employees: 'Pegawai dan diklat',
+            trainings: 'Diklat',
+            users: 'Akun pengguna',
+            roles: 'Role dan permission',
+            'unit-organisasi': 'Unit organisasi',
+            pegawai: 'Pegawai dan diklat',
+            diklat: 'Diklat',
+            pengguna: 'Akun pengguna',
+            peran: 'Role dan permission',
+        };
+        const resource = labels[segments[1] ?? ''];
+        if (resource) return `Administrasi · ${resource}`;
+    }
+
+    if (segments[0] === 'laporan') return segments.length > 1 ? 'Detail laporan' : 'Daftar laporan';
+    if (segments[0] === 'temuan') return 'Detail temuan';
+    if (segments[0] === 'operasional' && segments[1] === 'audit') return 'Audit aktivitas';
+    if (segments[0] === 'operasional' && segments[1] === 'log') return 'Log operasional';
+
+    return path.replaceAll('-', ' ').replaceAll('/', ' · ').replace(/^./, (c) => c.toLocaleUpperCase('id-ID'));
 }
 export function auditValue(value: unknown, key = ''): string {
     if (value == null || value === '') return 'Tidak diisi';
