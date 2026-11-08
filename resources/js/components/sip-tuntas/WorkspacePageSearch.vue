@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, type Component } from 'vue';
+import { computed, ref, type Component } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { ArrowUpRight, Search, Compass } from '@lucide/vue';
-import WorkspaceDialog from './WorkspaceDialog.vue';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 type Destination = {
     title: string;
     href: string;
@@ -12,7 +12,7 @@ type Destination = {
 const props = defineProps<{ destinations: Destination[] }>();
 const open = defineModel<boolean>('open', { required: true });
 const query = defineModel<string>('query', { required: true });
-const dialog = ref<InstanceType<typeof WorkspaceDialog>>();
+let previousFocus: HTMLElement | null = null;
 const search = ref<HTMLInputElement>();
 const results = ref<HTMLElement>();
 const groups = computed(() => {
@@ -21,16 +21,22 @@ const groups = computed(() => {
         grouped.set(item.group, [...(grouped.get(item.group) ?? []), item]);
     return [...grouped].map(([name, items]) => ({ name, items }));
 });
-watch(open, async (value) => {
-    if (!value) {
-        dialog.value?.close();
-        return;
-    }
-    await nextTick();
-    dialog.value?.showModal();
-    await nextTick();
-    search.value?.focus();
-});
+function focusSearch(event: Event) {
+    previousFocus = document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    if (!search.value) return;
+
+    event.preventDefault();
+    search.value.focus();
+}
+function restoreFocus(event: Event) {
+    if (!previousFocus?.isConnected) return;
+
+    event.preventDefault();
+    previousFocus.focus();
+    previousFocus = null;
+}
 function focusResult(direction: number, event?: KeyboardEvent) {
     const links = [
         ...(results.value?.querySelectorAll<HTMLAnchorElement>('a') ?? []),
@@ -51,82 +57,89 @@ function openFirst() {
 }
 </script>
 <template>
-    <WorkspaceDialog
-        ref="dialog"
-        title="Buka halaman"
-        description="Temukan fitur yang tersedia untuk akun dan cakupan akses Anda."
-        eyebrow="Navigasi ruang kerja"
-        id-prefix="workspace-page-search"
-        @close="open = false"
-    >
-        <template #icon><Compass :size="22" aria-hidden="true" /></template>
-        <div class="workspace-page-search">
-            <label for="workspace-page-query">Cari halaman atau fitur</label>
-            <div class="workspace-page-search-input">
-                <Search :size="20" aria-hidden="true" /><input
-                    id="workspace-page-query"
-                    ref="search"
-                    v-model="query"
-                    type="search"
-                    placeholder="Nama halaman, fitur, atau kelompok menu"
-                    autocomplete="off"
+    <Dialog v-model:open="open">
+        <DialogContent
+            class="block max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 sm:max-w-3xl sm:p-6"
+            @open-auto-focus="focusSearch"
+            @close-auto-focus="restoreFocus"
+        >
+            <header class="mb-5 flex items-start gap-3 pr-8">
+                <Compass :size="22" class="mt-0.5 shrink-0 text-link" aria-hidden="true" />
+                <div>
+                    <DialogTitle>Buka halaman</DialogTitle>
+                    <DialogDescription>
+                        Temukan fitur yang tersedia untuk akun dan cakupan akses Anda.
+                    </DialogDescription>
+                </div>
+            </header>
+            <div class="workspace-page-search">
+                <label for="workspace-page-query">Cari halaman atau fitur</label>
+                <div class="workspace-page-search-input">
+                    <Search :size="20" aria-hidden="true" /><input
+                        id="workspace-page-query"
+                        ref="search"
+                        v-model="query"
+                        type="search"
+                        placeholder="Nama halaman, fitur, atau kelompok menu"
+                        autocomplete="off"
+                        @keydown.down="focusResult(1, $event)"
+                        @keydown.up="focusResult(-1, $event)"
+                        @keydown.enter.prevent="openFirst"
+                    />
+                </div>
+                <p class="workspace-page-result-count" role="status">
+                    {{ destinations.length }} halaman tersedia{{
+                        query.trim() ? ' sesuai pencarian' : ''
+                    }}
+                </p>
+                <div
+                    ref="results"
+                    class="workspace-page-results"
                     @keydown.down="focusResult(1, $event)"
                     @keydown.up="focusResult(-1, $event)"
-                    @keydown.enter.prevent="openFirst"
-                />
-            </div>
-            <p class="workspace-page-result-count" role="status">
-                {{ destinations.length }} halaman tersedia{{
-                    query.trim() ? ' sesuai pencarian' : ''
-                }}
-            </p>
-            <div
-                ref="results"
-                class="workspace-page-results"
-                @keydown.down="focusResult(1, $event)"
-                @keydown.up="focusResult(-1, $event)"
-            >
-                <section v-for="group in groups" :key="group.name">
-                    <h3>{{ group.name }}</h3>
-                    <Link
-                        v-for="item in group.items"
-                        :key="item.href"
-                        :href="item.href"
-                        @click="open = false"
-                        ><span class="workspace-page-result-icon"
-                            ><component
-                                :is="item.icon"
-                                :size="18"
-                                aria-hidden="true" /></span
-                        ><span>{{ item.title }}</span
-                        ><ArrowUpRight :size="16" aria-hidden="true"
-                    /></Link>
-                </section>
-            </div>
-            <div
-                v-if="!destinations.length"
-                class="workspace-page-search-empty"
-            >
-                <Search :size="28" aria-hidden="true" /><strong
-                    >Halaman tidak ditemukan</strong
                 >
-                <p>Coba nama fitur yang lain atau hapus kata kunci.</p>
-                <button
-                    type="button"
-                    @click="
-                        query = '';
-                        search?.focus();
-                    "
+                    <section v-for="group in groups" :key="group.name">
+                        <h3>{{ group.name }}</h3>
+                        <Link
+                            v-for="item in group.items"
+                            :key="item.href"
+                            :href="item.href"
+                            @click="open = false"
+                            ><span class="workspace-page-result-icon"
+                                ><component
+                                    :is="item.icon"
+                                    :size="18"
+                                    aria-hidden="true" /></span
+                            ><span>{{ item.title }}</span
+                            ><ArrowUpRight :size="16" aria-hidden="true"
+                        /></Link>
+                    </section>
+                </div>
+                <div
+                    v-if="!destinations.length"
+                    class="workspace-page-search-empty"
                 >
-                    Hapus pencarian
-                </button>
+                    <Search :size="28" aria-hidden="true" /><strong
+                        >Halaman tidak ditemukan</strong
+                    >
+                    <p>Coba nama fitur yang lain atau hapus kata kunci.</p>
+                    <button
+                        type="button"
+                        @click="
+                            query = '';
+                            search?.focus();
+                        "
+                    >
+                        Hapus pencarian
+                    </button>
+                </div>
             </div>
-        </div>
-        <footer class="workspace-page-search-footer">
-            <span>Hanya halaman sesuai izin Anda yang ditampilkan.</span
-            ><span><kbd>↑</kbd><kbd>↓</kbd> pilih <kbd>Enter</kbd> buka</span>
-        </footer>
-    </WorkspaceDialog>
+            <footer class="workspace-page-search-footer">
+                <span>Hanya halaman sesuai izin Anda yang ditampilkan.</span
+                ><span><kbd>↑</kbd><kbd>↓</kbd> pilih <kbd>Enter</kbd> buka</span>
+            </footer>
+        </DialogContent>
+    </Dialog>
 </template>
 <style scoped>
 .workspace-page-search > label {
