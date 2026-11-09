@@ -36,14 +36,11 @@ defineExpose({ showModal, close });
     >
         <header class="sip-tuntas-dialog-header">
             <div class="sip-tuntas-dialog-heading">
-                <p v-if="eyebrow" class="sip-tuntas-dialog-eyebrow">
-                    {{ eyebrow }}
-                </p>
                 <h2 :id="titleId">{{ title }}</h2>
                 <p
                     v-if="description"
                     :id="descriptionId"
-                    class="sip-tuntas-muted sip-tuntas-dialog-description"
+                    class="sr-only"
                 >
                     {{ description }}
                 </p>
@@ -75,26 +72,12 @@ defineExpose({ showModal, close });
 .sip-tuntas-dialog-heading {
     min-width: 0;
 }
-.sip-tuntas-dialog-eyebrow {
-    margin: 0 0 0.35rem;
-    color: var(--link);
-    font-size: 0.68rem;
-    font-weight: 750;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
 .sip-tuntas-dialog-header h2 {
     margin: 0;
     font-size: 1.3rem;
     font-weight: 720;
     letter-spacing: -0.03em;
     line-height: 1.25;
-}
-.sip-tuntas-dialog-description {
-    max-width: 60ch;
-    margin: 0.45rem 0 0;
-    font-size: 0.85rem;
-    line-height: 1.5;
 }
 .sip-tuntas-dialog-close {
     display: grid;

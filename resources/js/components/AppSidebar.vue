@@ -270,30 +270,32 @@ const settingsPermissions = [
                         :aria-labelledby="'workspace-nav-trigger-' + group.id"
                         class="workspace-nav-panel"
                     >
-                        <ul>
-                            <li v-for="item in group.items" :key="item.title">
-                                <Link
-                                    :href="item.href"
-                                    :aria-current="
-                                        isActive(item.href) ? 'page' : undefined
-                                    "
-                                    class="workspace-nav-link"
-                                    :class="{
-                                        'is-active': isActive(item.href),
-                                    }"
-                                    ><component
-                                        :is="item.icon"
-                                        :size="17"
-                                        aria-hidden="true" /><span>{{
-                                        item.title
-                                    }}</span
-                                    ><span
-                                        v-if="isActive(item.href)"
-                                        class="workspace-nav-current-mark"
-                                        aria-hidden="true"
-                                /></Link>
-                            </li>
-                        </ul>
+                        <div class="workspace-nav-panel-inner">
+                            <ul>
+                                <li v-for="item in group.items" :key="item.title">
+                                    <Link
+                                        :href="item.href"
+                                        :aria-current="
+                                            isActive(item.href) ? 'page' : undefined
+                                        "
+                                        class="workspace-nav-link"
+                                        :class="{
+                                            'is-active': isActive(item.href),
+                                        }"
+                                        ><component
+                                            :is="item.icon"
+                                            :size="17"
+                                            aria-hidden="true" /><span>{{
+                                            item.title
+                                        }}</span
+                                        ><span
+                                            v-if="isActive(item.href)"
+                                            class="workspace-nav-current-mark"
+                                            aria-hidden="true"
+                                    /></Link>
+                                </li>
+                            </ul>
+                        </div>
                     </div>
                     </Transition>
                 </section>
@@ -444,22 +446,26 @@ const settingsPermissions = [
     color: var(--sidebar-primary);
 }
 .workspace-nav-panel {
-    overflow: hidden;
-    padding: 0 0.5rem 0.55rem 0.8rem;
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transform: translateY(0);
 }
 .workspace-nav-panel-enter-active,
 .workspace-nav-panel-leave-active {
-    max-height: 24rem;
     overflow: hidden;
-    transition: max-height 220ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 180ms ease, transform 220ms ease, padding 220ms ease;
+    transition: grid-template-rows 220ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 180ms ease, transform 220ms ease;
 }
 .workspace-nav-panel-enter-from,
 .workspace-nav-panel-leave-to {
-    max-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
+    grid-template-rows: 0fr;
     opacity: 0;
     transform: translateY(-5px);
+}
+.workspace-nav-panel-inner {
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 0.5rem 0.55rem 0.8rem;
 }
 .workspace-nav-panel ul {
     display: grid;
@@ -523,7 +529,23 @@ const settingsPermissions = [
     height: 34px;
 }
 :global(.workspace-sidebar-compact .workspace-sidebar-header) {
-    padding: 0.5rem 0.25rem;
+    display: flex;
+    align-items: center;
+    padding: 0.5rem 0;
+}
+:global(.workspace-sidebar-compact .workspace-sidebar-brand-row) {
+    justify-content: center;
+    width: 100%;
+    margin: 0;
+}
+:global(.workspace-sidebar-compact .workspace-sidebar-brand) {
+    flex: 0 0 100%;
+    justify-content: center;
+    width: 100%;
+    gap: 0;
+}
+:global(.workspace-sidebar-compact .workspace-sidebar-logo) {
+    margin-inline: auto;
 }
 :global(.workspace-sidebar-compact .workspace-sidebar-logo) {
     width: 32px;
@@ -538,6 +560,21 @@ const settingsPermissions = [
 :global(.workspace-sidebar-compact .workspace-sidebar-account) {
     border: 0;
     padding: 0;
+}
+:global(.workspace-sidebar-compact .workspace-sidebar-account [data-sidebar='menu-button']) {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+}
+:global(.workspace-sidebar-compact .workspace-sidebar-account [data-sidebar='menu-button'] > [data-slot='avatar']) {
+    flex: 0 0 2rem;
+    margin: 0;
+}
+:global(.workspace-sidebar-compact .workspace-sidebar-account [data-sidebar='menu-button'] > .grid),
+:global(.workspace-sidebar-compact .workspace-sidebar-account [data-sidebar='menu-button'] > svg) {
+    display: none;
 }
 @media (prefers-reduced-motion: reduce) {
     .workspace-nav-chevron {

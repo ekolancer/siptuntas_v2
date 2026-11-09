@@ -67,7 +67,7 @@ function openFirst() {
                 <Compass :size="22" class="mt-0.5 shrink-0 text-link" aria-hidden="true" />
                 <div>
                     <DialogTitle>Buka halaman</DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription class="sr-only">
                         Temukan fitur yang tersedia untuk akun dan cakupan akses Anda.
                     </DialogDescription>
                 </div>

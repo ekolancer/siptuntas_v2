@@ -50,14 +50,11 @@ defineExpose({ showModal, close });
                     ><slot name="icon"
                 /></span>
                 <div class="min-w-0">
-                    <p v-if="eyebrow" class="workspace-context">
-                        {{ eyebrow }}
-                    </p>
                     <h2 :id="titleId">{{ title }}</h2>
                     <p
                         v-if="description"
                         :id="descriptionId"
-                        class="sip-tuntas-muted mt-2"
+                        class="sr-only"
                     >
                         {{ description }}
                     </p>
@@ -115,15 +112,6 @@ defineExpose({ showModal, close });
 }
 .workspace-dialog-header > div {
     flex: 1;
-}
-.workspace-dialog-header .workspace-context {
-    margin-bottom: 0.4rem;
-    font-size: 0.72rem;
-}
-.workspace-dialog-header .sip-tuntas-muted {
-    max-width: 65ch;
-    font-size: 0.82rem;
-    line-height: 1.6;
 }
 .workspace-dialog-icon {
     display: grid;
