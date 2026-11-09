@@ -245,13 +245,14 @@ function submitAction() {
                         >Pernyataan Tuntas (PDF, maksimal 10 MiB)</label
                     ><FileUpload
                         id="completion-statement"
-                        accept="application/pdf,.pdf"
-                        required
-                        @change="
-                            statement.statement =
-                                ($event.target as HTMLInputElement)
-                                    .files?.[0] ?? null
-                        "
+                        accept=".pdf"
+                        :max-mi-b="10"
+                        :files="statement.statement ? [statement.statement] : []"
+                        :busy="statement.processing"
+                        :progress="statement.progress?.percentage"
+                        :error="statement.errors.statement || statement.errors.lock_version"
+                        :status="statement.recentlySuccessful && !statement.statement ? 'Pernyataan Tuntas berhasil diunggah.' : undefined"
+                        @update:files="statement.clearErrors(); statement.statement = $event[0] ?? null"
                     />
                 </div>
                 <button
@@ -265,13 +266,6 @@ function submitAction() {
                             : 'Unggah Pernyataan Tuntas'
                     }}
                 </button>
-                <p
-                    v-if="statement.progress"
-                    class="sip-tuntas-muted mt-2"
-                    aria-live="polite"
-                >
-                    Unggahan {{ statement.progress.percentage }}%
-                </p>
             </form>
             <p
                 v-else-if="

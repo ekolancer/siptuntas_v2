@@ -4,6 +4,7 @@ import { FileSpreadsheet, Loader2, Upload } from '@lucide/vue';
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
+import FileUpload from './FileUpload.vue';
 import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
 
 type Summary = {
@@ -17,12 +18,11 @@ type Preview = Summary & { new: number; digest: string };
 const dialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const file = ref<File>();
 const preview = ref<Preview>();
-const fileInput = ref<HTMLInputElement>();
 const busy = ref(false);
 const error = ref('');
 
-function selectFile(event: Event) {
-    file.value = (event.target as HTMLInputElement).files?.[0];
+function selectFile(files: File[]) {
+    file.value = files[0];
     preview.value = undefined;
     error.value = '';
 }
@@ -31,7 +31,6 @@ function reset() {
     file.value = undefined;
     preview.value = undefined;
     error.value = '';
-    if (fileInput.value) fileInput.value.value = '';
 }
 
 function preventCloseWhileBusy(event: Event) {
@@ -149,43 +148,29 @@ async function submit() {
             </div>
 
             <div class="space-y-2">
-                <p class="sip-tuntas-label">File XLSX</p>
-                <input
-                    ref="fileInput"
-                    type="file"
-                    accept=".xlsx"
-                    hidden
-                    :disabled="busy"
-                    @change="selectFile"
-                />
-                <div
-                    class="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-input bg-card p-2"
+                <label for="employee-import-file" class="sip-tuntas-label"
+                    >File XLSX</label
                 >
-                    <button
-                        type="button"
-                        class="sip-tuntas-button secondary"
-                        :disabled="busy"
-                        aria-describedby="employee-import-file-help"
-                        @click="fileInput?.click()"
-                    >
-                        {{ file ? 'Ganti file' : 'Pilih file' }}
-                    </button>
-                    <span
-                        class="min-w-0 flex-1 px-1 text-sm wrap-anywhere"
-                        aria-live="polite"
-                    >
-                        {{ file?.name ?? 'Belum ada file dipilih' }}
-                    </span>
-                </div>
+                <FileUpload
+                    id="employee-import-file"
+                    accept=".xlsx"
+                    :max-mi-b="5"
+                    :files="file ? [file] : []"
+                    :busy="busy"
+                    :busy-label="preview ? 'Mengimpor…' : 'Memeriksa berkas…'"
+                    :status="
+                        preview ? 'Pemeriksaan berkas selesai.' : undefined
+                    "
+                    :error="error"
+                    aria-describedby="employee-import-file-help"
+                    @update:files="selectFile"
+                />
                 <p id="employee-import-file-help" class="sip-tuntas-muted">
                     Maksimal 5 MB. Simpan NIP sebagai teks di Excel agar
                     digitnya tetap utuh.
                 </p>
             </div>
 
-            <p v-if="error" role="alert" class="text-sm text-destructive">
-                {{ error }}
-            </p>
             <section
                 v-if="preview"
                 class="space-y-3 rounded-lg border border-border bg-muted p-4"
@@ -253,15 +238,6 @@ async function submit() {
                               : 'Lihat pratinjau'
                     }}</span>
                 </button>
-                <p class="sr-only" role="status">
-                    {{
-                        busy
-                            ? preview
-                                ? 'Impor sedang berlangsung.'
-                                : 'File sedang diperiksa.'
-                            : ''
-                    }}
-                </p>
             </div>
         </form>
     </WorkspaceDialog>

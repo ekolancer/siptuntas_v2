@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileUpload from '@/components/sip-tuntas/FileUpload.vue';
 import EmployeeImport from '@/components/sip-tuntas/EmployeeImport.vue';
 import FormInput from '@/components/sip-tuntas/WorkspaceInput.vue';
 import FormSelect from '@/components/sip-tuntas/WorkspaceSelect.vue';
@@ -436,6 +437,9 @@ function openEditor(row?: Row) {
     form.reset();
     form.clearErrors();
     editor.value?.showModal();
+}
+function selectedFiles(value: Value): File[] {
+    return value instanceof File ? [value] : [];
 }
 function save() {
     const opts = {
@@ -1659,15 +1663,15 @@ function handleRecordAction(key: string, row: Row) {
                             v-bind="controlAttrs"
                             v-model="form[field.name]"
                             type="checkbox"
-                        /><FormInput
+                        /><FileUpload
                             v-else-if="field.type === 'file'"
                             v-bind="controlAttrs"
-                            type="file"
-                            @change="
-                                form[field.name] =
-                                    ($event.target as HTMLInputElement)
-                                        .files?.[0] ?? null
-                            "
+                            accept=".png,.jpg,.jpeg"
+                            :max-mi-b="5"
+                            :files="selectedFiles(form[field.name])"
+                            :busy="form.processing"
+                            :progress="form.progress?.percentage"
+                            @update:files="form.clearErrors(field.name); form[field.name] = $event[0] ?? null"
                         /><FormInput
                             v-else
                             v-bind="controlAttrs"

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import FileUpload from './FileUpload.vue';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { computed, useAttrs } from 'vue';
@@ -15,6 +14,5 @@ const checked = computed({
 
 <template>
     <Checkbox v-if="props.type === 'checkbox'" v-model="checked" v-bind="$attrs" />
-    <FileUpload v-else-if="props.type === 'file'" v-bind="$attrs" />
     <Input v-else v-model="model" v-bind="$attrs" :type="props.type ?? 'text'" />
 </template>

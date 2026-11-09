@@ -2,6 +2,7 @@
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
+import FileUpload from './FileUpload.vue';
 import EvidenceLinkFields from './EvidenceLinkFields.vue';
 import type { Finding } from './domain';
 import ActionButton from './ActionButton.vue';
@@ -23,10 +24,15 @@ const form = useForm({
     file_descriptions: [] as string[],
     file_recommendation_ids: [] as number[][],
 });
-function files(event: Event) {
-    form.files = Array.from((event.target as HTMLInputElement).files ?? []);
-    form.file_descriptions = form.files.map(() => '');
-    form.file_recommendation_ids = form.files.map(() => []);
+function selectFiles(next: File[]) {
+    const previousIndexes = next.map((file) => form.files.indexOf(file));
+    form.file_descriptions = previousIndexes.map(
+        (index) => form.file_descriptions[index] ?? '',
+    );
+    form.file_recommendation_ids = previousIndexes.map(
+        (index) => form.file_recommendation_ids[index] ?? [],
+    );
+    form.files = next;
 }
 function submit() {
     form.post('/temuan/' + props.finding.public_id + '/bukti', {
@@ -83,15 +89,25 @@ function submit() {
             <div class="sip-tuntas-field mt-3">
                 <label for="evidence-files"
                     >Pilih berkas (boleh lebih dari satu)</label
-                ><FormInput
+                ><FileUpload
                     id="evidence-files"
-                    type="file"
-                    multiple
-                    @change="files"
+                    aria-describedby="evidence-files-help"
+                    accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.csv,.txt"
+                    :files="form.files"
+                    :max-files="10"
+                    :max-mi-b="10"
+                    :busy="form.processing"
+                    :progress="form.progress?.percentage"
+                    :status="
+                        form.recentlySuccessful && !form.files.length
+                            ? 'Revisi bukti berhasil dikirim.'
+                            : undefined
+                    "
+                    @update:files="selectFiles"
                 />
-                <p class="sip-tuntas-muted">
-                    Batas ukuran dan format diperiksa oleh server sesuai
-                    konfigurasi penyimpanan.
+                <p id="evidence-files-help" class="sip-tuntas-muted">
+                    Maksimal 10 berkas, masing-masing 10 MiB. Format PDF, PNG,
+                    JPG, DOCX, XLSX, CSV, atau TXT.
                 </p>
             </div>
             <div
@@ -152,13 +168,6 @@ function submit() {
                 {{ form.processing ? 'Mengunggah…' : 'Kirim revisi bukti' }}
             </ActionButton>
         </div>
-        <progress
-            v-if="form.progress"
-            class="mt-3 w-full"
-            :value="form.progress.percentage"
-            max="100"
-            aria-label="Kemajuan unggahan"
-        />
         <div
             v-if="Object.keys(form.errors).length"
             role="alert"
