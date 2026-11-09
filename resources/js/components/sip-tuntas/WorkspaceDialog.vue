@@ -51,11 +51,7 @@ defineExpose({ showModal, close });
                 /></span>
                 <div class="min-w-0">
                     <h2 :id="titleId">{{ title }}</h2>
-                    <p
-                        v-if="description"
-                        :id="descriptionId"
-                        class="sr-only"
-                    >
+                    <p v-if="description" :id="descriptionId" class="sr-only">
                         {{ description }}
                     </p>
                 </div>
@@ -99,8 +95,7 @@ defineExpose({ showModal, close });
     width: min(34rem, calc(100vw - 2rem));
 }
 .workspace-dialog-shell .workspace-dialog-header {
-    display: grid;
-    grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+    display: flex;
     align-items: center;
     gap: 1rem;
     border-bottom: 1px solid var(--border);
@@ -111,6 +106,7 @@ defineExpose({ showModal, close });
     background: var(--card);
 }
 .workspace-dialog-header > div {
+    flex: 1;
     min-width: 0;
 }
 .workspace-dialog-icon {
@@ -165,7 +161,6 @@ defineExpose({ showModal, close });
         max-height: calc(100dvh - 1rem);
     }
     .workspace-dialog-shell .workspace-dialog-header {
-        grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
         padding: 0.9rem 1rem;
         gap: 0.75rem;
     }

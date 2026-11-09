@@ -6,9 +6,11 @@ use Illuminate\Support\Str;
 use App\Models\User;
 use App\Services\AccessService;
 use App\Services\AuditService;
+use App\Services\EmployeeWorkbook;
 use App\Services\UnusedAssetCleanup;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -196,6 +198,8 @@ class AdministrationController extends Controller
                 'permission_module' => $request->input('permission_module', ''),
             ],
             'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [
+                'importEmployees' => $resource === 'employees' && $this->unitIds($request) === null
+                    && $this->access->permissionAllowed($request->user(), 'employees.import'),
                 'delete' => $this->access->permissionAllowed($request->user(), $this->definition($resource)[2].'.delete'),
                 'assignAccess' => $this->access->permissionAllowed($request->user(), 'access_assignments.manage'),
                 'rolePermissions' => $this->access->permissionAllowed($request->user(), 'roles.manage'),
@@ -203,6 +207,66 @@ class AdministrationController extends Controller
                 'resetTotp' => $this->access->permissionAllowed($request->user(), 'users.reset_totp'),
             ],
         ]);
+    }
+
+    public function importEmployees(Request $request, EmployeeWorkbook $workbook): JsonResponse
+    {
+        $this->access->authorize($request->user(), 'employees.view');
+        $this->access->authorize($request->user(), 'employees.import');
+        abort_unless($this->unitIds($request) === null, 403);
+        $request->validate([
+            'file' => 'required|file|extensions:xlsx|max:5120',
+            'digest' => 'nullable|string|size:64',
+        ]);
+        $path = $request->file('file')->getPathname();
+        $digest = hash_file('sha256', $path);
+        if ($request->filled('digest') && $request->input('digest') !== $digest) {
+            throw ValidationException::withMessages(['file' => 'File berubah. Buat pratinjau ulang.']);
+        }
+
+        $parsed = $workbook->read($path);
+        $rows = array_values($parsed['rows']);
+        $summary = [
+            'invalid' => count($parsed['invalid']),
+            'duplicate' => count($parsed['duplicate']),
+            'reviewRows' => array_slice(array_merge($parsed['invalid'], $parsed['duplicate']), 0, 20),
+        ];
+
+        if (! $request->filled('digest')) {
+            $existing = 0;
+            foreach (array_chunk(array_column($rows, 'employee_number'), 500) as $nips) {
+                $existing += DB::table('employees')->whereIn('employee_number', $nips)->count();
+            }
+
+            return response()->json($summary + ['digest' => $digest, 'new' => count($rows) - $existing, 'existing' => $existing]);
+        }
+
+        $nullable = array_column(Schema::getColumns('employees'), 'nullable', 'name');
+        if (! ($nullable['organizational_unit_id'] ?? false)) {
+            return response()->json([
+                'message' => 'Database belum mendukung pegawai tanpa unit kerja. Minta administrator menjalankan migrasi aplikasi.',
+            ], 409);
+        }
+
+        $created = DB::transaction(function () use ($rows) {
+            $created = 0;
+            $time = now();
+            foreach (array_chunk($rows, 100) as $chunk) {
+                $created += DB::table('employees')->insertOrIgnore(array_map(fn (array $row) => $row + [
+                    'organizational_unit_id' => null,
+                    'is_active' => false,
+                    'created_at' => $time,
+                    'updated_at' => $time,
+                ], $chunk));
+            }
+            if ($created > 0) {
+                $this->audit->record('employees.imported', 'employees', null, ['created' => $created], 'Impor direktori pegawai XLSX.');
+            }
+
+            return $created;
+        });
+
+        return response()->json($summary + ['created' => $created, 'existing' => count($rows) - $created]);
     }
 
     /**

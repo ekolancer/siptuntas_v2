@@ -9,9 +9,12 @@ use App\Services\GlobalPalette;
 use App\Services\SettingsService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 use Tests\TestCase;
 
 class AdministrationSmokeTest extends TestCase
@@ -35,6 +38,69 @@ class AdministrationSmokeTest extends TestCase
         }
         DB::table('user_access_assignments')->insert(['user_id' => $this->manager->id, 'role_id' => $role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Synthetic fixture']);
         $this->actingAs($this->manager)->withSession(['auth.password_confirmed_at' => time()]);
+    }
+
+    public function test_employee_import_previews_then_creates_unassigned_employees_idempotently(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'employees-');
+        $writer = new Writer;
+        $writer->openToFile($file);
+        foreach ([
+            ['NO', 'NAMA LENGKAP', 'NIP', 'PANGKAT / GOLONGAN', 'NAMA JABATAN', 'UNIT KERJA'],
+            ['1', 'Pegawai baru', '001234567890123456', 'III/a', 'Analis', 'Diabaikan'],
+            ['2', 'Nomor kosong', '-', '', '', 'Diabaikan'],
+            ['3', 'Duplikat A', '001234567890123457', '', '', ''],
+            ['4', 'Duplikat B', '001234567890123457', '', '', ''],
+        ] as $values) {
+            $writer->addRow(Row::fromValues($values));
+        }
+        $writer->close();
+
+        try {
+            $url = route('admin.employees.import');
+            $upload = fn () => new UploadedFile($file, 'pegawai.xlsx', null, null, true);
+            $preview = $this->post($url, ['file' => $upload()], ['Accept' => 'application/json'])
+                ->assertOk()->assertJsonPath('new', 1)->assertJsonPath('invalid', 1)->assertJsonPath('duplicate', 2);
+            $this->assertDatabaseMissing('employees', ['employee_number' => '001234567890123456']);
+            $this->post($url, ['file' => $upload(), 'digest' => str_repeat('0', 64)], ['Accept' => 'application/json'])
+                ->assertUnprocessable();
+
+            $payload = ['file' => $upload(), 'digest' => $preview->json('digest')];
+            $this->post($url, $payload, ['Accept' => 'application/json'])->assertOk()->assertJsonPath('created', 1);
+            $this->assertDatabaseHas('employees', [
+                'employee_number' => '001234567890123456', 'name' => 'Pegawai baru', 'position' => 'Analis',
+                'grade' => 'III/a', 'organizational_unit_id' => null, 'is_active' => false,
+            ]);
+            $employee = DB::table('employees')->where('employee_number', '001234567890123456')->first();
+            $this->put('/administrasi/employees/'.$employee->id, [
+                'name' => 'Nama dikelola manual', 'employee_number' => $employee->employee_number,
+                'organizational_unit_id' => $this->unit, 'is_active' => true,
+            ])->assertSessionHasNoErrors()->assertRedirect();
+
+            $this->post($url, $payload, ['Accept' => 'application/json'])
+                ->assertOk()->assertJsonPath('created', 0)->assertJsonPath('existing', 1);
+            $this->assertDatabaseHas('employees', [
+                'id' => $employee->id, 'name' => 'Nama dikelola manual', 'organizational_unit_id' => $this->unit, 'is_active' => true,
+            ]);
+
+            DB::table('user_access_assignments')->where('user_id', $this->manager->id)->update([
+                'scope_type' => 'handling_inspectorate', 'scope_unit_id' => $this->unit,
+            ]);
+            $this->post($url, $payload, ['Accept' => 'application/json'])->assertForbidden();
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function test_employee_create_permission_does_not_allow_workbook_import(): void
+    {
+        $permission = DB::table('permissions')->where('code', 'employees.import')->value('id');
+        DB::table('role_permissions')->where('permission_id', $permission)->delete();
+
+        $this->get('/administrasi/employees')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('permissions.create', true)
+            ->where('permissions.importEmployees', false));
+        $this->postJson(route('admin.employees.import'), [])->assertForbidden();
     }
 
     public function test_administrative_crud_and_role_mapping_use_matching_routes(): void

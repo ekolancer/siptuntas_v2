@@ -3,6 +3,7 @@
         "employees": [
             "view",
             "create",
+            "import",
             "update",
             "archive",
             "delete"
@@ -124,6 +125,7 @@
                 "organizational_units.manage",
                 "employees.view",
                 "employees.create",
+                "employees.import",
                 "employees.update",
                 "employees.archive",
                 "security_policy.manage",

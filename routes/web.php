@@ -44,6 +44,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/ekspor', [ExportController::class, 'store'])->name('exports.store');
     Route::get('/ekspor/{export}/unduh', [ExportController::class, 'download'])->name('exports.download');
     Route::get('/administrasi/{resource}', [AdministrationController::class, 'index'])->name('admin.index');
+    Route::post('/administrasi/employees/import', [AdministrationController::class, 'importEmployees'])->middleware('throttle:10,1')->name('admin.employees.import');
     Route::post('/administrasi/{resource}', [AdministrationController::class, 'store'])->name('admin.store');
     Route::put('/administrasi/{resource}/{id}', [AdministrationController::class, 'update'])->whereNumber('id')->name('admin.update');
     Route::post('/administrasi/{resource}/{id}/arsipkan', [AdministrationController::class, 'archive'])->whereNumber('id')->name('admin.archive');

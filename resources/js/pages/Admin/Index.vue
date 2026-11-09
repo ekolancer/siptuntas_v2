@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmployeeImport from '@/components/sip-tuntas/EmployeeImport.vue';
 import FormInput from '@/components/sip-tuntas/WorkspaceInput.vue';
 import FormSelect from '@/components/sip-tuntas/WorkspaceSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
@@ -51,6 +52,7 @@ const props = defineProps<{
     };
     permissions: {
         create?: boolean;
+        importEmployees?: boolean;
         update?: boolean;
         archive?: boolean;
         delete?: boolean;
@@ -141,7 +143,7 @@ function permissionLabel(permission: Permission) {
     const parts = permission.code.split('.');
     const verb = parts.pop() ?? '';
     const subject = parts.join('.');
-    const verbs: Record<string, string> = { delete: 'Hapus permanen', manage: 'Kelola', view: 'Lihat', export: 'Ekspor', create: 'Tambah', update: 'Ubah', archive: 'Arsipkan', download: 'Unduh', submit: 'Ajukan', review: 'Nilai', correct: 'Koreksi', finalize: 'Finalisasi', reassign: 'Alihkan penanggung jawab', close: 'Tutup', reopen: 'Buka kembali', publish: 'Terbitkan', reset_password: 'Atur ulang password', reset_totp: 'Reset autentikasi', statement_upload: 'Unggah surat pernyataan', statement_view: 'Lihat surat pernyataan', test: 'Uji koneksi' };
+    const verbs: Record<string, string> = { delete: 'Hapus permanen', manage: 'Kelola', view: 'Lihat', export: 'Ekspor', import: 'Impor', create: 'Tambah', update: 'Ubah', archive: 'Arsipkan', download: 'Unduh', submit: 'Ajukan', review: 'Nilai', correct: 'Koreksi', finalize: 'Finalisasi', reassign: 'Alihkan penanggung jawab', close: 'Tutup', reopen: 'Buka kembali', publish: 'Terbitkan', reset_password: 'Atur ulang password', reset_totp: 'Reset autentikasi', statement_upload: 'Unggah surat pernyataan', statement_view: 'Lihat surat pernyataan', test: 'Uji koneksi' };
     const subjects: Record<string, string> = { 'settings.site': 'identitas situs', 'settings.smtp': 'email SMTP', 'settings.theme': 'tema aplikasi' };
     return `${verbs[verb] ?? verb.replaceAll('_', ' ')} ${subjects[subject] ?? (permissionModuleLabels[subject] ?? subject.replaceAll('_', ' ')).toLocaleLowerCase('id-ID')}`;
 }
@@ -643,7 +645,7 @@ function handleRecordAction(key: string, row: Row) {
         "
         :errors="form.errors"
         ><template #actions
-            ><ActionButton
+            ><EmployeeImport v-if="permissions.importEmployees" /><ActionButton
                 variant="primary"
                 v-if="permissions.create"
                 @click="openEditor()"
@@ -1392,7 +1394,7 @@ function handleRecordAction(key: string, row: Row) {
                         <td>
                             {{
                                 row.organizational_unit_name ??
-                                display(row, 'organizational_unit_id')
+                                'Unit belum ditetapkan'
                             }}
                         </td>
                         <td>
