@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
+import { Toaster } from '@/components/ui/sonner';
 import '../../../css/auth-login.css';
 
 defineProps<{
@@ -109,5 +110,6 @@ defineProps<{
                 </div>
             </div>
         </section>
+        <Toaster />
     </main>
 </template>

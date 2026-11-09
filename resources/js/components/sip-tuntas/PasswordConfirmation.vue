@@ -54,9 +54,9 @@ async function run(action: () => void | Promise<void>) {
         }
         await action();
     } catch {
-        toast.error(
-            'Aksi tidak dapat dilanjutkan. Periksa sesi Anda dan coba lagi.',
-        );
+        toast.error('Aksi tidak dapat dilanjutkan', {
+            description: 'Sesi tidak dapat diverifikasi. Muat ulang halaman dan coba lagi.',
+        });
     } finally {
         busy.value = false;
     }

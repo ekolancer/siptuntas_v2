@@ -271,7 +271,7 @@ function clientInfo(row: AuditRecord) {
             </header>
             <dl class="audit-event-facts">
                 <div>
-                    <dt>Pelaku saat kejadian</dt>
+                    <dt>Aktor</dt>
                     <dd>{{ auditActor(selected) }}</dd>
                 </div>
                 <div>
@@ -603,8 +603,8 @@ function clientInfo(row: AuditRecord) {
     padding: 0.9rem 1.1rem;
 }
 .audit-trail-dialog :deep(.workspace-dialog-icon) {
-    background: var(--info-surface);
-    color: var(--info-foreground);
+    background: var(--brand-accent);
+    color: var(--brand-accent-foreground);
 }
 .audit-trail-dialog :deep(.workspace-dialog-body) {
     padding: 1rem 1.1rem;

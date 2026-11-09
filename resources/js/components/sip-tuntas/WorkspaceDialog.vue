@@ -99,9 +99,9 @@ defineExpose({ showModal, close });
     width: min(34rem, calc(100vw - 2rem));
 }
 .workspace-dialog-shell .workspace-dialog-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: start;
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+    align-items: center;
     gap: 1rem;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
@@ -111,17 +111,17 @@ defineExpose({ showModal, close });
     background: var(--card);
 }
 .workspace-dialog-header > div {
-    flex: 1;
+    min-width: 0;
 }
 .workspace-dialog-icon {
     display: grid;
     flex-shrink: 0;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 2.75rem;
+    height: 2.75rem;
     border-radius: 12px;
-    background: var(--accent);
-    color: var(--accent-foreground);
+    background: var(--brand-accent);
+    color: var(--brand-accent-foreground);
 }
 .workspace-dialog-body {
     flex: 1;
@@ -134,13 +134,14 @@ defineExpose({ showModal, close });
 }
 .workspace-dialog-header h2 {
     font-weight: 720;
-    line-height: 1.3;
+    line-height: 1.2;
+    margin: 0;
 }
 .workspace-dialog-close {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 2.75rem;
+    height: 2.75rem;
     flex-shrink: 0;
     border: 1px solid var(--input);
     border-radius: 10px;
@@ -164,11 +165,17 @@ defineExpose({ showModal, close });
         max-height: calc(100dvh - 1rem);
     }
     .workspace-dialog-shell .workspace-dialog-header {
-        padding: 1.1rem;
+        grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+        padding: 0.9rem 1rem;
         gap: 0.75rem;
     }
     .workspace-dialog-icon {
-        display: none;
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+    .workspace-dialog-close {
+        width: 2.5rem;
+        height: 2.5rem;
     }
     .workspace-dialog-body {
         padding: 1.25rem;

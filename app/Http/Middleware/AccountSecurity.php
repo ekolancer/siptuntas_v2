@@ -43,6 +43,10 @@ class AccountSecurity
             }
         }
 
+        if ((int) $request->session()->pull('login_welcome_user_id') === (int) $user->id) {
+            $request->session()->flash('success', 'Selamat datang kembali.');
+        }
+
         return $next($request);
     }
 }

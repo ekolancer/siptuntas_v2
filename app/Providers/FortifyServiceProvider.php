@@ -40,7 +40,13 @@ class FortifyServiceProvider extends ServiceProvider
                 $query->where('email', $login)->orWhere('username', $login);
             })->first();
 
-            return $user && $user->is_active && Hash::check((string) $request->input('password'), $user->password) ? $user : null;
+            if (! $user || ! $user->is_active || ! Hash::check((string) $request->input('password'), $user->password)) {
+                return null;
+            }
+
+            $request->session()->put('login_welcome_user_id', $user->id);
+
+            return $user;
         });
         $this->configureActions();
         $this->configureViews();
