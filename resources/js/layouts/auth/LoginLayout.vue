@@ -34,9 +34,6 @@ defineProps<{
                 </Link>
 
                 <div class="login-identity-content">
-                    <p class="login-identity-kicker">
-                        Sistem informasi pengawasan
-                    </p>
                     <h2>Pengawasan bergerak dalam satu alur.</h2>
                     <p class="login-identity-description">
                         Ruang kerja untuk mengelola laporan, temuan, bukti, dan
@@ -102,7 +99,6 @@ defineProps<{
 
                 <div class="login-card">
                     <header class="login-card-heading">
-                        <p class="login-card-kicker">Akses pegawai</p>
                         <h1>{{ title }}</h1>
                         <p>{{ description }}</p>
                     </header>

@@ -1,12 +1,18 @@
 /* ==========================================================================
    Design tokens
-   Lapisan 1  PALETTE   : satu-satunya tempat nilai warna mentah (hex) berada.
-   Lapisan 2  SEMANTIC  : peran warna (primary, card, border, success, ...).
-   Lapisan 3  @theme    : pemetaan ke utility Tailwind.
-   Komponen hanya boleh memakai token semantic, bukan palette.
+   Warna memakai palet dan token semantik; halaman kerja berbagi skala ruang
+   dan ukuran kontrol agar ritme tetap konsisten lintas modul.
    ========================================================================== */
 :root {
     color-scheme: light;
+
+    /* Shared spatial rhythm for operational pages and data tables. */
+    --layout-page-gutter: clamp(1rem, 2vw, 1.75rem);
+    --layout-section-padding: clamp(0.875rem, 1.5vw, 1.25rem);
+    --layout-section-gap: 1rem;
+    --layout-heading-gap: 1rem;
+    --layout-table-row-space: 0.8rem;
+    --layout-control-height: 2.75rem;
 
     /* ---------- 1. PALETTE (global) ---------- */
     --palette-primary: #2563eb; /* biru: aksi utama, link, chart-1 */

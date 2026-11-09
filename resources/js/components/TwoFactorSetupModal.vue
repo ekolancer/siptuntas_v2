@@ -131,7 +131,6 @@ watch(
         compact
         :title="modalConfig.title"
         :description="modalConfig.description"
-        eyebrow="Keamanan akun"
         id-prefix="account-authenticator-setup"
         @close="isOpen = false"
     >

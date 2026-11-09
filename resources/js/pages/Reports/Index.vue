@@ -4,6 +4,7 @@ import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { onUnmounted, ref } from 'vue';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
+import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
 import Pagination from '@/components/sip-tuntas/Pagination.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
@@ -105,7 +106,7 @@ async function queueExport() {
 }
 const q = ref(props.filters.q ?? '');
 const source = ref(props.filters.source ?? '');
-const showCreate = ref(false);
+const createDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const blankFinding = (): FindingInput => ({
     title: '',
     description: '',
@@ -135,7 +136,7 @@ function search() {
 function submit() {
     form.post('/laporan', {
         onSuccess: () => {
-            showCreate.value = false;
+            createDialog.value?.close();
             form.reset();
         },
     });
@@ -144,9 +145,7 @@ function submit() {
 <template>
     <ReportPage
         title="Daftar Laporan dan Temuan"
-        eyebrow="Pengawasan audit"
         description="Telusuri hasil pemeriksaan, pantau temuan, dan kelola tindak lanjut dalam cakupan Anda."
-        :errors="form.errors"
         hide-context
     >
         <dl
@@ -177,20 +176,23 @@ function submit() {
             Ekspor diproses di latar belakang dan akan terunduh otomatis. Tetap
             buka halaman ini.
         </p>
-        <section
-            v-if="showCreate"
-            id="report-create"
-            class="sip-tuntas-section report-dossier"
+        <WorkspaceDialog
+            ref="createDialog"
+            title="Catat laporan"
+            :show-close="!form.processing"
         >
-            <div class="report-section-heading">
-                <div>
-                    <p class="report-kicker">Pencatatan</p>
-                    <h2>Laporan baru</h2>
-                    <p class="sip-tuntas-muted">
-                        Lengkapi identitas pemeriksaan, kemudian catat temuan
-                        dan rekomendasinya.
-                    </p>
-                </div>
+            <div
+                v-if="Object.keys(form.errors).length"
+                class="sip-tuntas-notice danger mb-4"
+                role="alert"
+                tabindex="-1"
+            >
+                <strong>Periksa kembali data laporan.</strong>
+                <ul>
+                    <li v-for="(error, key) in form.errors" :key="key">
+                        {{ error }}
+                    </li>
+                </ul>
             </div>
             <form @submit.prevent="submit">
                 <div class="sip-tuntas-form-grid">
@@ -288,6 +290,13 @@ function submit() {
                     >
                         Tambah temuan</button
                     ><button
+                        type="button"
+                        class="sip-tuntas-button secondary"
+                        :disabled="form.processing"
+                        @click="createDialog?.close()"
+                    >
+                        Batal</button
+                    ><button
                         class="sip-tuntas-button"
                         :disabled="form.processing"
                     >
@@ -299,7 +308,7 @@ function submit() {
                     </button>
                 </div>
             </form>
-        </section>
+        </WorkspaceDialog>
         <section
             class="sip-tuntas-section report-registry report-register-list"
         >
@@ -311,13 +320,10 @@ function submit() {
                     <button
                         v-if="can('reports.create') && can('findings.create')"
                         class="sip-tuntas-button"
-                        :aria-expanded="showCreate"
-                        aria-controls="report-create"
-                        @click="showCreate = !showCreate"
+                        aria-haspopup="dialog"
+                        @click="createDialog?.showModal()"
                     >
-                        {{
-                            showCreate ? 'Tutup formulir' : 'Catat laporan'
-                        }}</button
+                        Catat laporan</button
                     ><button
                         v-if="can('reports.export')"
                         class="sip-tuntas-button secondary"
@@ -437,7 +443,7 @@ function submit() {
 
 <style scoped>
 .report-register-summary {
-    gap: 0.75rem;
+    gap: var(--layout-section-gap);
     border: 0;
     background: transparent;
 }
@@ -447,8 +453,8 @@ function submit() {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto 1fr;
     align-items: end;
-    min-height: 6.5rem;
-    padding: 0.9rem 1.1rem 0.85rem;
+    min-height: 5.25rem;
+    padding: 0.7rem 0.9rem;
     border: 1px solid var(--border-subtle);
     border-radius: 0.75rem;
     background: var(--card);
@@ -482,8 +488,8 @@ function submit() {
     text-transform: uppercase;
 }
 .report-register-summary dd {
-    margin-top: 0.45rem;
-    font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+    margin-top: 0.3rem;
+    font-size: clamp(1.5rem, 2vw, 1.875rem);
     font-weight: 550;
     line-height: 1;
     letter-spacing: -0.06em;
@@ -504,13 +510,7 @@ function submit() {
     justify-content: space-between;
     align-items: start;
     gap: 1rem 2rem;
-    margin-bottom: 1.5rem;
-}
-.report-register-heading .report-kicker {
-    margin-bottom: 0.375rem;
-}
-.report-register-heading h2 {
-    margin-bottom: 0.375rem;
+    margin-bottom: 1rem;
 }
 .report-register-heading .report-register-actions {
     margin: 0;
@@ -518,9 +518,9 @@ function submit() {
 .report-register-list .report-filter {
     grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
     border: 1px solid var(--border-subtle);
-    padding: 1.25rem;
+    padding: 0.875rem 1rem;
     border-radius: 0.625rem;
-    gap: 1.25rem;
+    gap: 1rem;
     background: var(--background);
 }
 .report-register-results {
@@ -536,12 +536,30 @@ function submit() {
     border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
 }
+.report-register-list .sip-tuntas-table {
+    table-layout: fixed;
+}
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(1) {
+    width: 48%;
+}
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(2) {
+    width: 12%;
+}
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(3) {
+    width: 15%;
+}
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(4) {
+    width: 13%;
+}
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(5) {
+    width: 12%;
+}
 .report-register-list .sip-tuntas-table th {
-    padding-block: 0.875rem;
+    padding-block: 0.7rem;
     font-weight: 550;
 }
 .report-register-list .sip-tuntas-table td {
-    padding-block: 1.5rem;
+    padding-block: var(--layout-table-row-space);
     vertical-align: middle;
 }
 .report-register-list .report-record-title {
@@ -549,7 +567,7 @@ function submit() {
     align-items: baseline;
     gap: 0.75rem;
     color: var(--foreground);
-    min-height: 2.75rem;
+    min-height: var(--layout-control-height);
     padding-block: 0.375rem;
     margin-block: -0.375rem;
     font-size: 0.9375rem;
@@ -580,12 +598,16 @@ function submit() {
     }
 }
 @media (max-width: 42rem) {
+    .report-register-list .sip-tuntas-table {
+        min-width: 48rem;
+        table-layout: auto;
+    }
     .report-register-summary {
         gap: 0.625rem;
     }
     .report-register-summary > div {
-        min-height: 5.75rem;
-        padding: 0.8rem 0.9rem 0.75rem;
+        min-height: 5.25rem;
+        padding: 0.7rem 0.8rem;
     }
     .report-register-summary dt {
         font-size: 0.625rem;
@@ -594,7 +616,7 @@ function submit() {
         border-inline-end: 1px solid var(--border-subtle);
     }
     .report-register-list .report-filter {
-        padding: 1rem;
+        padding: 0.875rem;
     }
     .report-register-heading .report-register-actions {
         width: 100%;

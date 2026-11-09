@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
-import { Layers } from '@lucide/vue';
 import '../../../css/premium-workspace.css';
 import WorkspaceValidation from './WorkspaceValidation.vue';
 defineOptions({ inheritAttrs: false });
@@ -27,9 +26,6 @@ onUnmounted(() => {
     >
         <div class="sip-tuntas-heading">
             <div>
-                <p class="workspace-context">
-                    <Layers aria-hidden="true" /> Ruang kerja SIP-TUNTAS
-                </p>
                 <h1>{{ title }}</h1>
                 <p v-if="description" class="sip-tuntas-muted">
                     {{ description }}

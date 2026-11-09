@@ -7,7 +7,6 @@ const props = withDefaults(
     defineProps<{
         title: string;
         description?: string;
-        eyebrow?: string;
         showClose?: boolean;
         idPrefix?: string;
         compact?: boolean;
@@ -76,7 +75,7 @@ defineExpose({ showModal, close });
 
 <style scoped>
 .premium-surface.sip-tuntas-dialog.workspace-dialog-shell {
-    width: min(54rem, calc(100vw - 2rem));
+    width: min(50rem, calc(100vw - 2rem));
     max-width: none;
     max-height: calc(100dvh - 2rem);
     overflow: hidden;
@@ -97,11 +96,11 @@ defineExpose({ showModal, close });
 .workspace-dialog-shell .workspace-dialog-header {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.75rem;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
     margin: 0;
-    padding: 1.5rem 1.75rem;
+    padding: 1rem 1.25rem;
     border-radius: 0;
     background: var(--card);
 }
@@ -113,8 +112,8 @@ defineExpose({ showModal, close });
     display: grid;
     flex-shrink: 0;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 2.5rem;
+    height: 2.5rem;
     border-radius: 12px;
     background: var(--brand-accent);
     color: var(--brand-accent-foreground);
@@ -123,7 +122,7 @@ defineExpose({ showModal, close });
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 1.5rem 1.75rem;
+    padding: 1.125rem 1.25rem;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--input) transparent;
@@ -136,8 +135,8 @@ defineExpose({ showModal, close });
 .workspace-dialog-close {
     display: grid;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--layout-control-height);
+    height: var(--layout-control-height);
     flex-shrink: 0;
     border: 1px solid var(--input);
     border-radius: 10px;
@@ -169,8 +168,8 @@ defineExpose({ showModal, close });
         height: 2.5rem;
     }
     .workspace-dialog-close {
-        width: 2.5rem;
-        height: 2.5rem;
+        width: var(--layout-control-height);
+        height: var(--layout-control-height);
     }
     .workspace-dialog-body {
         padding: 1.25rem;

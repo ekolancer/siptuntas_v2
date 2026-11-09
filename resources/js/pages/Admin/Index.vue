@@ -1015,7 +1015,7 @@ function handleRecordAction(key: string, row: Row) {
                         {{ String(index + 1).padStart(2, '0') }}
                     </div>
                     <div class="employee-roster-identity">
-                        <span class="employee-roster-kicker">{{
+                        <span class="employee-roster-unit">{{
                             row.organizational_unit_name ??
                             'Unit belum ditetapkan'
                         }}</span>
@@ -1593,7 +1593,6 @@ function handleRecordAction(key: string, row: Row) {
             ref="editor"
             :id-prefix="`admin-${resource}-editor`"
             class="admin-editor-dialog"
-            :eyebrow="isUserDirectory ? 'Kelola akun pengguna' : title"
             show-close
             :title="
                 isUserDirectory
@@ -1723,7 +1722,6 @@ function handleRecordAction(key: string, row: Row) {
             ref="actionDialog"
             :id-prefix="`admin-${resource}-action`"
             class="admin-action-dialog"
-            :eyebrow="isUserDirectory ? 'Kelola akun pengguna' : title"
             show-close
             @close="clearConfirmation"
             :title="
@@ -1983,7 +1981,6 @@ function handleRecordAction(key: string, row: Row) {
             ref="detailDialog"
             :id-prefix="`admin-${resource}-detail`"
             class="admin-detail-dialog"
-            :eyebrow="isUserDirectory ? 'Profil akun' : title"
             show-close
             :title="isUserDirectory ? 'Detail akun pengguna' : `Detail ${title}`"
             :description="isUserDirectory ? 'Identitas dan penugasan akses yang tercatat untuk akun ini.' : undefined"
@@ -2673,7 +2670,6 @@ function handleRecordAction(key: string, row: Row) {
 .employee-roster-identity {
     min-width: 0;
 }
-.employee-roster-kicker,
 .training-entry-year,
 .roster-label {
     display: block;
@@ -2682,6 +2678,13 @@ function handleRecordAction(key: string, row: Row) {
     font-weight: 700;
     letter-spacing: 0.07em;
     text-transform: uppercase;
+}
+.employee-roster-unit {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.8rem;
+    font-weight: 550;
+    line-height: 1.4;
 }
 .employee-roster-identity h3,
 .training-entry-main h3 {
@@ -2841,13 +2844,6 @@ function handleRecordAction(key: string, row: Row) {
     margin-bottom: 0.35rem;
     font-size: clamp(1.7rem, 2.2vw, 2.1rem);
     letter-spacing: -0.035em;
-}
-:global(.access-user-page .sip-tuntas-heading .sip-tuntas-eyebrow) {
-    margin-bottom: 0.4rem;
-    color: var(--link);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.055em;
 }
 :global(.access-user-page .sip-tuntas-heading .sip-tuntas-muted) {
     max-width: 42rem;

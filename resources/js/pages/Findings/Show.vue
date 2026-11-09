@@ -90,7 +90,6 @@ const sectionNames: Record<string, string> = {
 <template>
     <ReportPage
         :title="finding.title"
-        eyebrow="Berkas temuan"
         :reference="'Temuan #' + finding.id"
         :back-href="'/laporan/' + finding.report.public_id"
         back-label="Kembali ke laporan"
@@ -135,7 +134,6 @@ const sectionNames: Record<string, string> = {
         >
             <div class="finding-panel-heading">
                 <div>
-                    <p class="report-kicker">Konteks temuan</p>
                     <h2 id="finding-identity-title">
                         Identitas dan tanggung jawab
                     </h2>
@@ -328,7 +326,6 @@ const sectionNames: Record<string, string> = {
         >
             <div class="report-section-heading">
                 <div>
-                    <p class="report-kicker">Keputusan yang berlaku</p>
                     <h2 id="finding-decisions-title">
                         Saran dan keputusan aktif
                     </h2>
@@ -625,9 +622,6 @@ const sectionNames: Record<string, string> = {
 .finding-panel-heading h2 {
     margin-bottom: 0;
 }
-.finding-panel-heading .report-kicker {
-    margin-bottom: 0.375rem;
-}
 .finding-status {
     display: flex;
     align-items: center;
@@ -707,9 +701,6 @@ const sectionNames: Record<string, string> = {
 }
 .finding-decisions .report-section-heading {
     margin-bottom: 1.5rem;
-}
-.finding-decisions .report-section-heading .report-kicker {
-    margin-bottom: 0.375rem;
 }
 .finding-decisions .report-section-heading h2 {
     margin-bottom: 0;

@@ -6,7 +6,6 @@ withDefaults(
     defineProps<{
         title: string;
         description?: string;
-        eyebrow?: string;
         showClose?: boolean;
     }>(),
     { showClose: false },

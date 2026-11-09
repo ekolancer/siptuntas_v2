@@ -6,7 +6,6 @@ import '@/../css/report-workspace.css';
 defineProps<{
     title: string;
     description?: string;
-    eyebrow: string;
     reference?: string;
     backHref?: string;
     backLabel?: string;
@@ -41,7 +40,6 @@ onUnmounted(() => {
                 :style="hideContext ? { paddingTop: 0 } : undefined"
             >
                 <div class="report-title-block">
-                    <p v-if="eyebrow" class="report-kicker">{{ eyebrow }}</p>
                     <h1>{{ title }}</h1>
                     <p v-if="description" class="report-description">
                         {{ description }}

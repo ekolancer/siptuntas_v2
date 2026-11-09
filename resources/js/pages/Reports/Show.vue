@@ -133,7 +133,6 @@ function submitAction() {
 <template>
     <ReportPage
         :title="report.title"
-        eyebrow="Berkas pemeriksaan"
         :reference="
             report.source +
             ' / ' +
@@ -286,7 +285,6 @@ function submitAction() {
         >
             <div class="report-panel-heading">
                 <div>
-                    <p class="report-kicker">Posisi nilai</p>
                     <h2 id="report-financial-title">
                         Rekap keuangan dalam cakupan Anda
                     </h2>
@@ -322,7 +320,6 @@ function submitAction() {
         >
             <div class="report-panel-heading">
                 <div>
-                    <p class="report-kicker">Dokumen pemeriksaan</p>
                     <h2 id="report-identity-title">Identitas pemeriksaan</h2>
                 </div>
                 <StatusBadge
@@ -671,9 +668,6 @@ function submitAction() {
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1.5rem;
-}
-.report-panel-heading .report-kicker {
-    margin-bottom: 0.375rem;
 }
 .report-panel-heading h2 {
     margin-bottom: 0.375rem;

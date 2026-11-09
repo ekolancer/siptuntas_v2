@@ -74,7 +74,6 @@ function apply(reset = false) {
 <template>
     <ReportPage
         title="Dashboard Tindak Lanjut"
-        eyebrow=""
         description="Komposisi saran dan posisi nilai pemeriksaan dalam cakupan Anda."
         hide-context
     >
@@ -355,7 +354,7 @@ function apply(reset = false) {
     border: 1px solid var(--border);
     border-radius: 0.875rem;
     background: var(--card);
-    padding: 1.375rem;
+    padding: var(--layout-section-padding);
     min-width: 0;
 }
 .dashboard-filters {
@@ -364,8 +363,8 @@ function apply(reset = false) {
         minmax(13rem, 1fr) minmax(13rem, 1fr) minmax(16rem, 1.5fr)
         auto;
     align-items: center;
-    gap: 0.875rem;
-    padding: 0.75rem 1rem;
+    gap: 0.625rem;
+    padding: 0.625rem 0.875rem;
 }
 .dashboard-filters > div:not(.dashboard-filter-actions) {
     display: flex;
@@ -381,7 +380,7 @@ function apply(reset = false) {
 .dashboard-filters :deep([role='combobox']) {
     width: 100%;
     min-width: 0;
-    min-height: 2.75rem;
+    min-height: var(--layout-control-height);
     border-color: transparent;
     background: var(--background);
     box-shadow: none;
@@ -392,8 +391,8 @@ function apply(reset = false) {
     gap: 0.5rem;
 }
 .dashboard-filter-actions :deep(button) {
-    min-height: 2.75rem;
-    padding-inline: 0.875rem;
+    min-height: var(--layout-control-height);
+    padding-inline: 0.75rem;
     font-size: 0.8125rem;
 }
 .dashboard-scope {
@@ -404,12 +403,12 @@ function apply(reset = false) {
 .dashboard-summary {
     display: grid;
     grid-template-columns: 1fr 1fr 1.5fr 1fr;
-    gap: 0.875rem;
-    margin-bottom: 1.25rem;
+    gap: 0.625rem;
+    margin-bottom: 1rem;
 }
 .dashboard-summary > div {
     min-width: 0;
-    padding: 1.125rem 1.25rem;
+    padding: 0.875rem 1rem;
     border: 1px solid var(--border);
     border-radius: 0.75rem;
     background: var(--card);
@@ -419,11 +418,11 @@ function apply(reset = false) {
     color: var(--muted-foreground);
 }
 .dashboard-summary dd {
-    font-size: 1.875rem;
+    font-size: 1.625rem;
     line-height: 1.2;
     font-weight: 550;
     letter-spacing: -0.04em;
-    margin: 0.625rem 0 0.375rem;
+    margin: 0.45rem 0 0.25rem;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
@@ -450,15 +449,15 @@ function apply(reset = false) {
 .dashboard-charts {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 1.25rem;
-    margin-bottom: 1.75rem;
+    gap: var(--layout-section-gap);
+    margin-bottom: 1.25rem;
 }
 .dashboard-panel header {
     display: flex;
     justify-content: space-between;
     align-items: start;
     gap: 1rem;
-    margin-bottom: 1.125rem;
+    margin-bottom: 1rem;
 }
 .dashboard-panel h2 {
     font-size: 1.0625rem;
@@ -492,7 +491,7 @@ table {
 }
 th,
 td {
-    padding: 0.9rem 0.875rem;
+    padding: 0.65rem 0.75rem;
     border-bottom: 1px solid var(--border);
     text-align: right;
 }
@@ -538,7 +537,7 @@ tfoot th {
     max-width: 85rem;
 }
 .dashboard-empty {
-    padding-block: 3rem;
+    padding-block: 2rem;
     text-align: center;
     color: var(--muted-foreground);
 }
