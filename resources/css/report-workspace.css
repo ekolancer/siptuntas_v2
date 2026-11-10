@@ -73,7 +73,7 @@
 }
 .report-title-block h1 {
     max-width: 30ch;
-    font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+    font-size: var(--type-page-title);
     font-weight: 600;
     letter-spacing: -0.045em;
     line-height: 1.18;
@@ -91,19 +91,19 @@
 }
 .report-workspace .sip-tuntas-button {
     min-height: var(--layout-control-height);
-    border-radius: 0.5rem;
-    font-size: 0.8125rem;
+    border-radius: var(--layout-control-radius);
+    font-size: var(--type-body);
     padding-inline: 1rem;
 }
 .report-workspace .sip-tuntas-section {
     padding: var(--layout-section-padding);
     border-color: var(--border-subtle);
-    border-radius: 0.75rem;
+    border-radius: var(--layout-card-radius);
     margin-bottom: var(--layout-section-gap);
     box-shadow: none;
 }
 .report-workspace .sip-tuntas-section h2 {
-    font-size: 1.05rem;
+    font-size: var(--type-section-title);
     letter-spacing: -0.025em;
     font-weight: 650;
 }
@@ -133,13 +133,14 @@
     border-radius: 0;
 }
 .report-workspace .sip-tuntas-table {
-    font-size: 0.8125rem;
+    font-size: var(--type-body);
+    font-variant-numeric: tabular-nums;
 }
 .report-workspace .sip-tuntas-table th {
     background: var(--background);
     color: var(--muted-foreground);
     font-weight: 550;
-    font-size: 0.75rem;
+    font-size: var(--type-label);
 }
 .report-workspace .sip-tuntas-table th,
 .report-workspace .sip-tuntas-table td {

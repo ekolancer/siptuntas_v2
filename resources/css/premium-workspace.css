@@ -10,8 +10,8 @@
     text-wrap: pretty;
 }
 .premium-surface h1 {
-    font-size: clamp(1.6rem, 2.5vw, 2.1rem);
-    font-weight: 730;
+    font-size: var(--type-page-title);
+    font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.04em;
 }
@@ -32,7 +32,7 @@
 }
 .premium-surface :is([data-slot='button'], .sip-tuntas-button) {
     min-height: var(--layout-control-height);
-    border-radius: 10px;
+    border-radius: var(--layout-control-radius);
     padding-inline: 1rem;
     font-weight: 650;
     white-space: nowrap;
@@ -87,8 +87,8 @@
 }
 .premium-surface [data-slot='label'],
 .premium-surface .sip-tuntas-field > label {
-    font-size: 0.8125rem;
-    font-weight: 650;
+    font-size: var(--type-label);
+    font-weight: 500;
 }
 .premium-surface.sip-tuntas-page {
     max-width: 100rem;
@@ -106,7 +106,7 @@
     margin-bottom: 0.65rem;
 }
 .premium-surface .sip-tuntas-section {
-    border-radius: 14px;
+    border-radius: var(--layout-card-radius);
     border-color: var(--border);
     padding: var(--layout-section-padding);
     margin-bottom: var(--layout-section-gap);
@@ -114,7 +114,7 @@
 }
 .premium-surface .sip-tuntas-section > h2 {
     margin-bottom: 0.75rem;
-    font-size: 1.05rem;
+    font-size: var(--type-section-title);
 }
 .premium-surface .sip-tuntas-form-grid {
     gap: var(--layout-heading-gap) 1.125rem;
@@ -125,7 +125,7 @@
 }
 .premium-surface .sip-tuntas-table th {
     background: var(--muted);
-    font-size: 0.72rem;
+    font-size: var(--type-label);
     padding-block: 0.7rem;
 }
 .premium-surface .sip-tuntas-table td {
@@ -287,6 +287,10 @@
 .premium-surface .sip-tuntas-stat strong {
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.04em;
+    font-size: clamp(1.5rem, 2vw, 2rem);
+}
+.premium-surface .sip-tuntas-stats {
+    border-radius: var(--layout-card-radius);
 }
 .premium-surface.sip-tuntas-dialog {
     padding: 1.25rem;

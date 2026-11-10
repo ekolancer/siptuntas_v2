@@ -98,7 +98,6 @@ const finding = useForm<FindingInput & { lock_version: number }>({
     description: '',
     audited_unit_id: '',
     handling_unit_id: '',
-    initial_amount: '',
     recommendations: [{ content: '', kind: 'financial', amount: '' }],
 });
 const lifecycle = useForm({

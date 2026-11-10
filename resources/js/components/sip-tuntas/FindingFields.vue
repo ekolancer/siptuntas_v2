@@ -20,7 +20,6 @@ export type FindingInput = {
     description: string;
     audited_unit_id: string | number;
     handling_unit_id: string | number;
-    initial_amount: string | null;
     recommendations: RecommendationInput[];
 };
 const model = defineModel<FindingInput>({ required: true });
@@ -120,19 +119,6 @@ defineProps<{ units: Unit[]; prefix: string }>();
                         </option>
                     </FormSelect>
                 </div>
-                <div class="sip-tuntas-field">
-                    <label :for="prefix + 'amount'"
-                        >Nilai awal temuan (rupiah)</label
-                    ><FormInput
-                        :id="prefix + 'amount'"
-                        v-model="model.initial_amount"
-                        inputmode="decimal"
-                        placeholder="100000000.00"
-                    /><span class="sip-tuntas-muted"
-                        >Kosongkan untuk nonkeuangan. Gunakan angka tanpa
-                        pemisah ribuan.</span
-                    >
-                </div>
                 <div class="sip-tuntas-field wide">
                     <label :for="prefix + 'description'">Uraian temuan</label
                     ><FormTextarea
@@ -185,7 +171,7 @@ defineProps<{ units: Unit[]; prefix: string }>();
                         class="sip-tuntas-field"
                     >
                         <label :for="prefix + 'value' + index"
-                            >Alokasi nilai acuan (rupiah)</label
+                            >Nilai Temuan (Rupiah)</label
                         ><FormInput
                             :id="prefix + 'value' + index"
                             v-model="item.amount"

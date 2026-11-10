@@ -144,18 +144,9 @@ class FindingWorkflow
             }
         }
         if (! $financial) {
-            if (($data['initial_amount'] ?? null) !== null && $data['initial_amount'] !== '') {
-                $this->problem('Temuan tanpa saran keuangan tidak memakai nominal.', 'initial_amount');
-            }
-
             return null;
         }
-        $initial = self::amount($data['initial_amount'] ?? null, 'initial_amount');
-        if (bccomp($sum, $initial, 2) !== 0) {
-            $this->problem('Jumlah alokasi saran keuangan harus sama dengan nilai acuan temuan.', 'initial_amount');
-        }
-
-        return $initial;
+        return $sum;
     }
 
     /**

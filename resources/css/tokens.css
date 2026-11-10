@@ -12,7 +12,18 @@
     --layout-section-gap: 1rem;
     --layout-heading-gap: 1rem;
     --layout-table-row-space: 0.8rem;
-    --layout-control-height: 2.75rem;
+    --layout-control-height: 2.375rem;
+
+    /* Shared dashboard type scale (8px rhythm where practical). */
+    --type-page-title: 1.5rem;
+    --type-section-title: 1.125rem;
+    --type-body: 0.875rem;
+    --type-label: 0.75rem;
+    --type-caption: 0.6875rem;
+    --layout-card-radius: 0.625rem;
+    --layout-control-radius: 0.5rem;
+    --sidebar-width: 16rem;
+    --sidebar-width-icon: 4.25rem;
 
     /* ---------- 1. PALETTE (global) ---------- */
     --palette-primary: #2563eb; /* biru: aksi utama, link, chart-1 */

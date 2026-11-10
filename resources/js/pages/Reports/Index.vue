@@ -112,7 +112,6 @@ const blankFinding = (): FindingInput => ({
     description: '',
     audited_unit_id: '',
     handling_unit_id: '',
-    initial_amount: '',
     recommendations: [{ content: '', kind: 'financial', amount: '' }],
 });
 const form = useForm({

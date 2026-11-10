@@ -32,7 +32,6 @@ class ReportController extends Controller
             $prefix.'title' => ['required', 'string', 'max:255'], $prefix.'description' => ['nullable', 'string', 'max:20000'],
             $prefix.'audited_unit_id' => ['required', 'integer', 'exists:organizational_units,id'],
             $prefix.'handling_unit_id' => ['required', 'integer', 'exists:organizational_units,id'],
-            $prefix.'initial_amount' => ['nullable', 'string', 'max:32'],
             $prefix.'recommendations' => ['required', 'array', 'size:1'],
             $prefix.'recommendations.*.id' => ['nullable', 'integer'],
             $prefix.'recommendations.*.content' => ['required', 'string', 'max:20000'],

@@ -43,7 +43,6 @@ const correction = useForm<
     description: props.finding.description ?? '',
     audited_unit_id: props.finding.audited_unit_id,
     handling_unit_id: props.finding.handling_unit_id,
-    initial_amount: props.finding.effective_baseline_amount,
     recommendations: props.finding.recommendations.map((r) => ({
         id: r.id,
         content: r.content,
