@@ -223,6 +223,7 @@ function detailsFor(name: string) {
 </script>
 <template>
     <Page
+        class="platform-compact"
         title="Pengaturan aplikasi"
         description="Perubahan konfigurasi dicatat dalam audit. Pengaturan rahasia tidak ditampilkan kembali."
     >
@@ -471,3 +472,12 @@ function detailsFor(name: string) {
         </section>
     </Page>
 </template>
+
+<style scoped>
+.platform-compact :deep(.settings-tabs) { margin-bottom: 0.875rem; }
+.platform-compact :deep(.settings-tabs > button) { padding-inline: 0.7rem; }
+.platform-compact :deep(.workspace-section-heading) { margin-bottom: 0.75rem; }
+.platform-compact :deep(.sip-tuntas-form-grid) { gap: 0.75rem; }
+.platform-compact :deep(.workspace-save) { margin-top: 1rem; padding-top: 0.875rem; }
+.platform-compact :deep(.settings-smtp-test) { margin-top: 1rem; padding-top: 0.875rem; }
+</style>

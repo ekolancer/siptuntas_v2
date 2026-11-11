@@ -11,6 +11,7 @@ defineProps<{
     backLabel?: string;
     errors?: Record<string, string>;
     hideContext?: boolean;
+    headerSurface?: boolean;
 }>();
 
 const loading = ref(false);
@@ -37,7 +38,8 @@ onUnmounted(() => {
             </div>
             <div
                 class="report-title-row"
-                :style="hideContext ? { paddingTop: 0 } : undefined"
+                :class="{ 'page-heading-card': headerSurface }"
+                :style="hideContext && !headerSurface ? { paddingTop: 0 } : undefined"
             >
                 <div class="report-title-block">
                     <h1>{{ title }}</h1>

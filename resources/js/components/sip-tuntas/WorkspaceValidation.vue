@@ -110,9 +110,9 @@ function update(event: Event) {
 .workspace-validation-notice {
     display: flex;
     align-items: start;
-    gap: 0.75rem;
-    padding: 1rem;
-    margin-bottom: 1.25rem;
+    gap: 0.625rem;
+    padding: 0.75rem 0.875rem;
+    margin-bottom: 1rem;
     border: 1px solid var(--destructive);
     border-radius: 10px;
     background: var(--card);

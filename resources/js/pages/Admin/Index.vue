@@ -67,16 +67,6 @@ const props = defineProps<{
     filters?: Record<string, string>;
     downloadCSV?: string;
 }>();
-const resourceGuides: Record<string, { title: string; description: string }> = {
-    organizations: { title: 'Struktur organisasi', description: 'Unit organisasi menjadi dasar penempatan pegawai dan pembatasan cakupan akses.' },
-    employees: { title: 'Data pegawai sebagai sumber identitas', description: 'Lengkapi identitas dan penempatan pegawai sebelum menautkannya ke akun pengguna.' },
-    trainings: { title: 'Rekam pengembangan kompetensi', description: 'Hubungkan kegiatan diklat dengan pegawai yang mengikuti dan sertifikat pendukungnya.' },
-    users: { title: 'Identitas, role, dan cakupan akses', description: 'Akun terhubung ke pegawai. Role menentukan tindakan yang diizinkan, sedangkan cakupan menentukan data yang dapat diakses.' },
-    roles: { title: 'Permission menentukan kewenangan', description: 'Kelompokkan tindakan ke dalam role sesuai tanggung jawab. Penetapan role kepada akun dikelola melalui Akun pengguna.' },
-    audit_logs: { title: 'Jejak perubahan data', description: 'Gunakan pencarian dan filter untuk menelusuri pelaku, waktu, serta aktivitas yang tercatat.' },
-    system_logs: { title: 'Telusuri kejadian operasional', description: 'Saring catatan untuk memahami kejadian sistem dan informasi yang diperlukan saat pemeriksaan gangguan.' },
-};
-const resourceGuide = computed(() => resourceGuides[props.resource]);
 const resourceNames: Record<string, string> = {
     organizations: 'unit organisasi', employees: 'pegawai', trainings: 'diklat', users: 'akun pengguna', roles: 'role',
 };
@@ -104,16 +94,15 @@ watch(
         permissionModuleFilter.value = filters?.permission_module ?? '';
     },
 );
-const organizationTotal = computed(
-    () => props.records.total ?? props.records.data.length,
-);
-const employeeTotal = computed(
-    () => props.records.total ?? props.records.data.length,
-);
-const trainingTotal = computed(
-    () => props.records.total ?? props.records.data.length,
-);
-const employeeRecords = computed(() => props.records.data);
+const directoryLabels: Record<string, string> = {
+    organizations: 'unit',
+    employees: 'pegawai',
+    roles: 'role',
+    audit_logs: 'aktivitas',
+    system_logs: 'entri log',
+};
+const usesDirectoryTable = computed(() => Boolean(directoryLabels[props.resource]));
+const trainingTotal = computed(() => props.records.total ?? props.records.data.length);
 const trainingRecords = computed(() =>
     [...props.records.data].sort((left, right) => {
         const leftDate = String(left.completed_at ?? '');
@@ -317,8 +306,16 @@ const columns = computed(() =>
         .map((f) => ({ name: f.name, label: f.label }))
         .slice(0, 6),
 );
-const displayColumns = computed(() =>
-    columns.value.length
+const logColumns = [
+    { name: 'id', label: 'ID' },
+    { name: 'time', label: 'Waktu' },
+    { name: 'level', label: 'Level' },
+    { name: 'message', label: 'Pesan' },
+    { name: 'request_id', label: 'ID permintaan' },
+];
+const displayColumns = computed(() => {
+    if (props.resource === 'system_logs') return logColumns;
+    return columns.value.length
         ? columns.value
         : Object.keys(props.records.data[0] ?? {})
               .filter(
@@ -334,8 +331,8 @@ const displayColumns = computed(() =>
               .map((name) => ({
                   name,
                   label: labels[name] ?? name.replaceAll('_', ' '),
-              })),
-);
+              }));
+});
 function display(row: Row, key: string) {
     const value = row[key];
     if (value === null || value === undefined || value === '')
@@ -632,6 +629,7 @@ function handleRecordAction(key: string, row: Row) {
 </script>
 <template>
     <Page
+        class="admin-compact"
         :class="{ 'access-user-page': isUserDirectory }"
         :title="title"
         :description="
@@ -675,86 +673,34 @@ function handleRecordAction(key: string, row: Row) {
                 ><a :href="exportUrl"><Download :size="16" aria-hidden="true" />Ekspor CSV</a></ActionButton
             ></template
         >
-        <aside v-if="resourceGuide" class="workspace-guide" aria-label="Tentang halaman ini">
-            <Info :size="19" aria-hidden="true" />
-            <div><strong>{{ resourceGuide.title }}</strong><p>{{ resourceGuide.description }}</p></div>
-        </aside>
         <section
             class="sip-tuntas-section"
             :class="{
-                'organization-directory': isOrganizationDirectory,
-                'employee-directory': isEmployeeDirectory,
+                'standard-directory': usesDirectoryTable,
                 'training-register': isTrainingRegister,
-                'access-directory': isUserDirectory || isRoleDirectory,
+                'access-directory': isUserDirectory || usesDirectoryTable,
                 'access-directory-users': isUserDirectory,
                 'access-directory-roles': isRoleDirectory,
             }"
         >
-            <div
-                v-if="isOrganizationDirectory"
-                class="organization-directory-heading"
-            >
+            <div v-if="isTrainingRegister" class="admin-custom-heading">
                 <div>
-                    <h2>Susunan unit</h2>
-                    <p>
-                        Unit induk dan turunannya dikelompokkan agar hubungan
-                        antarunit mudah dipindai.
-                    </p>
+                    <h2>Riwayat diklat</h2>
+                    <p>Catatan pelatihan, peserta, dan sertifikat yang tersimpan.</p>
                 </div>
-                <div class="organization-count" aria-live="polite">
-                    <strong>{{
-                        organizationTotal.toLocaleString('id-ID')
-                    }}</strong>
-                    <span>unit terdaftar</span>
-                </div>
-            </div>
-            <div
-                v-if="isEmployeeDirectory || isTrainingRegister"
-                class="admin-custom-heading"
-            >
-                <div>
-                    <h2>
-                        {{
-                            isEmployeeDirectory
-                                ? 'Direktori pegawai'
-                                : 'Riwayat diklat'
-                        }}
-                    </h2>
-                    <p>
-                        {{
-                            isEmployeeDirectory
-                                ? 'Identitas dan penempatan pegawai yang tercatat.'
-                                : 'Catatan pelatihan, peserta, dan sertifikat yang tersimpan.'
-                        }}
-                    </p>
-                </div>
-                <div class="admin-custom-count" aria-live="polite">
-                    <strong>{{
-                        (isEmployeeDirectory
-                            ? employeeTotal
-                            : trainingTotal
-                        ).toLocaleString('id-ID')
-                    }}</strong>
-                    <span>{{
-                        isEmployeeDirectory
-                            ? 'pegawai terdaftar'
-                            : 'catatan diklat'
-                    }}</span>
+                <div class="admin-custom-count">
+                    <strong>{{ trainingTotal.toLocaleString('id-ID') }}</strong>
+                    <span>catatan diklat</span>
                 </div>
             </div>
             <form
-                v-if="!isRoleDirectory"
                 class="sip-tuntas-actions mb-5"
                 :class="{
-                    'audit-toolbar': resource === 'audit_logs',
-                    'organization-search': isOrganizationDirectory,
+                    'standard-directory-toolbar': usesDirectoryTable,
                     'admin-custom-search':
-                        isEmployeeDirectory ||
-                        isTrainingRegister ||
-                        isUserDirectory ||
-                        isRoleDirectory,
+                        isTrainingRegister || isUserDirectory,
                     'access-directory-toolbar':
-                        isUserDirectory || isRoleDirectory,
+                        isUserDirectory || usesDirectoryTable,
                 }"
                 @submit.prevent="
                     router.get(
@@ -933,12 +879,7 @@ function handleRecordAction(key: string, row: Row) {
                     type="submit"
                     class="mt-6"
                     :class="{
-                        'organization-search-submit': isOrganizationDirectory,
-                        'admin-custom-search-submit':
-                            isEmployeeDirectory ||
-                            isTrainingRegister ||
-                            isUserDirectory ||
-                            isRoleDirectory,
+                        'admin-custom-search-submit': usesDirectoryTable || isTrainingRegister,
                     }"
                     >{{
                         isOrganizationDirectory
@@ -955,112 +896,14 @@ function handleRecordAction(key: string, row: Row) {
                     }}</ActionButton
                 >
             </form>
-            <p
-                v-if="isOrganizationDirectory"
-                class="organization-result-range"
-                role="status"
-            >
+            <p class="admin-custom-result-range" role="status">
                 Menampilkan
-                {{ records.from ?? (records.data.length ? 1 : 0) }}-{{
-                    records.to ?? records.data.length
-                }}
-                dari {{ organizationTotal }} unit
-            </p>
-            <p v-if="isOrganizationDirectory || isUserDirectory" class="organization-scroll-hint">
-                Geser tabel untuk melihat kolom lainnya.
-            </p>
-            <p
-                v-if="
-                    isEmployeeDirectory ||
-                    isTrainingRegister ||
-                    isUserDirectory ||
-                    isRoleDirectory
-                "
-                class="admin-custom-result-range"
-                role="status"
-            >
-                Menampilkan
-                {{ records.from ?? (records.data.length ? 1 : 0) }}-{{
-                    records.to ?? records.data.length
-                }}
-                dari
-                {{
-                    isEmployeeDirectory
-                        ? employeeTotal
-                        : isTrainingRegister
-                          ? trainingTotal
-                          : (records.total ?? records.data.length)
-                }}
-                {{
-                    isEmployeeDirectory
-                        ? 'pegawai'
-                        : isTrainingRegister
-                          ? 'catatan'
-                          : isUserDirectory
-                            ? 'akun'
-                            : 'role'
-                }}
+                {{ (records.from ?? (records.data.length ? 1 : 0)).toLocaleString('id-ID') }}–{{ (records.to ?? records.data.length).toLocaleString('id-ID') }}
+                dari {{ (records.total ?? records.data.length).toLocaleString('id-ID') }}
+                {{ directoryLabels[resource] ?? (isUserDirectory ? 'akun' : isTrainingRegister ? 'catatan' : 'data') }}
             </p>
             <div
-                v-if="isEmployeeDirectory"
-                class="employee-roster"
-                aria-label="Daftar pegawai"
-            >
-                <article
-                    v-for="(row, index) in employeeRecords"
-                    :key="row.id"
-                    class="employee-roster-row"
-                >
-                    <div class="employee-roster-index" aria-hidden="true">
-                        {{ String(index + 1).padStart(2, '0') }}
-                    </div>
-                    <div class="employee-roster-identity">
-                        <span class="employee-roster-unit">{{
-                            row.organizational_unit_name ??
-                            'Unit belum ditetapkan'
-                        }}</span>
-                        <h3>{{ display(row, 'name') }}</h3>
-                        <p>{{ display(row, 'position') }}</p>
-                    </div>
-                    <div class="employee-roster-detail">
-                        <span class="roster-label">NIP</span>
-                        <strong class="admin-record-code">{{
-                            display(row, 'employee_number')
-                        }}</strong>
-                    </div>
-                    <div class="employee-roster-detail">
-                        <span class="roster-label">Pangkat / golongan</span>
-                        <strong>{{ display(row, 'grade') }}</strong>
-                    </div>
-                    <span
-                        class="admin-record-status"
-                        :class="
-                            organizationIsActive(row)
-                                ? 'is-active'
-                                : 'is-inactive'
-                        "
-                    >
-                        {{
-                            organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'
-                        }}
-                    </span>
-                    <div class="employee-roster-actions">
-                        <AdminRowActions
-                            :actions="recordActions(row)"
-                            :links="recordLinks(row)"
-                            @select="handleRecordAction($event, row)"
-                        />
-                    </div>
-                </article>
-                <p
-                    v-if="employeeRecords.length === 0"
-                    class="employee-roster-empty"
-                >
-                    {{ employeeEmptyText }}
-                </p>
-            </div>
-            <div
-                v-else-if="isTrainingRegister"
+                v-if="isTrainingRegister"
                 class="training-timeline"
                 aria-label="Linimasa diklat"
             >
@@ -1187,77 +1030,12 @@ function handleRecordAction(key: string, row: Row) {
                     {{ userEmptyText }}
                 </p>
             </div>
-            <div
-                v-else-if="isRoleDirectory && viewMode === 'grid'"
-                class="role-register"
-                :class="{ 'is-grid': viewMode === 'grid' }"
-                aria-label="Daftar role dan permission"
-            >
-                <article
-                    v-for="row in records.data"
-                    :key="row.id"
-                    class="role-register-entry"
-                >
-                    <div class="role-register-code" aria-hidden="true">
-                        {{
-                            String(row.code ?? '-')
-                                .split(/[_-]/)
-                                .map((part) => part.slice(0, 1))
-                                .join('')
-                                .slice(0, 3)
-                                .toLocaleUpperCase('id-ID')
-                        }}
-                    </div>
-                    <div class="role-register-main">
-                        <div class="role-register-title">
-                            <div>
-                                <h3>{{ display(row, 'name') }}</h3>
-                                <code>{{ display(row, 'code') }}</code>
-                            </div>
-                            <span
-                                class="admin-record-status"
-                                :class="
-                                    organizationIsActive(row)
-                                        ? 'is-active'
-                                        : 'is-inactive'
-                                "
-                                >{{
-                                    organizationIsActive(row)
-                                        ? 'Aktif'
-                                        : 'Tidak aktif'
-                                }}</span
-                            >
-                        </div>
-                        <p v-if="row.description">{{ row.description }}</p>
-                        <div class="role-register-permissions">
-                            <strong>{{
-                                Array.isArray(row.permission_ids)
-                                    ? row.permission_ids.length
-                                    : 0
-                            }}</strong>
-                            <span>permission terhubung</span>
-                        </div>
-                    </div>
-                    <div class="role-register-actions">
-                        <AdminRowActions
-                            :actions="recordActions(row)"
-                            :links="recordLinks(row)"
-                            @select="handleRecordAction($event, row)"
-                        />
-                    </div>
-                </article>
-                <p v-if="records.data.length === 0" class="access-empty">
-                    {{ roleEmptyText }}
-                </p>
-            </div>
-            <AuditTrailTable v-if="resource === 'audit_logs'" :records="records.data" :total="records.total" :from="records.from" :to="records.to" />
+            <AuditTrailTable v-if="resource === 'audit_logs'" :records="records.data" />
             <DataTable
                 v-if="
                     resource !== 'audit_logs' &&
-                    !isEmployeeDirectory &&
                     !isTrainingRegister &&
-                    (!(isUserDirectory || isRoleDirectory) ||
-                        viewMode === 'list')
+                    (!isUserDirectory || viewMode === 'list')
                 "
                 :caption="title"
                 :column-count="
@@ -1480,114 +1258,14 @@ function handleRecordAction(key: string, row: Row) {
                     </td>
                     <td>
                         <AdminRowActions
-                            v-if="isOrganizationDirectory || isUserDirectory || isRoleDirectory"
                             :actions="recordActions(row)"
                             :links="recordLinks(row)"
                             @select="handleRecordAction($event, row)"
                         />
-                        <div
-                            v-else
-                            class="sip-tuntas-actions"
-                            :class="{
-                                'organization-row-actions':
-                                    isOrganizationDirectory,
-                                'admin-record-actions':
-                                    isEmployeeDirectory || isTrainingRegister,
-                            }"
-                        >
-                            <ActionButton
-                                variant="secondary"
-                                @click="
-                                    isEmployeeDirectory
-                                        ? openEmployeeDetails(row)
-                                        : isTrainingRegister
-                                          ? openTrainingDetails(row)
-                                          : openDetails(row)
-                                "
-                            >
-                                Detail</ActionButton
-                            ><ActionButton
-                                variant="secondary"
-                                v-if="permissions.update"
-                                @click="openEditor(row)"
-                            >
-                                Ubah</ActionButton
-                            ><ActionButton
-                                variant="secondary"
-                                v-if="
-                                    resource === 'roles' &&
-                                    permissions.rolePermissions
-                                "
-                                @click="openAction('permissions', row)"
-                            >
-                                Permission</ActionButton
-                            ><ActionButton
-                                variant="secondary"
-                                v-if="
-                                    resource === 'users' &&
-                                    permissions.assignAccess
-                                "
-                                @click="openAction('access', row)"
-                            >
-                                Akses</ActionButton
-                            ><ActionButton
-                                variant="secondary"
-                                v-if="
-                                    resource === 'users' &&
-                                    permissions.resetPassword
-                                "
-                                @click="openAction('password', row)"
-                            >
-                                Password</ActionButton
-                            ><ActionButton
-                                variant="secondary"
-                                v-if="
-                                    resource === 'users' &&
-                                    permissions.resetTotp
-                                "
-                                @click="openAction('totp', row)"
-                            >
-                                Reset TOTP</ActionButton
-                            ><ActionButton
-                                variant="danger"
-                                v-if="permissions.archive"
-                                @click="openAction('archive', row)"
-                            >
-                                Arsipkan</ActionButton
-                            ><ActionButton v-if="permissions.delete" variant="danger" @click="openAction('delete', row)">Hapus permanen</ActionButton><a
-                                v-if="
-                                    row.file_asset_id ||
-                                    row.photo_asset_id ||
-                                    row.certificate_asset_id
-                                "
-                                class="sip-tuntas-link"
-                                :href="
-                                    '/berkas/' +
-                                    String(
-                                        row.photo_public_id ??
-                                            row.file_asset_id ??
-                                            row.photo_asset_id ??
-                                            row.certificate_asset_id,
-                                    )
-                                "
-                                >{{
-                                    isEmployeeDirectory
-                                        ? 'Foto'
-                                        : isTrainingRegister
-                                          ? 'Sertifikat'
-                                          : 'Lampiran'
-                                }}</a
-                            ><a
-                                v-if="row.download_url"
-                                class="sip-tuntas-link"
-                                :href="String(row.download_url)"
-                                >Unduh</a
-                            >
-                        </div>
                     </td>
                 </tr>
             </DataTable>
-            <Pagination :links="records.links" />
+            <Pagination :links="records.links" :compact="usesDirectoryTable" />
         </section>
         <ModalDialog
             ref="editor"
@@ -2035,12 +1713,11 @@ function handleRecordAction(key: string, row: Row) {
 </template>
 
 <style scoped>
-.audit-toolbar { display: grid; grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(140px, 1fr)) auto; align-items: end; gap: 1rem; }
 .audit-advanced-filters { grid-column: 1 / -1; grid-row: 2; padding: 0.9rem 0 0; border-top: 1px solid var(--border); }
 .audit-advanced-filters summary { cursor: pointer; font-size: 0.75rem; color: var(--muted-foreground); }
 .audit-advanced-filters > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
-@media (max-width: 1199px) { .audit-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .audit-advanced-filters { grid-row: auto; } .audit-advanced-filters > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 639px) { .audit-toolbar, .audit-advanced-filters > div { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1199px) { .audit-advanced-filters { grid-row: auto; } .audit-advanced-filters > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .audit-advanced-filters > div { grid-template-columns: minmax(0, 1fr); } }
 
 .record-detail-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
 .record-detail-facts > div { min-width: 0; padding: 1rem 0; border-bottom: 1px solid var(--border); }
@@ -2059,13 +1736,13 @@ function handleRecordAction(key: string, row: Row) {
 .account-detail-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 2rem; align-items: start; }
 .account-detail-identity { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 1.4rem; border: 1px solid var(--border); border-radius: 14px; background: var(--muted); }
 .account-detail-monogram { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 1.3rem; border: 1px solid var(--border-accent); border-radius: 20px; background: var(--accent); color: var(--accent-foreground); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.05em; }
-.account-detail-identity h3 { margin: 0; font-size: 1.35rem; font-weight: 730; line-height: 1.3; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.account-detail-identity h3 { margin: 0; font-size: var(--type-page-title); font-weight: 730; line-height: 1.3; letter-spacing: -0.035em; overflow-wrap: anywhere; }
 .account-detail-username { margin-top: 0.35rem; font-size: 0.8rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .account-detail-identity > .organization-status { margin-top: 1rem; }
 .account-detail-created { display: flex; align-items: start; gap: 0.6rem; width: 100%; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted-foreground); }
 .account-detail-created > svg { flex-shrink: 0; margin-top: 0.15rem; }
 .account-detail-created > div { display: grid; gap: 0.25rem; }
-.account-detail-created span { font-size: 0.7rem; }
+.account-detail-created span { font-size: 0.75rem; }
 .account-detail-created time { color: var(--foreground); font-size: 0.75rem; line-height: 1.65; }
 .account-detail-information { min-width: 0; padding-top: 0.25rem; }
 .account-detail-section + .account-detail-section { margin-top: 2rem; }
@@ -2101,7 +1778,7 @@ function handleRecordAction(key: string, row: Row) {
 .admin-action-audit { margin-top: 1.5rem; }
 .admin-action-context { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--border); border-radius: 12px; background: var(--muted); }
 .admin-action-context > div { display: grid; gap: 0.15rem; min-width: 0; }
-.admin-context-label { font-size: 0.72rem; color: var(--muted-foreground); }
+.admin-context-label { font-size: 0.75rem; color: var(--muted-foreground); }
 .admin-action-context strong { font-size: 1rem; font-weight: 700; }
 .admin-action-context > div > span:last-child:not(.admin-context-label) { font-size: 0.8rem; color: var(--muted-foreground); }
 .admin-action-impact { display: flex; align-items: start; gap: 0.7rem; padding: 1rem 0; margin-bottom: 1.1rem; }
@@ -2125,7 +1802,7 @@ function handleRecordAction(key: string, row: Row) {
 .admin-permission-group > summary { display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; background: var(--muted); list-style: none; cursor: pointer; }
 .admin-permission-group > summary::-webkit-details-marker { display: none; }
 .admin-permission-group > summary > span { flex: 1; font-weight: 650; font-size: 0.82rem; text-transform: capitalize; }
-.admin-permission-group > summary > small { font-size: 0.7rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.admin-permission-group > summary > small { font-size: 0.75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .admin-permission-group[open] > summary { border-bottom: 1px solid var(--border); }
 .admin-permission-group[open] > summary > svg { transform: rotate(180deg); }
 .admin-permission-options { padding: 0.35rem 1rem; }
@@ -2136,7 +1813,7 @@ function handleRecordAction(key: string, row: Row) {
 .admin-permission-options small { margin-top: 0.2rem; font-size: 0.75rem; font-weight: 400; line-height: 1.5; }
 .admin-permission-empty { padding: 1.5rem; border: 1px dashed var(--input); border-radius: 10px; color: var(--muted-foreground); text-align: center; }
 .admin-dialog-footer { position: sticky; bottom: -1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.8rem; margin: 1.75rem -1.75rem -1.5rem; padding: 1rem 1.75rem; border-top: 1px solid var(--border); background: var(--card); }
-.admin-dialog-footer > p { font-size: 0.72rem; color: var(--muted-foreground); }
+.admin-dialog-footer > p { font-size: 0.75rem; color: var(--muted-foreground); }
 .admin-dialog-footer > .sip-tuntas-actions { margin-left: auto; }
 @media (max-width: 767px) {
     .admin-dialog-footer { bottom: -1.25rem; margin-inline: -1.25rem; margin-bottom: -1.25rem; padding: 1rem 1.25rem; }
@@ -2146,157 +1823,30 @@ function handleRecordAction(key: string, row: Row) {
     .admin-permission-group > summary { padding: 0.8rem; gap: 0.5rem; }
     .admin-permission-options { padding-inline: 0.8rem; }
 }
-.organization-directory {
-    overflow: hidden;
-    padding: 0;
-    border-radius: 1rem;
-    box-shadow: 0 10px 28px var(--shadow-soft);
-}
 
-.organization-directory-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding: 1.4rem 1.5rem;
-    border-bottom: 1px solid var(--border);
-}
 
-.organization-directory-heading h2 {
-    margin: 0;
-    color: var(--foreground);
-    font-size: 1.05rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-}
 
-.organization-directory-heading p {
-    max-width: 54ch;
-    margin: 0.35rem 0 0;
-    color: var(--muted-foreground);
-    font-size: 0.875rem;
-    line-height: 1.5;
-}
 
-.organization-count {
-    flex: 0 0 auto;
-    min-width: 6.5rem;
-    text-align: right;
-}
 
-.organization-count strong,
-.organization-count span {
-    display: block;
-}
 
-.organization-count strong {
-    color: var(--foreground);
-    font-size: 1.5rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.1;
-}
 
-.organization-count span {
-    margin-top: 0.25rem;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-}
 
-.organization-search {
-    align-items: flex-end;
-    margin: 0;
-    padding: 1.25rem 1.5rem 0.75rem;
-}
 
-.organization-search-submit {
-    margin-top: 0 !important;
-}
 
-.organization-result-range {
-    margin: 0;
-    padding: 0 1.5rem 0.75rem;
-    color: var(--muted-foreground);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-}
 
-.organization-scroll-hint {
-    display: none;
-    margin: 0;
-    padding: 0 1.25rem 0.75rem;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-}
 
-.organization-directory :deep(.sip-tuntas-table-wrap) {
-    overflow-x: auto;
-    border: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-    scrollbar-color: var(--input) transparent;
-    scrollbar-width: thin;
-}
 
-.organization-directory :deep(.sip-tuntas-table) {
-    min-width: 70rem;
-    border-collapse: separate;
-    border-spacing: 0;
-}
 
-.organization-directory :deep(.sip-tuntas-table th) {
-    background: var(--surface-subtle);
-    color: var(--muted-foreground);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.035em;
-    text-transform: uppercase;
-}
 
-.organization-directory :deep(.sip-tuntas-table th),
-.organization-directory :deep(.sip-tuntas-table td) {
-    padding: 0.95rem 1rem;
-}
 
-.organization-directory :deep(.sip-tuntas-table td) {
-    color: var(--foreground);
-    vertical-align: middle;
-}
 
-.organization-directory :deep(.sip-tuntas-table tbody tr:not(:last-child) td) {
-    border-bottom-color: var(--border-subtle);
-}
 
-.organization-directory :deep(.sip-tuntas-table tbody tr:hover td) {
-    background: var(--surface-subtle);
-}
 
-.organization-directory :deep(.sip-tuntas-table tbody tr td) {
-    transition: background-color 150ms ease;
-}
 
-.organization-directory :deep(.sip-tuntas-table th:first-child),
-.organization-directory :deep(.sip-tuntas-table td:first-child) {
-    padding-left: 1.5rem;
-}
 
-.organization-directory :deep(.sip-tuntas-table th:last-child),
-.organization-directory :deep(.sip-tuntas-table td:last-child) {
-    padding-right: 1.5rem;
-}
 
-.organization-directory :deep(.sip-tuntas-table th:nth-child(1)) {
-    min-width: 17rem;
-}
 
-.organization-directory :deep(.sip-tuntas-table th:nth-child(2)) {
-    min-width: 9rem;
-}
 
-.organization-directory :deep(.sip-tuntas-table th:nth-child(3)) {
-    min-width: 15rem;
-}
 
 .organization-unit-name {
     display: flex;
@@ -2370,22 +1920,9 @@ function handleRecordAction(key: string, row: Row) {
     white-space: nowrap;
 }
 
-.organization-directory :deep(.sip-tuntas-empty) {
-    padding: 3rem 1.25rem;
-    line-height: 1.6;
-}
 
-.organization-directory :deep(.sip-tuntas-pagination) {
-    margin: 0;
-    padding: 1rem 1.5rem 1.25rem;
-    border-top: 1px solid var(--border);
-}
 
-.dark .organization-directory {
-    box-shadow: 0 12px 30px var(--shadow-medium);
-}
 
-.employee-directory,
 .training-register {
     overflow: hidden;
     padding: 0;
@@ -2405,7 +1942,7 @@ function handleRecordAction(key: string, row: Row) {
 .admin-custom-heading h2 {
     margin: 0;
     color: var(--foreground);
-    font-size: 1.05rem;
+    font-size: var(--type-section-title);
     font-weight: 700;
     letter-spacing: -0.02em;
 }
@@ -2462,15 +1999,7 @@ function handleRecordAction(key: string, row: Row) {
     font-variant-numeric: tabular-nums;
 }
 
-.admin-custom-scroll-hint {
-    display: none;
-    margin: 0;
-    padding: 0 1.25rem 0.75rem;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-}
 
-.employee-directory :deep(.sip-tuntas-table-wrap),
 .training-register :deep(.sip-tuntas-table-wrap) {
     overflow-x: auto;
     border: 0;
@@ -2480,63 +2009,47 @@ function handleRecordAction(key: string, row: Row) {
     scrollbar-width: thin;
 }
 
-.employee-directory :deep(.sip-tuntas-table),
 .training-register :deep(.sip-tuntas-table) {
     min-width: 70rem;
     border-collapse: separate;
     border-spacing: 0;
 }
 
-.employee-directory :deep(.sip-tuntas-table th),
 .training-register :deep(.sip-tuntas-table th) {
     background: var(--surface-subtle);
     color: var(--muted-foreground);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.035em;
     text-transform: uppercase;
 }
 
-.employee-directory :deep(.sip-tuntas-table th),
-.employee-directory :deep(.sip-tuntas-table td),
 .training-register :deep(.sip-tuntas-table th),
 .training-register :deep(.sip-tuntas-table td) {
     padding: 0.95rem 1rem;
 }
 
-.employee-directory :deep(.sip-tuntas-table td),
 .training-register :deep(.sip-tuntas-table td) {
     color: var(--foreground);
     vertical-align: middle;
     transition: background-color 150ms ease;
 }
 
-.employee-directory :deep(.sip-tuntas-table tbody tr:hover td),
 .training-register :deep(.sip-tuntas-table tbody tr:hover td) {
     background: var(--surface-subtle);
 }
 
-.employee-directory :deep(.sip-tuntas-table th:first-child),
-.employee-directory :deep(.sip-tuntas-table td:first-child),
 .training-register :deep(.sip-tuntas-table th:first-child),
 .training-register :deep(.sip-tuntas-table td:first-child) {
     padding-left: 1.5rem;
 }
 
-.employee-directory :deep(.sip-tuntas-table th:last-child),
-.employee-directory :deep(.sip-tuntas-table td:last-child),
 .training-register :deep(.sip-tuntas-table th:last-child),
 .training-register :deep(.sip-tuntas-table td:last-child) {
     padding-right: 1.5rem;
 }
 
-.employee-directory :deep(.sip-tuntas-table th:nth-child(1)) {
-    min-width: 18rem;
-}
 
-.employee-directory :deep(.sip-tuntas-table th:nth-child(2)) {
-    min-width: 17rem;
-}
 
 .training-register :deep(.sip-tuntas-table th:nth-child(1)) {
     min-width: 19rem;
@@ -2601,92 +2114,34 @@ function handleRecordAction(key: string, row: Row) {
     color: var(--muted-foreground);
 }
 
-.admin-record-actions {
-    flex-wrap: nowrap;
-    gap: 0.35rem;
-}
 
-.admin-record-actions :deep(.sip-tuntas-button) {
-    min-height: 2.75rem;
-    padding: 0.45rem 0.65rem;
-    font-size: 0.8125rem;
-    white-space: nowrap;
-}
 
-.employee-directory :deep(.sip-tuntas-empty),
 .training-register :deep(.sip-tuntas-empty) {
     padding: 3rem 1.25rem;
     line-height: 1.6;
 }
 
-.employee-directory :deep(.sip-tuntas-pagination),
 .training-register :deep(.sip-tuntas-pagination) {
     margin: 0;
     padding: 1rem 1.5rem 1.25rem;
     border-top: 1px solid var(--border);
 }
 
-.dark .employee-directory,
 .dark .training-register {
     box-shadow: 0 12px 30px var(--shadow-medium);
 }
 
-.employee-roster {
-    margin: 0 1.5rem 1.25rem;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 0.9rem;
-    background: var(--card);
-}
 
-.employee-roster-row {
-    display: grid;
-    grid-template-columns:
-        2.5rem minmax(13rem, 1.6fr) minmax(8rem, 0.8fr)
-        minmax(8rem, 0.8fr) auto minmax(10rem, auto);
-    align-items: center;
-    gap: 1.1rem;
-    min-height: 6.6rem;
-    padding: 1rem 1.2rem;
-    border-bottom: 1px solid var(--border);
-    transition:
-        background-color 160ms ease,
-        transform 160ms ease;
-}
 
-.employee-roster-row:last-child {
-    border-bottom: 0;
-}
-.employee-roster-row:hover {
-    background: var(--surface-subtle);
-}
-.employee-roster-index {
-    align-self: start;
-    padding-top: 0.25rem;
-    color: var(--muted-foreground);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-}
-.employee-roster-identity {
-    min-width: 0;
-}
 .training-entry-year,
 .roster-label {
     display: block;
     color: var(--muted-foreground);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.07em;
     text-transform: uppercase;
 }
-.employee-roster-unit {
-    display: block;
-    color: var(--muted-foreground);
-    font-size: 0.8rem;
-    font-weight: 550;
-    line-height: 1.4;
-}
-.employee-roster-identity h3,
 .training-entry-main h3 {
     margin: 0.3rem 0 0;
     color: var(--foreground);
@@ -2695,38 +2150,12 @@ function handleRecordAction(key: string, row: Row) {
     letter-spacing: -0.025em;
     line-height: 1.35;
 }
-.employee-roster-identity p {
-    margin: 0.2rem 0 0;
-    color: var(--muted-foreground);
-    font-size: 0.82rem;
-}
-.employee-roster-detail {
-    min-width: 0;
-}
-.employee-roster-detail strong {
-    display: block;
-    overflow-wrap: anywhere;
-    margin-top: 0.35rem;
-    color: var(--foreground);
-    font-size: 0.84rem;
-    font-weight: 600;
-}
-.employee-roster-detail .admin-record-code {
-    color: var(--foreground);
-}
-.employee-roster-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-}
-.employee-roster-actions :deep(.sip-tuntas-button),
 .training-entry-actions :deep(.sip-tuntas-button) {
     min-height: 2.75rem;
     padding: 0.45rem 0.75rem;
     font-size: 0.8125rem;
     white-space: nowrap;
 }
-.employee-roster-empty,
 .training-timeline-empty {
     padding: 2.75rem 1.25rem;
     color: var(--muted-foreground);
@@ -2790,7 +2219,7 @@ function handleRecordAction(key: string, row: Row) {
 .training-entry-date span {
     margin-top: 0.35rem;
     color: var(--muted-foreground);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     white-space: nowrap;
 }
 .training-entry-main {
@@ -2822,39 +2251,10 @@ function handleRecordAction(key: string, row: Row) {
     justify-content: flex-end;
 }
 
-.dark .employee-roster,
 .dark .training-timeline {
     background: var(--card);
 }
-.dark .employee-roster-row:hover {
-    background: var(--surface-subtle);
-}
 
-:global(.access-user-page .sip-tuntas-heading) {
-    align-items: center;
-    gap: 1.25rem;
-    margin-bottom: 1.25rem;
-    padding: 1.2rem 1.45rem;
-    border: 1px solid var(--border);
-    border-radius: 1rem;
-    background: var(--card);
-    box-shadow: 0 8px 24px var(--shadow-soft);
-}
-:global(.access-user-page .sip-tuntas-heading h1) {
-    margin-bottom: 0.35rem;
-    font-size: clamp(1.7rem, 2.2vw, 2.1rem);
-    letter-spacing: -0.035em;
-}
-:global(.access-user-page .sip-tuntas-heading .sip-tuntas-muted) {
-    max-width: 42rem;
-    line-height: 1.55;
-}
-:global(.access-user-page .sip-tuntas-heading > .sip-tuntas-actions) {
-    flex: 0 0 auto;
-}
-:global(.dark .access-user-page .sip-tuntas-heading) {
-    box-shadow: 0 10px 28px var(--shadow-medium);
-}
 .access-directory {
     overflow: hidden;
     padding: 0;
@@ -2980,7 +2380,7 @@ function handleRecordAction(key: string, row: Row) {
 .access-user-page :deep(.access-user-detail-grid dt) {
     margin-bottom: 0.35rem;
     color: var(--muted-foreground);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 650;
 }
 .access-user-page :deep(.access-user-detail-grid dd) {
@@ -3002,7 +2402,7 @@ function handleRecordAction(key: string, row: Row) {
     background: var(--surface-subtle);
 }
 .access-directory-toolbar > .min-w-0 { min-width: 0; }
-.access-directory-toolbar :deep(.sip-tuntas-label) { margin-bottom: 0.3rem; font-size: 0.72rem; }
+.access-directory-toolbar :deep(.sip-tuntas-label) { margin-bottom: 0.3rem; font-size: 0.75rem; }
 .access-directory-toolbar :deep(.sip-tuntas-input),
 .access-directory-toolbar :deep(.sip-tuntas-select) { min-height: 2.75rem; background-color: var(--card); }
 .access-directory-toolbar .access-filter-select { min-width: 0; }
@@ -3075,7 +2475,7 @@ function handleRecordAction(key: string, row: Row) {
     padding: 0.75rem 0.9rem;
     background: var(--surface-subtle);
     color: var(--muted-foreground);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.045em;
     text-align: left;
@@ -3087,39 +2487,39 @@ function handleRecordAction(key: string, row: Row) {
 .access-directory :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) { background: var(--surface-subtle); }
 .access-directory :deep(.sip-tuntas-table td:last-child),
 .access-directory :deep(.sip-tuntas-table th:last-child) { width: 8.5rem; text-align: right; }
-.access-directory-users :deep(.sip-tuntas-table-wrap) {
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table-wrap) {
     margin: 0;
     border: 0;
     border-top: 1px solid var(--border);
     border-radius: 0;
 }
-.access-directory-users :deep(.sip-tuntas-table th) {
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table th) {
     background: var(--surface-subtle);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     letter-spacing: 0.035em;
 }
-.access-directory-users :deep(.sip-tuntas-table th),
-.access-directory-users :deep(.sip-tuntas-table td) {
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table th),
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table td) {
     padding: 0.95rem 1rem;
 }
-.access-directory-users :deep(.sip-tuntas-table td) {
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table td) {
     font-size: 0.875rem;
 }
-.access-directory-users :deep(.sip-tuntas-table th:first-child),
-.access-directory-users :deep(.sip-tuntas-table td:first-child) {
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table th:first-child),
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table td:first-child) {
     padding-left: 1.5rem;
 }
-.access-directory-users :deep(.sip-tuntas-table th:last-child),
-.access-directory-users :deep(.sip-tuntas-table td:last-child) {
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table th:last-child),
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table td:last-child) {
     padding-right: 1.5rem;
 }
-.access-directory-users :deep(.sip-tuntas-table tbody tr:not(:last-child) td) {
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table tbody tr:not(:last-child) td) {
     border-bottom-color: var(--border-subtle);
 }
-.access-directory-users :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) {
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) {
     background: var(--surface-subtle);
 }
-.access-directory-users :deep(.sip-tuntas-table tbody tr td) {
+:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table tbody tr td) {
     transition: background-color 150ms ease;
 }
 .access-table-person { display: flex; min-width: 13rem; align-items: center; gap: 0.7rem; }
@@ -3129,19 +2529,17 @@ function handleRecordAction(key: string, row: Row) {
 .access-table-role strong,
 .access-table-primary { color: var(--foreground); font-weight: 680; }
 .access-table-person small,
-.access-table-role small { color: var(--muted-foreground); font-size: 0.74rem; }
+.access-table-role small { color: var(--muted-foreground); font-size: 0.75rem; }
 .access-table-permission-count { display: inline-grid; min-width: 1.75rem; min-height: 1.75rem; place-items: center; margin-right: 0.25rem; border-radius: 0.45rem; background: var(--surface-selected); color: var(--link); font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-.user-access-list,
-.role-register {
+.user-access-list {
     margin: 0 1.5rem 1.25rem;
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 0.85rem;
     background: var(--card);
 }
-.user-access-list.is-grid,
-.role-register.is-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; overflow: visible; border: 0; background: transparent; }
+.user-access-list.is-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; overflow: visible; border: 0; background: transparent; }
 .user-access-list.is-grid {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     gap: 1rem;
@@ -3195,13 +2593,6 @@ function handleRecordAction(key: string, row: Row) {
     font-size: 0.78rem;
 }
 .user-access-list.is-grid > .access-empty { grid-column: 1 / -1; }
-.role-register.is-grid .role-register-main { width: 100%; }
-.role-register-entry:last-of-type {
-    border-bottom: 0;
-}
-.role-register-entry:hover {
-    background: var(--surface-subtle);
-}
 .user-access-identity {
     display: flex;
     min-width: 0;
@@ -3224,8 +2615,7 @@ function handleRecordAction(key: string, row: Row) {
 .user-access-name {
     min-width: 0;
 }
-.user-access-name h3,
-.role-register-title h3 {
+.user-access-name h3 {
     overflow-wrap: anywhere;
     margin: 0;
     color: var(--foreground);
@@ -3257,81 +2647,10 @@ function handleRecordAction(key: string, row: Row) {
     display: block;
     margin-top: 0.2rem;
     color: var(--muted-foreground);
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     line-height: 1.4;
 }
-.role-register-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-}
-.role-register-actions :deep(.sip-tuntas-button) {
-    min-height: 2.65rem;
-    padding: 0.4rem 0.62rem;
-    font-size: 0.78rem;
-    white-space: nowrap;
-}
 
-.role-register-entry {
-    display: grid;
-    grid-template-columns: 3.1rem minmax(14rem, 1fr) auto;
-    align-items: center;
-    gap: 1.1rem;
-    padding: 1.2rem 1.15rem;
-    border-bottom: 1px solid var(--border);
-    transition: background-color 150ms ease;
-}
-.role-register-code {
-    display: grid;
-    width: 3rem;
-    height: 3rem;
-    place-items: center;
-    border: 1px solid var(--border);
-    border-radius: 0.8rem;
-    background: var(--muted);
-    color: var(--link);
-    font-size: 0.8rem;
-    font-weight: 750;
-    letter-spacing: 0.04em;
-}
-.role-register-main {
-    min-width: 0;
-}
-.role-register-title {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.8rem;
-}
-.role-register-title code {
-    display: block;
-    margin-top: 0.2rem;
-    color: var(--muted-foreground);
-    font-family: inherit;
-    font-size: 0.72rem;
-}
-.role-register-main > p {
-    max-width: 65ch;
-    margin: 0.5rem 0 0;
-    color: var(--muted-foreground);
-    font-size: 0.82rem;
-    line-height: 1.5;
-}
-.role-register-permissions {
-    display: flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    margin-top: 0.7rem;
-    color: var(--muted-foreground);
-    font-size: 0.74rem;
-}
-.role-register-permissions strong {
-    color: var(--foreground);
-    font-size: 0.95rem;
-    font-variant-numeric: tabular-nums;
-}
 .access-empty {
     margin: 0;
     padding: 3rem 1.25rem;
@@ -3369,6 +2688,16 @@ function handleRecordAction(key: string, row: Row) {
     line-height: 1.35;
 }
 
+/* Keep directory content visible without shrinking interactive controls. */
+.admin-custom-heading { padding: 1.1rem 1.25rem 0.9rem; }
+.admin-custom-search { padding: 0.9rem 1.25rem 0.625rem; }
+.access-directory-toolbar { padding: 0.8rem 1rem; gap: 0.75rem; }
+.access-directory :deep(.sip-tuntas-table th) { padding: 0.65rem 0.75rem; }
+.access-directory :deep(.sip-tuntas-table td) { padding: 0.6rem 0.75rem; }
+.training-timeline { margin: 0 1.25rem 1rem; }
+.training-entry { gap: 1rem; padding-block: 0.85rem; }
+.user-access-card { padding: 0.9rem; }
+
 @media (min-width: 48rem) and (max-width: 72rem) {
     .access-directory-toolbar {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3379,17 +2708,6 @@ function handleRecordAction(key: string, row: Row) {
 }
 
 @media (max-width: 47.999rem) {
-    :global(.access-user-page .sip-tuntas-heading) {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 1rem;
-        padding: 1.05rem;
-    }
-    :global(.access-user-page .sip-tuntas-heading > div:first-child) { width: 100%; }
-    :global(.access-user-page .sip-tuntas-heading > .sip-tuntas-actions),
-    :global(.access-user-page .sip-tuntas-heading > .sip-tuntas-actions .sip-tuntas-button) {
-        width: 100%;
-    }
     .access-user-page :deep(.sip-tuntas-dialog.access-user-dialog) {
         width: calc(100vw - 1rem);
         max-height: calc(100dvh - 1rem);
@@ -3416,44 +2734,14 @@ function handleRecordAction(key: string, row: Row) {
     .access-user-page :deep(.access-user-dialog-form .sip-tuntas-actions .sip-tuntas-button) {
         width: 100%;
     }
-    .organization-directory-heading {
-        align-items: flex-start;
-        padding: 1.1rem 1.1rem 1rem;
-    }
 
-    .organization-count {
-        min-width: 4.5rem;
-    }
 
-    .organization-count strong {
-        font-size: 1.25rem;
-    }
 
-    .organization-search {
-        align-items: stretch;
-        padding: 1rem 1.1rem 0.75rem;
-    }
 
-    .organization-search-submit {
-        width: 100%;
-        margin-top: 0 !important;
-    }
 
-    .organization-result-range {
-        padding-inline: 1.1rem;
-    }
 
-    .organization-scroll-hint {
-        display: block;
-    }
 
-    .organization-directory :deep(.sip-tuntas-table) {
-        min-width: 66rem;
-    }
 
-    .organization-directory :deep(.sip-tuntas-pagination) {
-        padding-inline: 1.1rem;
-    }
 
     .admin-custom-heading {
         align-items: flex-start;
@@ -3492,70 +2780,16 @@ function handleRecordAction(key: string, row: Row) {
     .access-directory-roles :deep(.sip-tuntas-table-wrap) { margin-inline: 0.75rem; }
     .access-directory-roles .admin-custom-result-range { padding-inline: 1.65rem; }
     .access-directory :deep(.sip-tuntas-pagination) { padding-inline: 0.75rem; }
-    .user-access-list,
-    .role-register {
+    .user-access-list {
         margin-inline: 1rem;
     }
-    .user-access-list.is-grid,
-    .role-register.is-grid { grid-template-columns: minmax(0, 1fr); }
+    .user-access-list.is-grid { grid-template-columns: minmax(0, 1fr); }
     .user-access-card-details { grid-template-columns: minmax(0, 1fr); gap: 0.85rem; }
-    .role-register-entry {
-        grid-template-columns: 2.5rem minmax(0, 1fr);
-        gap: 0.8rem;
-        padding: 1rem 0.85rem;
-    }
-    .role-register-code {
-        width: 2.45rem;
-        height: 2.45rem;
-        font-size: 0.72rem;
-    }
-    .role-register-main {
-        grid-column: 2;
-    }
-    .role-register-actions {
-        grid-column: 2;
-        justify-content: flex-start;
-    }
-    .role-register-title {
-        align-items: flex-start;
-    }
-    .role-register-title .admin-record-status {
-        flex: 0 0 auto;
-    }
 
     .admin-custom-result-range {
         padding-inline: 1.1rem;
     }
 
-    .employee-roster {
-        margin-inline: 1.1rem;
-    }
-    .employee-roster-row {
-        grid-template-columns: 1.75rem minmax(0, 1fr) auto;
-        gap: 0.7rem;
-        padding: 1rem 0.8rem;
-    }
-    .employee-roster-index {
-        grid-row: span 3;
-    }
-    .employee-roster-identity {
-        grid-column: 2 / 4;
-    }
-    .employee-roster-detail {
-        grid-column: 2;
-    }
-    .employee-roster-detail:nth-of-type(4) {
-        grid-column: 3;
-    }
-    .employee-roster-row > .admin-record-status {
-        grid-column: 2;
-        justify-self: start;
-    }
-    .employee-roster-actions {
-        grid-column: 2 / 4;
-        justify-content: flex-start;
-        flex-wrap: wrap;
-    }
     .training-timeline {
         margin-inline: 1rem;
         padding-left: 0.55rem;
@@ -3591,17 +2825,44 @@ function handleRecordAction(key: string, row: Row) {
         padding-left: 1rem;
     }
 
-    .employee-directory :deep(.sip-tuntas-pagination),
     .training-register :deep(.sip-tuntas-pagination) {
         padding-inline: 1.1rem;
     }
 }
 
+.standard-directory .standard-directory-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+}
+.standard-directory-toolbar > :deep(.sip-tuntas-field) {
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+.standard-directory-toolbar > :deep(.sip-tuntas-field:first-child) {
+    flex-basis: 15rem;
+}
+.standard-directory-toolbar > :deep(.sip-tuntas-button) {
+    margin-top: 0;
+    min-height: 2.75rem;
+}
+.standard-directory-toolbar .audit-advanced-filters {
+    order: 1;
+    flex: 1 0 100%;
+}
+.standard-directory :deep(.sip-tuntas-table) {
+    min-width: 48rem;
+}
+.standard-directory :deep(.sip-tuntas-table-wrap) {
+    margin: 0;
+}
+.standard-directory .admin-custom-result-range {
+    padding-inline: 1.5rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .user-access-card { transition: none; }
     .user-access-card:hover { transform: none; }
-    .organization-directory :deep(.sip-tuntas-table tbody tr),
-    .employee-directory :deep(.sip-tuntas-table tbody tr),
     .training-register :deep(.sip-tuntas-table tbody tr) {
         transition: none;
     }

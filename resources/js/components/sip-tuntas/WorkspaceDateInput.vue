@@ -358,7 +358,7 @@ function onEnter(event: KeyboardEvent) {
     gap: 0.25rem;
 }
 .workspace-calendar-selection span {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     color: var(--muted-foreground);
 }
 .workspace-calendar-selection strong {
@@ -375,7 +375,7 @@ function onEnter(event: KeyboardEvent) {
     display: grid;
     gap: 0.35rem;
     min-width: 0;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     color: var(--muted-foreground);
 }
 .workspace-calendar button:focus-visible {
@@ -446,7 +446,7 @@ function onEnter(event: KeyboardEvent) {
 }
 .workspace-calendar-days > span {
     text-align: center;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     color: var(--muted-foreground);
 }
 .workspace-calendar-days button {

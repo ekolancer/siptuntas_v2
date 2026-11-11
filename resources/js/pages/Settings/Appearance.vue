@@ -19,9 +19,10 @@ defineOptions({
 <template>
     <Head title="Tampilan" />
 
-    <div class="space-y-6">
+    <div class="appearance-compact space-y-4">
         <Heading
             variant="small"
+            surface
             title="Tampilan ruang kerja"
             description="Aplikasi menggunakan mode terang untuk seluruh pengguna."
         />

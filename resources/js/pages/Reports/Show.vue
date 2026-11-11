@@ -132,6 +132,7 @@ function submitAction() {
 <template>
     <ReportPage
         :title="report.title"
+        header-surface
         :reference="
             report.source +
             ' / ' +
@@ -665,8 +666,8 @@ function submitAction() {
     flex-wrap: wrap;
     align-items: start;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
 }
 .report-panel-heading h2 {
     margin-bottom: 0.375rem;
@@ -680,8 +681,8 @@ function submitAction() {
         minmax(5rem, 0.6fr) minmax(0, 1.4fr) minmax(0, 1fr)
         minmax(0, 1.2fr);
     border-top: 1px solid var(--border-subtle);
-    padding-top: 1.5rem;
-    gap: 1.5rem;
+    padding-top: 1rem;
+    gap: 1rem;
 }
 .report-identity-data > div {
     min-width: 0;
@@ -690,7 +691,7 @@ function submitAction() {
 .report-financial-data dt {
     color: var(--muted-foreground);
     font-size: 0.75rem;
-    margin-bottom: 0.625rem;
+    margin-bottom: 0.375rem;
 }
 .report-identity-data dd {
     font-size: 0.9375rem;
@@ -717,7 +718,7 @@ function submitAction() {
 }
 .report-financial-data > div {
     min-width: 0;
-    padding: 1.5rem;
+    padding: 1rem;
 }
 .report-financial-data > div + div {
     border-left: 1px solid var(--border-subtle);
@@ -738,7 +739,7 @@ function submitAction() {
     letter-spacing: normal;
     line-height: 1.5;
     display: block;
-    margin-top: 0.875rem;
+    margin-top: 0.625rem;
     font-size: 0.75rem;
     color: var(--muted-foreground);
 }
@@ -749,10 +750,10 @@ function submitAction() {
 }
 .report-followup .report-findings-list {
     display: grid;
-    gap: 1rem;
+    gap: 0.75rem;
 }
 .report-followup .report-finding-record {
-    padding: 1.25rem;
+    padding: 1rem;
     border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
     transition: border-color 150ms;
@@ -790,8 +791,8 @@ function submitAction() {
     color: var(--link);
 }
 .report-followup .report-record-details {
-    margin-top: 1.25rem;
-    padding-top: 1.25rem;
+    margin-top: 0.875rem;
+    padding-top: 0.875rem;
     border-top: 1px solid var(--border-subtle);
 }
 .report-followup .report-record-details dd {
@@ -815,13 +816,13 @@ function submitAction() {
 }
 @media (max-width: 42rem) {
     .report-identity-data {
-        gap: 1.25rem;
+        gap: 0.875rem;
     }
     .report-financial-data {
         grid-template-columns: minmax(0, 1fr);
     }
     .report-financial-data > div {
-        padding: 1.25rem;
+        padding: 1rem;
     }
     .report-financial-data > div + div {
         border-left: 0;

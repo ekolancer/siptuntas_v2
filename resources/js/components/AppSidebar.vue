@@ -353,7 +353,7 @@ const settingsPermissions = [
     white-space: nowrap;
 }
 .workspace-sidebar-brand-copy small {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     opacity: 0.7;
     white-space: nowrap;
 }
@@ -415,18 +415,19 @@ const settingsPermissions = [
     gap: 0.2rem;
     flex: 1;
     min-width: 0;
+    max-width: 100%;
 }
 .workspace-nav-group-copy strong {
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.4;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 .workspace-nav-group-copy small {
-    font-size: 0.625rem;
+    font-size: 0.75rem;
     opacity: 0.75;
-    line-height: 1.4;
-    white-space: nowrap;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 .workspace-nav-chevron {
     opacity: 0.5;

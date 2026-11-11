@@ -57,7 +57,7 @@ function label(key: string) {
 }
 .workspace-value-object dt {
     color: var(--muted-foreground);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
 }
 .workspace-value-object dd {
     margin-top: 0.1rem;

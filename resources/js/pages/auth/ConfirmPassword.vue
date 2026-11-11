@@ -24,7 +24,7 @@ defineOptions({
         reset-on-success
         v-slot="{ errors, processing }"
     >
-        <div class="space-y-6">
+        <div class="space-y-4">
             <div class="grid gap-2">
                 <Label for="password">Password</Label>
                 <PasswordInput

@@ -24,6 +24,7 @@ const { can } = useAccess();
 </script>
 <template>
     <Page
+        class="operations-compact"
         title="Operasional sistem"
         description="Kondisi dependensi dan pekerjaan latar belakang berdasarkan pemeriksaan terakhir."
         ><template #actions
@@ -96,3 +97,10 @@ const { can } = useAccess();
         </p></Page
     >
 </template>
+
+<style scoped>
+.operations-compact :deep(.workspace-section-heading) { margin-bottom: 0.75rem; }
+.operations-compact :deep(.sip-tuntas-table th) { padding-block: 0.55rem; }
+.operations-compact :deep(.sip-tuntas-table td) { padding-block: 0.6rem; }
+.operations-compact :deep(.sip-tuntas-empty) { padding-block: 1.25rem; }
+</style>

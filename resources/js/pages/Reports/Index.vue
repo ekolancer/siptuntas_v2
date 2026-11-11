@@ -146,6 +146,7 @@ function submit() {
         title="Daftar Laporan dan Temuan"
         description="Telusuri hasil pemeriksaan, pantau temuan, dan kelola tindak lanjut dalam cakupan Anda."
         hide-context
+        header-surface
     >
         <dl
             class="report-summary report-summary-four report-register-summary"
@@ -452,8 +453,8 @@ function submit() {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto 1fr;
     align-items: end;
-    min-height: 5.25rem;
-    padding: 0.7rem 0.9rem;
+    min-height: 4.5rem;
+    padding: 0.55rem 0.75rem;
     border: 1px solid var(--border-subtle);
     border-radius: 0.75rem;
     background: var(--card);
@@ -481,13 +482,13 @@ function submit() {
     grid-column: 1 / -1;
     line-height: 1.5;
     min-height: 0;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 550;
     letter-spacing: 0.045em;
     text-transform: uppercase;
 }
 .report-register-summary dd {
-    margin-top: 0.3rem;
+    margin-top: 0.2rem;
     font-size: clamp(1.5rem, 2vw, 1.875rem);
     font-weight: 550;
     line-height: 1;
@@ -509,7 +510,7 @@ function submit() {
     justify-content: space-between;
     align-items: start;
     gap: 1rem 2rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
 }
 .report-register-heading .report-register-actions {
     margin: 0;
@@ -517,9 +518,9 @@ function submit() {
 .report-register-list .report-filter {
     grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
     border: 1px solid var(--border-subtle);
-    padding: 0.875rem 1rem;
+    padding: 0.625rem 0.75rem;
     border-radius: 0.625rem;
-    gap: 1rem;
+    gap: 0.75rem;
     background: var(--background);
 }
 .report-register-results {
@@ -529,7 +530,7 @@ function submit() {
     gap: 0.5rem 1rem;
     font-size: 0.75rem;
     color: var(--muted-foreground);
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
 }
 .report-register-list .sip-tuntas-table-wrap {
     border: 1px solid var(--border-subtle);
@@ -554,11 +555,11 @@ function submit() {
     width: 12%;
 }
 .report-register-list .sip-tuntas-table th {
-    padding-block: 0.7rem;
+    padding-block: 0.55rem;
     font-weight: 550;
 }
 .report-register-list .sip-tuntas-table td {
-    padding-block: var(--layout-table-row-space);
+    padding-block: 0.625rem;
     vertical-align: middle;
 }
 .report-register-list .report-record-title {
@@ -569,7 +570,7 @@ function submit() {
     min-height: var(--layout-control-height);
     padding-block: 0.375rem;
     margin-block: -0.375rem;
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     text-decoration: none;
 }
 .report-register-list .report-record-title:hover {
@@ -605,11 +606,11 @@ function submit() {
         gap: 0.625rem;
     }
     .report-register-summary > div {
-        min-height: 5.25rem;
-        padding: 0.7rem 0.8rem;
+        min-height: 4.25rem;
+        padding: 0.5rem 0.625rem;
     }
     .report-register-summary dt {
-        font-size: 0.625rem;
+        font-size: 0.75rem;
     }
     .report-register-summary > div:nth-child(2) {
         border-inline-end: 1px solid var(--border-subtle);

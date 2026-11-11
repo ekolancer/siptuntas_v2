@@ -66,14 +66,15 @@ defineOptions({
         konfirmasikan kode sebelum melanjutkan ke aplikasi.
     </p>
 
-    <div class="space-y-6">
+    <div class="security-compact space-y-4">
         <Heading
             variant="small"
+            surface
             title="Ubah password"
             description="Gunakan password unik untuk akun Anda."
         />
 
-        <form class="space-y-6" @submit.prevent="updatePassword">
+        <form class="space-y-4" @submit.prevent="updatePassword">
             <div class="grid gap-2">
                 <Label for="current_password">Password saat ini</Label>
                 <PasswordInput

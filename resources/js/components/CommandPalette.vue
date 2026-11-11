@@ -148,7 +148,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleShortcut));
         <Search class="size-4" />
         <span class="hidden sm:inline">Cari halaman</span>
         <kbd
-            class="hidden rounded border border-border/70 bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground sm:inline"
+            class="hidden rounded border border-border/70 bg-muted/60 px-1.5 py-0.5 font-mono text-xs leading-none text-muted-foreground sm:inline"
             >⌘ K</kbd
         >
     </button>

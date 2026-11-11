@@ -28,16 +28,17 @@ const user = computed(() => page.props.auth.user);
 <template>
     <Head title="Profil akun" />
 
-    <div class="flex flex-col space-y-6">
+    <div class="profile-compact flex flex-col space-y-4">
         <Heading
             variant="small"
+            surface
             title="Profil akun"
             description="Nama dan alamat email yang digunakan pada akun Anda."
         />
 
         <Form
             v-bind="ProfileController.update.form()"
-            class="space-y-6"
+            class="space-y-4"
             v-slot="{ errors, processing }"
         >
             <div class="grid gap-2">

@@ -257,7 +257,7 @@ function openFirst() {
     padding-top: 1rem;
     border-top: 1px solid var(--border);
     color: var(--muted-foreground);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
 }
 .workspace-page-search-footer > span:last-child {
     display: flex;

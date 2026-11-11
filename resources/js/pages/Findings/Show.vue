@@ -615,8 +615,8 @@ const sectionNames: Record<string, string> = {
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: start;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
 }
 .finding-panel-heading h2 {
     margin-bottom: 0;
@@ -633,13 +633,13 @@ const sectionNames: Record<string, string> = {
 .finding-responsibility {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.5rem;
-    padding-block: 1.5rem;
+    gap: 1rem;
+    padding-block: 1rem;
     border-top: 1px solid var(--border-subtle);
 }
 .finding-responsibility dt,
 .finding-reference-values dt {
-    margin-bottom: 0.625rem;
+    margin-bottom: 0.375rem;
     font-size: 0.75rem;
     color: var(--muted-foreground);
 }
@@ -658,7 +658,7 @@ const sectionNames: Record<string, string> = {
 }
 .finding-reference-values > div {
     min-width: 0;
-    padding: 1.25rem;
+    padding: 1rem;
 }
 .finding-reference-values > div + div {
     border-left: 1px solid var(--border-subtle);
@@ -699,14 +699,14 @@ const sectionNames: Record<string, string> = {
     text-align: center;
 }
 .finding-decisions .report-section-heading {
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
 }
 .finding-decisions .report-section-heading h2 {
     margin-bottom: 0;
 }
 .finding-decisions .report-finding-description {
-    padding: 1rem 1.25rem;
-    margin-bottom: 1.5rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
     border: 0;
     border-left: 3px solid var(--border-subtle);
     border-radius: 0 0.5rem 0.5rem 0;
@@ -716,7 +716,7 @@ const sectionNames: Record<string, string> = {
     font-size: 0.75rem;
     font-weight: 550;
     color: var(--muted-foreground);
-    margin-bottom: 0.625rem;
+    margin-bottom: 0.375rem;
 }
 .finding-description-copy {
     margin: 0;
@@ -727,10 +727,10 @@ const sectionNames: Record<string, string> = {
 }
 .finding-decisions .report-recommendations {
     display: grid;
-    gap: 1rem;
+    gap: 0.75rem;
 }
 .finding-decisions .report-recommendation {
-    padding: 1.25rem;
+    padding: 1rem;
     border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
 }
@@ -744,7 +744,7 @@ const sectionNames: Record<string, string> = {
     font-size: 1.0625rem;
     font-weight: 600;
     line-height: 1.7;
-    margin: 1.25rem 0;
+    margin: 0.875rem 0;
 }
 .finding-decisions .report-recommendation-values {
     padding: 0;
@@ -754,7 +754,7 @@ const sectionNames: Record<string, string> = {
     overflow: hidden;
 }
 .finding-decisions .report-recommendation-values > div {
-    padding: 1.25rem;
+    padding: 1rem;
     min-width: 0;
 }
 .finding-decisions .report-recommendation-values > div + div {
@@ -797,7 +797,7 @@ const sectionNames: Record<string, string> = {
         font-size: 0.75rem;
     }
     .finding-decisions .report-recommendation {
-        padding: 1rem;
+        padding: 0.875rem;
     }
     .finding-decisions .report-recommendation-values > div {
         display: block;

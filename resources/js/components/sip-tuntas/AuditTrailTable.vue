@@ -17,9 +17,6 @@ import {
 } from '@/lib/auditPresentation';
 defineProps<{
     records: AuditRecord[];
-    total?: number;
-    from?: number | null;
-    to?: number | null;
 }>();
 const selected = ref<AuditRecord>();
 const dialog = ref<InstanceType<typeof WorkspaceDialog>>();
@@ -146,18 +143,7 @@ function clientInfo(row: AuditRecord) {
 }
 </script>
 <template>
-    <section class="audit-register">
-        <header class="audit-register-heading">
-            <div>
-                <h2>Riwayat aktivitas</h2>
-                <p v-if="total != null" class="audit-range">
-                    Menampilkan {{ (from ?? 0).toLocaleString('id-ID') }}–{{
-                        (to ?? 0).toLocaleString('id-ID')
-                    }}
-                    dari {{ total.toLocaleString('id-ID') }} aktivitas
-                </p>
-            </div>
-        </header>
+    <div>
         <div
             class="audit-table-scroll"
             role="region"
@@ -175,7 +161,7 @@ function clientInfo(row: AuditRecord) {
                         <th scope="col">Aktivitas & perubahan</th>
                         <th scope="col">Resource</th>
                         <th scope="col">Hasil</th>
-                        <th scope="col"><span class="sr-only">Detail</span></th>
+                        <th scope="col">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -249,7 +235,7 @@ function clientInfo(row: AuditRecord) {
                 </tbody>
             </table>
         </div>
-    </section>
+    </div>
     <WorkspaceDialog
         ref="dialog"
         class="audit-trail-dialog"
@@ -317,31 +303,6 @@ function clientInfo(row: AuditRecord) {
     </WorkspaceDialog>
 </template>
 <style scoped>
-.audit-register {
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    overflow: hidden;
-    background: var(--card);
-    box-shadow: 0 10px 28px var(--shadow-soft);
-}
-.audit-register-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.9rem 1.1rem;
-}
-.audit-register-heading h2 {
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    color: var(--primary);
-}
-.audit-register-heading p {
-    margin-top: 0.3rem;
-    font-size: 0.8rem;
-    color: var(--muted-foreground);
-}
 .audit-table-scroll {
     overflow-x: auto;
 }
@@ -349,30 +310,34 @@ function clientInfo(row: AuditRecord) {
     width: 100%;
     min-width: 960px;
     border-collapse: collapse;
-    text-align: center;
+    text-align: left;
 }
 .audit-table th {
-    padding: 0.7rem 0.8rem;
+    padding: 0.95rem 1rem;
     border-block: 1px solid var(--border);
-    background: var(--surface-selected);
-    color: var(--foreground);
-    font-size: 0.7rem;
+    background: var(--surface-subtle);
+    color: var(--muted-foreground);
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+    font-size: 0.75rem;
     font-weight: 650;
     white-space: nowrap;
 }
 .audit-table td {
-    padding: 0.75rem 0.8rem;
-    border-bottom: 1px solid var(--border);
+    padding: 0.95rem 1rem;
+    border-bottom: 1px solid var(--border-subtle);
     vertical-align: middle;
-    text-align: center;
-    font-size: 0.76rem;
+    text-align: left;
+    font-size: 0.875rem;
 }
 .audit-table tbody tr:last-child td {
     border-bottom: 0;
 }
 .audit-table tbody tr:hover {
-    background: var(--surface-selected);
+    background: var(--surface-subtle);
 }
+.audit-table :is(th, td):first-child { padding-inline-start: 1.5rem; }
+.audit-table :is(th, td):last-child { padding-inline-end: 1.5rem; text-align: right; }
 .audit-table td:nth-child(3) {
     min-width: 220px;
     max-width: 340px;
@@ -387,7 +352,7 @@ function clientInfo(row: AuditRecord) {
     display: block;
     margin-top: 0.3rem;
     color: var(--muted-foreground);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.6;
 }
 .audit-actor {
@@ -423,7 +388,7 @@ function clientInfo(row: AuditRecord) {
     padding: 0.3rem 0.55rem;
     border: 1px solid var(--border);
     border-radius: 6px;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 650;
     white-space: nowrap;
 }
@@ -505,7 +470,7 @@ function clientInfo(row: AuditRecord) {
 .audit-event-facts dt,
 .audit-client-facts dt {
     color: var(--muted-foreground);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
 }
 .audit-event-facts dd,
 .audit-client-facts dd {
@@ -575,7 +540,7 @@ function clientInfo(row: AuditRecord) {
 }
 .audit-client-facts dt {
     color: var(--info-foreground);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
 }
 .audit-client-facts dd {
     margin-top: 0.2rem;
@@ -616,10 +581,6 @@ function clientInfo(row: AuditRecord) {
     margin-bottom: 0.2rem;
 }
 @media (max-width: 767px) {
-    .audit-register-heading {
-        flex-direction: column;
-        align-items: start;
-    }
     .audit-event-facts,
     .audit-client-facts {
         grid-template-columns: minmax(0, 1fr);

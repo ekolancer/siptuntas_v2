@@ -100,7 +100,7 @@ defineExpose({ showModal, close });
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
     margin: 0;
-    padding: 1rem 1.25rem;
+    padding: 0.75rem 1rem;
     border-radius: 0;
     background: var(--card);
 }
@@ -122,7 +122,7 @@ defineExpose({ showModal, close });
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 1.125rem 1.25rem;
+    padding: 0.875rem 1rem;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--input) transparent;
@@ -172,7 +172,7 @@ defineExpose({ showModal, close });
         height: var(--layout-control-height);
     }
     .workspace-dialog-body {
-        padding: 1.25rem;
+        padding: 1rem;
     }
 }
 </style>

@@ -24,7 +24,7 @@ onUnmounted(() => {
         class="sip-tuntas-page premium-surface"
         :aria-busy="loading"
     >
-        <div class="sip-tuntas-heading">
+        <div class="sip-tuntas-heading page-heading-card">
             <div>
                 <h1>{{ title }}</h1>
                 <p v-if="description" class="sip-tuntas-muted">

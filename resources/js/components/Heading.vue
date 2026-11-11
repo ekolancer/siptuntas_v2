@@ -3,15 +3,22 @@ type Props = {
     title: string;
     description?: string;
     variant?: 'default' | 'small';
+    surface?: boolean;
 };
 
 withDefaults(defineProps<Props>(), {
     variant: 'default',
+    surface: false,
 });
 </script>
 
 <template>
-    <header :class="variant === 'small' ? '' : 'mb-8 space-y-0.5'">
+    <header
+        :class="[
+            variant === 'small' ? '' : 'mb-8 space-y-0.5',
+            surface && 'page-heading-card settings-heading-card',
+        ]"
+    >
         <h2
             :class="
                 variant === 'small'

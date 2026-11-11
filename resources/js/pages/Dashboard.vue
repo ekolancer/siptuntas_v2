@@ -404,11 +404,11 @@ function apply(reset = false) {
     display: grid;
     grid-template-columns: 1fr 1fr 1.5fr 1fr;
     gap: 0.625rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
 }
 .dashboard-summary > div {
     min-width: 0;
-    padding: 0.875rem 1rem;
+    padding: 0.625rem 0.75rem;
     border: 1px solid var(--border);
     border-radius: 0.75rem;
     background: var(--card);
@@ -418,11 +418,11 @@ function apply(reset = false) {
     color: var(--muted-foreground);
 }
 .dashboard-summary dd {
-    font-size: 1.625rem;
+    font-size: 1.5rem;
     line-height: 1.2;
     font-weight: 550;
     letter-spacing: -0.04em;
-    margin: 0.45rem 0 0.25rem;
+    margin: 0.25rem 0 0.125rem;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
@@ -449,18 +449,18 @@ function apply(reset = false) {
 .dashboard-charts {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: var(--layout-section-gap);
-    margin-bottom: 1.25rem;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
 }
 .dashboard-panel header {
     display: flex;
     justify-content: space-between;
     align-items: start;
     gap: 1rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
 }
 .dashboard-panel h2 {
-    font-size: 1.0625rem;
+    font-size: var(--type-section-title);
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.5;
@@ -491,7 +491,7 @@ table {
 }
 th,
 td {
-    padding: 0.65rem 0.75rem;
+    padding: 0.5rem 0.625rem;
     border-bottom: 1px solid var(--border);
     text-align: right;
 }
@@ -581,7 +581,7 @@ tfoot th {
         gap: 0.625rem;
     }
     .dashboard-summary > div {
-        padding: 0.875rem;
+        padding: 0.625rem 0.75rem;
     }
     .dashboard-summary dd {
         font-size: 1.5rem;

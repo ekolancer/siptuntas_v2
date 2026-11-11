@@ -128,7 +128,7 @@ async function submit() {
             ><FileSpreadsheet :size="20" aria-hidden="true"
         /></template>
 
-        <form class="space-y-5" :aria-busy="busy" @submit.prevent="submit">
+        <form class="space-y-4" :aria-busy="busy" @submit.prevent="submit">
             <div
                 class="space-y-2 text-sm leading-relaxed text-muted-foreground"
             >
@@ -173,7 +173,7 @@ async function submit() {
 
             <section
                 v-if="preview"
-                class="space-y-3 rounded-lg border border-border bg-muted p-4"
+                class="space-y-3 rounded-lg border border-border bg-muted p-3"
                 aria-live="polite"
             >
                 <h3 class="font-semibold">Pratinjau impor</h3>

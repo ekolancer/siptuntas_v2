@@ -108,7 +108,7 @@ const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
 .workspace-mobile-navigation-heading > div { display: flex; gap: 0.55rem; align-items: center; }
 .workspace-mobile-navigation-heading > div > svg { color: var(--sidebar-primary); flex-shrink: 0; }
 .workspace-mobile-navigation-heading :deep(h2) { color: var(--sidebar-foreground); font-size: 0.85rem; letter-spacing: -0.02em; }
-.workspace-mobile-navigation-heading :deep(p) { color: var(--inverse-muted); font-size: 0.72rem; line-height: 1.6; }
+.workspace-mobile-navigation-heading :deep(p) { color: var(--inverse-muted); font-size: 0.75rem; line-height: 1.6; }
 .workspace-mobile-navigation-heading > button { position: absolute; right: 0.65rem; top: 0.65rem; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--sidebar-border); border-radius: 10px; background: var(--sidebar-accent); color: var(--sidebar-foreground); }
 .workspace-mobile-navigation-heading > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { :global(.workspace-mobile-navigation) { animation: none; transition: none; } }

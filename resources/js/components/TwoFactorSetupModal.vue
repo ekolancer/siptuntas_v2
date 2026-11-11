@@ -137,7 +137,7 @@ watch(
         <template #icon><ScanLine :size="22" aria-hidden="true" /></template>
 
         <div
-            class="relative flex w-auto flex-col items-center justify-center space-y-5"
+            class="relative flex w-auto flex-col items-center justify-center space-y-4"
         >
             <template v-if="!showVerificationStep">
                 <AlertError v-if="errors?.length" :errors="errors" />

@@ -32,7 +32,7 @@ defineProps<{
         {{ status }}
     </div>
 
-    <div class="space-y-6">
+    <div class="space-y-4">
         <Form v-bind="email.form()" v-slot="{ errors, processing }">
             <div class="grid gap-2">
                 <Label for="email">Alamat email</Label>
@@ -47,7 +47,7 @@ defineProps<{
                 <InputError :message="errors.email" />
             </div>
 
-            <div class="my-6 flex items-center justify-start">
+            <div class="my-4 flex items-center justify-start">
                 <Button
                     class="w-full"
                     :disabled="processing"
