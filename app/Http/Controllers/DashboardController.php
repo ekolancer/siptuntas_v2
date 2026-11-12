@@ -19,7 +19,7 @@ class DashboardController extends Controller
         }
         $filters = $request->validate([
             'year' => ['nullable', 'integer', 'between:1900,9999'],
-            'source' => ['nullable', 'in:APIP,BPK'],
+            'source' => ['nullable', 'in:APIP,BPK,BPKP'],
             'unit' => ['nullable', 'integer', 'min:1'],
         ]);
         $base = $access->findings($request->user())->whereNull('findings.archived_at')

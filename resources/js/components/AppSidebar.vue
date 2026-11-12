@@ -44,23 +44,42 @@ function toggleGroup(id: string) {
 }
 function isActive(href: NavItem['href']) {
     const path = String(href);
+    if (path.startsWith('/laporan?source=')) {
+        const source = new URL(path, 'http://localhost').searchParams.get('source');
+        const current = new URL(page.url, 'http://localhost');
+        const pageProps = page.props as Record<string, any>;
+        const activeSource = current.searchParams.get('source')
+            ?? pageProps.report?.source
+            ?? pageProps.finding?.report?.source;
+        return source === activeSource
+            && (current.pathname.startsWith('/laporan') || current.pathname.startsWith('/temuan/'));
+    }
     if (path === '/laporan')
-        return (
-            currentUrl.value.startsWith('/laporan') ||
-            currentUrl.value.startsWith('/temuan/')
-        );
+        return currentUrl.value.startsWith('/laporan') || currentUrl.value.startsWith('/temuan/');
     return isCurrentUrl(href);
 }
+const dashboardEntry = {
+    title: 'Dashboard',
+    href: '/dasbor',
+    icon: LayoutGrid,
+    permission: '',
+};
 const entries = [
     {
-        title: 'Dashboard',
-        href: '/dasbor',
-        icon: LayoutGrid,
-        permission: '',
+        title: 'APIP',
+        href: '/laporan?source=APIP',
+        icon: FileText,
+        permission: 'reports.view',
     },
     {
-        title: 'Laporan dan Temuan',
-        href: '/laporan',
+        title: 'BPK',
+        href: '/laporan?source=BPK',
+        icon: FileText,
+        permission: 'reports.view',
+    },
+    {
+        title: 'BPKP',
+        href: '/laporan?source=BPKP',
         icon: FileText,
         permission: 'reports.view',
     },
@@ -111,9 +130,9 @@ const navigationGroups = [
     {
         id: 'oversight',
         label: 'Pengawasan Audit',
-        description: 'Ringkasan dan Tindak Lanjut',
+        description: 'Laporan dan temuan menurut sumber',
         icon: Compass,
-        paths: ['/dasbor', '/laporan'],
+        paths: ['/laporan?source=APIP', '/laporan?source=BPK', '/laporan?source=BPKP'],
     },
     {
         id: 'people',
@@ -214,6 +233,17 @@ const settingsPermissions = [
                 class="workspace-sidebar-nav"
                 :class="{ 'is-compact': compact }"
             >
+                <Link
+                    :href="dashboardEntry.href"
+                    :aria-current="isActive(dashboardEntry.href) ? 'page' : undefined"
+                    :aria-label="compact ? dashboardEntry.title : undefined"
+                    :title="compact ? dashboardEntry.title : undefined"
+                    class="workspace-nav-trigger workspace-nav-direct"
+                    :class="{ 'is-active': isActive(dashboardEntry.href) }"
+                >
+                    <span class="workspace-nav-group-icon"><component :is="dashboardEntry.icon" :size="19" aria-hidden="true" /></span>
+                    <span v-if="!compact" class="workspace-nav-group-copy"><strong>{{ dashboardEntry.title }}</strong></span>
+                </Link>
                 <section
                     v-for="group in visibleNavigationGroups"
                     :key="group.id"
@@ -444,6 +474,19 @@ const settingsPermissions = [
     border-radius: 9px;
 }
 .is-current > .workspace-nav-trigger .workspace-nav-group-copy strong {
+    color: var(--sidebar-primary);
+}
+.workspace-nav-direct.is-active {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+}
+.workspace-nav-direct.is-active .workspace-nav-group-icon {
+    color: var(--sidebar-primary);
+    opacity: 1;
+    background: var(--sidebar-accent);
+    border-radius: 9px;
+}
+.workspace-nav-direct.is-active .workspace-nav-group-copy strong {
     color: var(--sidebar-primary);
 }
 .workspace-nav-panel {

@@ -1812,10 +1812,68 @@ function handleRecordAction(key: string, row: Row) {
             :id-prefix="`admin-${resource}-detail`"
             class="admin-detail-dialog"
             show-close
-            :title="isUserDirectory ? 'Detail akun pengguna' : `Detail ${title}`"
+            :compact="resource === 'system_logs' || isUserDirectory || isRoleDirectory"
+            :title="isUserDirectory ? 'Detail akun pengguna' : isRoleDirectory ? 'Detail role dan permission' : resource === 'system_logs' ? 'Detail log operasional' : `Detail ${title}`"
             :description="isUserDirectory ? 'Identitas dan penugasan akses yang tercatat untuk akun ini.' : undefined"
         >
-            <template #icon><component :is="isUserDirectory ? UserRound : FileText" :size="22" aria-hidden="true" /></template>
+            <template #icon><component :is="isUserDirectory ? UserRound : isRoleDirectory || resource === 'system_logs' ? ShieldCheck : FileText" :size="22" aria-hidden="true" /></template>
+            <div v-if="resource === 'system_logs' && details" class="system-log-detail">
+                <header class="system-log-detail-heading">
+                    <div>
+                        <h3>{{ details.level ?? 'Level tidak tersedia' }}</h3>
+                        <p>Entri log operasional</p>
+                    </div>
+                    <span class="system-log-level" :class="systemLogLevelClass(details)">
+                        <span aria-hidden="true"></span>
+                        {{ details.level ?? 'Tidak diketahui' }}
+                    </span>
+                </header>
+                <dl class="system-log-detail-facts">
+                    <div>
+                        <dt>Waktu kejadian</dt>
+                        <dd>{{ formatSystemLogTime(details.time).replace('|', ' · ') }}</dd>
+                    </div>
+                    <div>
+                        <dt>ID permintaan</dt>
+                        <dd>{{ details.request_id || 'Tidak tercatat' }}</dd>
+                    </div>
+                </dl>
+                <section class="system-log-detail-message">
+                    <h4>Pesan log</h4>
+                    <p>{{ details.message || 'Tidak ada pesan yang tercatat.' }}</p>
+                </section>
+            </div>
+            <div v-if="isRoleDirectory && details" class="system-log-detail">
+                <header class="system-log-detail-heading">
+                    <div>
+                        <h3>{{ details.name ?? 'Role tanpa nama' }}</h3>
+                        <p>{{ details.description || 'Rincian kewenangan role' }}</p>
+                    </div>
+                    <span class="system-log-level is-informational">
+                        <span aria-hidden="true"></span>
+                        {{ Array.isArray(details.permission_ids) ? details.permission_ids.length : 0 }} permission
+                    </span>
+                </header>
+                <dl class="system-log-detail-facts">
+                    <div>
+                        <dt>Status</dt>
+                        <dd>{{ organizationIsActive(details) ? 'Aktif' : 'Tidak aktif' }}</dd>
+                    </div>
+                    <div>
+                        <dt>Kode role</dt>
+                        <dd>{{ details.code || 'Tidak tersedia' }}</dd>
+                    </div>
+                </dl>
+                <section class="system-log-detail-message">
+                    <h4>Permission yang dimiliki</h4>
+                    <ul class="record-permission-list">
+                        <li v-for="(permission, index) in Array.isArray(details.permission_ids) ? details.permission_ids : []" :key="index">
+                            <ShieldCheck :size="15" aria-hidden="true" />{{ permission }}
+                        </li>
+                        <li v-if="!Array.isArray(details.permission_ids) || !details.permission_ids.length">Belum ada permission yang ditetapkan.</li>
+                    </ul>
+                </section>
+            </div>
             <template v-if="isUserDirectory && details">
                 <div class="account-detail-layout">
                     <aside class="account-detail-identity" aria-label="Ringkasan identitas akun">
@@ -1885,40 +1943,38 @@ function handleRecordAction(key: string, row: Row) {
 .record-detail-footer p { font-size: 0.75rem; color: var(--muted-foreground); }
 @media (max-width: 639px) { .record-detail-facts { grid-template-columns: minmax(0, 1fr); } }
 
-.account-detail-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 2rem; align-items: start; }
-.account-detail-identity { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 1.4rem; border: 1px solid var(--border); border-radius: 14px; background: var(--muted); }
-.account-detail-monogram { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 1.3rem; border: 1px solid var(--border-accent); border-radius: 20px; background: var(--accent); color: var(--accent-foreground); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.05em; }
-.account-detail-identity h3 { margin: 0; font-size: var(--type-page-title); font-weight: 730; line-height: 1.3; letter-spacing: -0.035em; overflow-wrap: anywhere; }
-.account-detail-username { margin-top: 0.35rem; font-size: 0.8rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
-.account-detail-identity > .organization-status { margin-top: 1rem; }
-.account-detail-created { display: flex; align-items: start; gap: 0.6rem; width: 100%; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted-foreground); }
+.account-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; align-items: start; }
+.account-detail-identity { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 0.75rem; align-items: center; min-width: 0; padding: 0.8rem 0.9rem; border: 1px solid var(--info-border); border-radius: 14px; background: var(--info-surface); }
+.account-detail-monogram { display: grid; grid-row: span 2; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border-accent); border-radius: 14px; background: var(--accent); color: var(--accent-foreground); font-size: 1rem; font-weight: 700; letter-spacing: -0.05em; }
+.account-detail-identity h3 { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.account-detail-username { margin-top: 0.15rem; font-size: 0.76rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.account-detail-identity > .organization-status { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
+.account-detail-created { display: flex; align-items: center; gap: 0.6rem; width: 100%; margin-top: 0; padding: 0.7rem 0.2rem; color: var(--muted-foreground); }
 .account-detail-created > svg { flex-shrink: 0; margin-top: 0.15rem; }
 .account-detail-created > div { display: grid; gap: 0.25rem; }
 .account-detail-created span { font-size: 0.75rem; }
 .account-detail-created time { color: var(--foreground); font-size: 0.75rem; line-height: 1.65; }
-.account-detail-information { min-width: 0; padding-top: 0.25rem; }
-.account-detail-section + .account-detail-section { margin-top: 2rem; }
-.account-detail-section > header { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1.2rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
+.account-detail-information { min-width: 0; padding: 0.75rem 0.9rem; border: 1px solid var(--border); border-radius: 12px; }
+.account-detail-section + .account-detail-section { margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid var(--border); }
+.account-detail-section > header { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.7rem; }
 .account-detail-section > header > svg { color: var(--link); flex-shrink: 0; }
 .account-detail-section h3 { font-size: 0.9rem; font-weight: 700; letter-spacing: -0.015em; }
-.account-detail-facts { display: grid; gap: 1.1rem; }
-.account-detail-facts > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 1rem; align-items: baseline; }
+.account-detail-facts { display: grid; gap: 0.55rem; }
+.account-detail-facts > div { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 0.75rem; align-items: baseline; }
 .account-detail-facts dt { color: var(--muted-foreground); font-size: 0.78rem; }
 .account-detail-facts dd { font-weight: 550; font-size: 0.85rem; overflow-wrap: anywhere; }
 .account-detail-role > span, .account-detail-scope span { display: block; color: var(--muted-foreground); font-size: 0.75rem; }
-.account-detail-role > strong { display: block; margin-top: 0.3rem; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.025em; }
+.account-detail-role > strong { display: block; margin-top: 0.3rem; font-size: 1rem; font-weight: 700; letter-spacing: -0.025em; }
 .account-detail-role p, .account-detail-scope p { max-width: 48ch; margin-top: 0.35rem; font-size: 0.76rem; line-height: 1.6; color: var(--muted-foreground); }
-.account-detail-scope { display: flex; align-items: start; gap: 0.8rem; margin-top: 1.5rem; }
+.account-detail-scope { display: flex; align-items: start; gap: 0.7rem; margin-top: 0.9rem; }
 .account-detail-scope > svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--link); }
 .account-detail-scope strong { display: block; margin-top: 0.3rem; font-size: 0.9rem; font-weight: 650; }
 @media (max-width: 767px) {
-    .account-detail-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
-    .account-detail-identity { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 1rem; padding: 1.1rem; align-items: center; }
-    .account-detail-monogram { grid-row: span 3; width: 64px; height: 64px; margin: 0; border-radius: 16px; font-size: 1.4rem; }
-    .account-detail-identity h3 { font-size: 1.15rem; }
-    .account-detail-username { margin-top: 0.15rem; }
-    .account-detail-identity > .organization-status { justify-self: start; margin-top: 0.6rem; }
-    .account-detail-created { grid-column: 1 / -1; margin-top: 1rem; }
+    .account-detail-layout { gap: 0.65rem; }
+    .account-detail-identity { grid-template-columns: 42px minmax(0, 1fr); padding: 0.75rem; }
+    .account-detail-monogram { grid-row: span 2; width: 40px; height: 40px; border-radius: 12px; font-size: 0.95rem; }
+    .account-detail-identity > .organization-status { grid-column: 2; grid-row: 3; justify-self: start; margin-top: 0.35rem; }
+    .account-detail-created { grid-column: 1 / -1; margin-top: 0; }
     .account-detail-facts > div { grid-template-columns: 96px minmax(0, 1fr); gap: 0.75rem; }
     .account-detail-footer > .sip-tuntas-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .account-detail-footer > .sip-tuntas-actions > :last-child:nth-child(3) { grid-column: 1 / -1; }
@@ -3051,6 +3107,67 @@ function handleRecordAction(key: string, row: Row) {
     border-color: var(--border-subtle);
     background: var(--surface-subtle);
     color: var(--muted-foreground);
+}
+.system-log-detail {
+    display: grid;
+    gap: 0.8rem;
+}
+.system-log-detail-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--info-border);
+    border-radius: 14px;
+    background: var(--info-surface);
+}
+.system-log-detail-heading h3 {
+    margin: 0;
+    color: var(--primary);
+    font-size: 1rem;
+    font-weight: 700;
+}
+.system-log-detail-heading p {
+    margin-top: 0.35rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+}
+.system-log-detail-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem 1rem;
+    padding-block: 0.2rem 0.7rem;
+}
+.system-log-detail-facts dt {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+}
+.system-log-detail-facts dd {
+    margin-top: 0.3rem;
+    overflow-wrap: anywhere;
+    font-size: 0.8rem;
+}
+.system-log-detail-message {
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--border);
+}
+.system-log-detail-message h4 {
+    margin-bottom: 0.5rem;
+    color: var(--primary);
+    font-size: 0.85rem;
+    font-weight: 650;
+}
+.system-log-detail-message p {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    font-size: 0.8rem;
+    line-height: 1.55;
+}
+@media (max-width: 767px) {
+    .system-log-detail-facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

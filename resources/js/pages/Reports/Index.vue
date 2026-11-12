@@ -2,7 +2,7 @@
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
 import Pagination from '@/components/sip-tuntas/Pagination.vue';
@@ -35,6 +35,7 @@ const props = defineProps<{
     };
 }>();
 const { can } = useAccess();
+const sourceScope = computed(() => props.filters.source ?? '');
 const exporting = ref(false);
 const exportError = ref('');
 let exportTimer: ReturnType<typeof setTimeout> | undefined;
@@ -115,7 +116,7 @@ const blankFinding = (): FindingInput => ({
     recommendations: [{ content: '', kind: 'financial', amount: '' }],
 });
 const form = useForm({
-    source: 'APIP',
+    source: sourceScope.value || 'APIP',
     report_date: '',
     title: '',
     report_number: '',
@@ -124,6 +125,9 @@ const form = useForm({
     report_link: '',
     assignment_link: '',
     findings: [blankFinding()],
+});
+watch(sourceScope, (value) => {
+    if (value) form.source = value;
 });
 function search() {
     router.get(
@@ -137,6 +141,7 @@ function submit() {
         onSuccess: () => {
             createDialog.value?.close();
             form.reset();
+            form.source = sourceScope.value || 'APIP';
         },
     });
 }
@@ -198,11 +203,18 @@ function submit() {
                 <div class="sip-tuntas-form-grid">
                     <div class="sip-tuntas-field">
                         <label for="source">Sumber pemeriksaan</label
-                        ><FormSelect id="source" v-model="form.source">
+                        ><FormSelect
+                            v-if="!sourceScope"
+                            id="source"
+                            v-model="form.source"
+                        >
                             <option>APIP</option>
                             <option>BPK</option>
                             <option>BPKP</option>
                         </FormSelect>
+                        <div v-else class="sip-tuntas-readonly-field">
+                            {{ sourceScope }}
+                        </div>
                     </div>
                     <div class="sip-tuntas-field">
                         <label for="report-date">Tanggal laporan</label
