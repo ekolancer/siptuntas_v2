@@ -46,8 +46,8 @@ class AdministrationSmokeTest extends TestCase
         $writer = new Writer;
         $writer->openToFile($file);
         foreach ([
-            ['NO', 'NAMA LENGKAP', 'NIP', 'PANGKAT / GOLONGAN', 'NAMA JABATAN', 'UNIT KERJA'],
-            ['1', 'Pegawai baru', '001234567890123456', 'III/a', 'Analis', 'Diabaikan'],
+            ['NO', 'NAMA LENGKAP', 'NIP', 'NAMA JABATAN', 'UNIT KERJA'],
+            ['1', 'Pegawai baru', '001234567890123456', 'Analis', 'Diabaikan'],
             ['2', 'Nomor kosong', '-', '', '', 'Diabaikan'],
             ['3', 'Duplikat A', '001234567890123457', '', '', ''],
             ['4', 'Duplikat B', '001234567890123457', '', '', ''],
@@ -69,7 +69,7 @@ class AdministrationSmokeTest extends TestCase
             $this->post($url, $payload, ['Accept' => 'application/json'])->assertOk()->assertJsonPath('created', 1);
             $this->assertDatabaseHas('employees', [
                 'employee_number' => '001234567890123456', 'name' => 'Pegawai baru', 'position' => 'Analis',
-                'grade' => 'III/a', 'organizational_unit_id' => null, 'is_active' => false,
+                'organizational_unit_id' => null, 'is_active' => false,
             ]);
             $employee = DB::table('employees')->where('employee_number', '001234567890123456')->first();
             $this->put('/administrasi/employees/'.$employee->id, [

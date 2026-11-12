@@ -10,7 +10,7 @@ use ZipArchive;
 
 class EmployeeWorkbook
 {
-    /** @return array{rows: array<string, array{employee_number: string, name: string, position: ?string, grade: ?string}>, invalid: list<int>, duplicate: list<int>} */
+    /** @return array{rows: array<string, array{employee_number: string, name: string, position: ?string}>, invalid: list<int>, duplicate: list<int>} */
     public function read(string $path): array
     {
         $this->checkArchive($path);
@@ -47,9 +47,8 @@ class EmployeeWorkbook
                 $nip = is_string($nip) ? trim($nip) : null;
                 $name = $this->text($values[$columns['name']] ?? null);
                 $position = $this->text(isset($columns['position']) ? ($values[$columns['position']] ?? null) : null);
-                $grade = $this->text(isset($columns['grade']) ? ($values[$columns['grade']] ?? null) : null);
                 if ($nip === null || ! preg_match('/^[0-9]{1,18}$/D', $nip) || $name === null
-                    || mb_strlen($name) > 255 || mb_strlen($position ?? '') > 255 || mb_strlen($grade ?? '') > 100) {
+                    || mb_strlen($name) > 255 || mb_strlen($position ?? '') > 255) {
                     $invalid[] = $line;
 
                     continue;
@@ -67,7 +66,7 @@ class EmployeeWorkbook
                 }
 
                 $seen[$key] = $line;
-                $rows[$key] = ['employee_number' => $nip, 'name' => $name, 'position' => $position, 'grade' => $grade];
+                $rows[$key] = ['employee_number' => $nip, 'name' => $name, 'position' => $position];
             }
 
             return compact('rows', 'invalid', 'duplicate');
@@ -94,7 +93,6 @@ class EmployeeWorkbook
                 'nip' => 'employee_number',
                 'nama', 'namalengkap', 'namapegawai' => 'name',
                 'jabatan', 'namajabatan' => 'position',
-                'pangkatgolongan', 'golongan', 'pangkat' => 'grade',
                 default => null,
             };
             if ($field !== null) {

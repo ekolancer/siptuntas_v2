@@ -35,7 +35,7 @@ class AdministrationController extends Controller
     {
         return match ($resource) {
             'organizations' => ['organizational_units', 'Unit organisasi', 'organizational_units', ['code', 'name', 'parent_id', 'organization_level', 'classification', 'is_active']],
-            'employees' => ['employees', 'Pegawai', 'employees', ['organizational_unit_id', 'employee_number', 'name', 'position', 'grade', 'is_active']],
+            'employees' => ['employees', 'Pegawai', 'employees', ['organizational_unit_id', 'employee_number', 'name', 'position', 'is_active']],
             'users' => ['users', 'Akun pengguna', 'users', ['employee_id', 'name', 'username', 'email', 'is_active']],
             'roles' => ['roles', 'Role dan permission', 'roles', ['code', 'name', 'description', 'is_active']],
             default => abort(404),
@@ -111,8 +111,21 @@ class AdministrationController extends Controller
                 ->leftJoin('file_assets as photo', 'photo.id', '=', 'employees.photo_asset_id')
                 ->select('employees.*', 'work_unit.name as organizational_unit_name', 'photo.public_id as photo_public_id');
         }
-        if (in_array($resource, ['users', 'roles'], true) && in_array($request->input('status'), ['active', 'inactive'], true)) {
-            $q->where($resource.'.is_active', $request->input('status') === 'active');
+        if (in_array($resource, ['organizations', 'employees', 'users', 'roles'], true) && in_array($request->input('status'), ['active', 'inactive'], true)) {
+            $statusTable = $resource === 'organizations' ? 'organizational_units' : $resource;
+            $q->where($statusTable.'.is_active', $request->input('status') === 'active');
+        }
+        if ($resource === 'employees') {
+            $filters = $request->validate([
+                'unit_id' => ['nullable', 'integer', 'exists:organizational_units,id'],
+                'position' => ['nullable', 'string', 'max:255'],
+            ]);
+            if (! empty($filters['unit_id'])) {
+                $q->where('employees.organizational_unit_id', $filters['unit_id']);
+            }
+            if (! empty($filters['position'])) {
+                $q->where('employees.position', $filters['position']);
+            }
         }
         if ($resource === 'users' && ($request->filled('role_id') || $request->filled('scope_unit_id'))) {
             $q->whereExists(function (Builder $sub) use ($request) {
@@ -188,6 +201,15 @@ class AdministrationController extends Controller
             }
         }
         $fields = $this->fields($resource, $options);
+        if ($resource === 'employees') {
+            $options['positions'] = DB::table('employees')
+                ->whereNotNull('position')
+                ->whereRaw("TRIM(position) <> ''")
+                ->distinct()
+                ->orderBy('position')
+                ->pluck('position')
+                ->all();
+        }
 
         return Inertia::render('Admin/Index', compact('resource', 'title', 'records', 'fields', 'options') + [
             'baseUrl' => '/administrasi/'.$resource, 'filters' => [
@@ -195,6 +217,8 @@ class AdministrationController extends Controller
                 'role_id' => $request->input('role_id', ''),
                 'scope_unit_id' => $request->input('scope_unit_id', ''),
                 'status' => $request->input('status', ''),
+                'unit_id' => $request->input('unit_id', ''),
+                'position' => $request->input('position', ''),
                 'permission_module' => $request->input('permission_module', ''),
             ],
             'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [
@@ -282,7 +306,7 @@ class AdministrationController extends Controller
 
         return match ($resource) {
             'organizations' => [$field('code', 'Kode', 'text', true), $field('name', 'Nama unit', 'text', true), $field('parent_id', 'Unit induk', 'select', false, $units), $field('organization_level', 'Tingkat organisasi', 'select', true, [['value' => 'eselon1', 'label' => 'Eselon I'], ['value' => 'eselon2', 'label' => 'Eselon II']]), $field('classification', 'Klasifikasi', 'select', true, [['value' => 'general', 'label' => 'Unit umum'], ['value' => 'inspectorate', 'label' => 'Inspektorat']]), $active],
-            'employees' => [$field('name', 'Nama pegawai', 'text', true), $field('employee_number', 'NIP'), $field('organizational_unit_id', 'Unit kerja', 'select', true, $units), $field('position', 'Jabatan'), $field('grade', 'Pangkat/golongan'), $field('file', 'Foto pegawai (PNG/JPEG)', 'file'), $active],
+            'employees' => [$field('name', 'Nama pegawai', 'text', true), $field('employee_number', 'NIP'), $field('organizational_unit_id', 'Unit kerja', 'select', true, $units), $field('position', 'Jabatan'), $field('file', 'Foto pegawai (PNG/JPEG)', 'file'), $active],
             'users' => [$field('employee_id', 'Pegawai', 'select', true, $people), $field('name', 'Nama', 'text', true), $field('username', 'Username', 'text', true), $field('email', 'Email', 'email', true), $field('password', 'Password awal / baru (kosongkan saat tidak diganti)', 'password'), $field('password_confirmation', 'Konfirmasi password', 'password'), $active],
             'roles' => [$field('code', 'Kode role', 'text', true), $field('name', 'Nama role', 'text', true), $field('description', 'Deskripsi', 'textarea'), $active],
             default => abort(404),
@@ -308,7 +332,7 @@ class AdministrationController extends Controller
         }
         $rules = match ($resource) {
             'organizations' => ['code' => ['required', 'string', 'max:100', Rule::unique($table, 'code')->ignore($id)], 'name' => 'required|string|max:255', 'parent_id' => 'nullable|integer|exists:organizational_units,id', 'organization_level' => 'required|in:eselon1,eselon2', 'classification' => 'required|in:general,inspectorate', 'is_active' => 'required|boolean'],
-            'employees' => ['name' => 'required|string|max:255', 'organizational_unit_id' => 'required|integer|exists:organizational_units,id', 'employee_number' => ['nullable', 'string', 'max:100', Rule::unique($table, 'employee_number')->ignore($id)], 'position' => 'nullable|string|max:255', 'grade' => 'nullable|string|max:100', 'is_active' => 'required|boolean'],
+            'employees' => ['name' => 'required|string|max:255', 'organizational_unit_id' => 'required|integer|exists:organizational_units,id', 'employee_number' => ['nullable', 'string', 'max:100', Rule::unique($table, 'employee_number')->ignore($id)], 'position' => 'nullable|string|max:255', 'is_active' => 'required|boolean'],
             'users' => ['employee_id' => ['required', 'integer', 'exists:employees,id', Rule::unique('users', 'employee_id')->ignore($id)], 'name' => 'required|string|max:255', 'username' => ['required', 'alpha_dash', 'max:100', Rule::unique('users', 'username')->ignore($id)], 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)], 'is_active' => 'required|boolean', 'password' => [$id ? 'nullable' : 'required', 'string', 'min:12', 'confirmed']],
             'roles' => ['code' => ['required', 'alpha_dash', 'max:100', Rule::unique($table, 'code')->ignore($id)], 'name' => 'required|string|max:255', 'description' => 'nullable|string|max:2000', 'is_active' => 'required|boolean'],
             default => abort(404),

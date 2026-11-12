@@ -133,8 +133,8 @@ async function submit() {
                 class="space-y-2 text-sm leading-relaxed text-muted-foreground"
             >
                 <p v-if="!preview">
-                    Pilih file XLSX untuk memeriksa NIP, nama, jabatan, dan
-                    pangkat atau golongan sebelum impor.
+                    Pilih file XLSX untuk memeriksa NIP, nama, dan jabatan
+                    sebelum impor.
                 </p>
                 <p v-else>
                     Hanya pegawai dengan NIP yang belum terdaftar yang akan

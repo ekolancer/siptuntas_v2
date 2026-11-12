@@ -40,17 +40,11 @@ const props = defineProps<{
                     variant="secondary"
                     class="admin-row-actions-trigger"
                     aria-label="Buka menu aksi"
+                    title="Aksi"
                 >
                     <span class="admin-row-actions-glyph" aria-hidden="true">
                         <MoreHorizontal class="size-4" />
                     </span>
-                    <span class="admin-row-actions-copy">
-                        <strong>Aksi</strong>
-                    </span>
-                    <ChevronDown
-                        aria-hidden="true"
-                        class="admin-row-actions-chevron"
-                    />
                 </ActionButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -93,14 +87,15 @@ const props = defineProps<{
 
 .admin-row-actions-trigger {
     display: inline-flex;
-    min-height: 2.9rem;
+    width: 2.5rem;
+    min-height: 2.5rem;
+    justify-content: center;
     align-items: center;
-    gap: 0.62rem;
-    padding: 0.32rem 0.62rem 0.32rem 0.38rem;
+    padding: 0;
     border-color: var(--border-accent);
-    border-radius: 0.68rem;
+    border-radius: 0.65rem;
     background: var(--surface-selected);
-    box-shadow: 0 1px 2px var(--shadow-soft);
+    box-shadow: none;
     transition:
         border-color 160ms ease,
         background-color 160ms ease,
@@ -118,8 +113,8 @@ const props = defineProps<{
 
 .admin-row-actions-glyph {
     display: grid;
-    width: 1.9rem;
-    height: 1.9rem;
+    width: 2rem;
+    height: 2rem;
     flex: 0 0 auto;
     place-items: center;
     border: 1px solid var(--focus-halo);
