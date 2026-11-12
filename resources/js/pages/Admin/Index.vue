@@ -461,6 +461,37 @@ function organizationParent(row: Row) {
 function isPrimaryUnit(row: Row) {
     return row.parent_id === null || row.parent_id === undefined || row.parent_id === '';
 }
+function systemLogLevelClass(row: Row) {
+    const level = String(row.level ?? '').toUpperCase();
+    if (['ERROR', 'CRITICAL', 'ALERT', 'EMERGENCY'].includes(level)) return 'is-critical';
+    if (level === 'WARNING') return 'is-warning';
+    if (level === 'DEBUG') return 'is-debug';
+    return 'is-informational';
+}
+function formatSystemLogTime(value: unknown) {
+    if (!value || (typeof value !== 'string' && typeof value !== 'number')) {
+        return 'Belum tersedia';
+    }
+
+    const date = new Date(String(value));
+    if (Number.isNaN(date.getTime())) return String(value);
+
+    const datePart = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    }).format(date);
+    const timePart = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+    }).format(date);
+
+    return `${datePart}|${timePart} WIB`;
+}
 function organizationIsActive(row: Row) {
     return (
         row.is_active === true ||
@@ -780,6 +811,7 @@ function handleRecordAction(key: string, row: Row) {
             :class="{
                 'employee-directory': isEmployeeDirectory,
                 'organization-directory': isOrganizationDirectory,
+                'system-log-directory': resource === 'system_logs',
                 'standard-directory': usesDirectoryTable,
                 'training-register': isTrainingRegister,
                 'access-directory': isUserDirectory || usesDirectoryTable,
@@ -1001,13 +1033,13 @@ function handleRecordAction(key: string, row: Row) {
                             ></FormSelect
                         ></FormField></template
                 ><ActionButton
-                    v-if="isEmployeeDirectory || isOrganizationDirectory || isUserDirectory || isRoleDirectory || isAuditActivityDirectory"
+                    v-if="isEmployeeDirectory || isOrganizationDirectory || isUserDirectory || isRoleDirectory || isAuditActivityDirectory || resource === 'system_logs'"
                     variant="secondary"
                     type="button"
                     class="employee-filter-reset"
-                    :aria-label="isAuditActivityDirectory ? 'Reset filter audit aktivitas' : isOrganizationDirectory ? 'Reset filter unit kerja' : isEmployeeDirectory ? 'Reset filter pegawai' : isUserDirectory ? 'Reset filter akun pengguna' : 'Reset filter role'"
+                    :aria-label="isAuditActivityDirectory ? 'Reset filter audit aktivitas' : resource === 'system_logs' ? 'Reset filter log operasional' : isOrganizationDirectory ? 'Reset filter unit kerja' : isEmployeeDirectory ? 'Reset filter pegawai' : isUserDirectory ? 'Reset filter akun pengguna' : 'Reset filter role'"
                     title="Reset filter"
-                    @click="isAuditActivityDirectory ? resetAuditFilters() : resetDirectoryFilters()"
+                    @click="isAuditActivityDirectory || resource === 'system_logs' ? resetAuditFilters() : resetDirectoryFilters()"
                     ><RotateCcw :size="17" aria-hidden="true" /></ActionButton
                 ><ActionButton
                     v-else
@@ -1348,6 +1380,24 @@ function handleRecordAction(key: string, row: Row) {
                             </span>
                         </td>
                     </template>
+                    <template v-else-if="resource === 'system_logs'">
+                        <td><span class="system-log-id">{{ display(row, 'id') }}</span></td>
+                        <td>
+                            <time class="system-log-time" :datetime="typeof row.time === 'string' ? row.time : undefined">
+                                <template v-for="(part, index) in formatSystemLogTime(row.time).split('|')" :key="index">
+                                    <span>{{ part }}</span>
+                                </template>
+                            </time>
+                        </td>
+                        <td>
+                            <span class="system-log-level" :class="systemLogLevelClass(row)">
+                                <span aria-hidden="true"></span>
+                                {{ display(row, 'level') }}
+                            </span>
+                        </td>
+                        <td><span class="system-log-message">{{ display(row, 'message') }}</span></td>
+                        <td><span class="system-log-request-id">{{ display(row, 'request_id') }}</span></td>
+                    </template>
                     <td
                         v-else
                         v-for="column in displayColumns"
@@ -1361,7 +1411,7 @@ function handleRecordAction(key: string, row: Row) {
                         <AdminRowActions
                             :actions="recordActions(row)"
                             :links="recordLinks(row)"
-                            :compact="isEmployeeDirectory || isOrganizationDirectory || isUserDirectory || isRoleDirectory"
+                            :compact="isEmployeeDirectory || isOrganizationDirectory || isUserDirectory || isRoleDirectory || resource === 'system_logs'"
                             @select="handleRecordAction($event, row)"
                         />
                     </td>
@@ -2926,6 +2976,81 @@ function handleRecordAction(key: string, row: Row) {
 }
 .employee-directory :deep(.sip-tuntas-table td:nth-child(5)) {
     vertical-align: middle;
+}
+.system-log-directory :deep(.sip-tuntas-table tbody tr:nth-child(even):not(:has(.sip-tuntas-empty)) td) {
+    background-color: var(--surface-subtle) !important;
+}
+.system-log-directory :deep(.sip-tuntas-table tbody tr:nth-child(odd):not(:has(.sip-tuntas-empty)) td) {
+    background-color: var(--card) !important;
+}
+.system-log-directory :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
+    background-color: var(--surface-selected) !important;
+}
+.system-log-directory :deep(.sip-tuntas-table th:nth-child(3)),
+.system-log-directory :deep(.sip-tuntas-table td:nth-child(3)),
+.system-log-directory :deep(.sip-tuntas-table th:last-child),
+.system-log-directory :deep(.sip-tuntas-table td:last-child) {
+    text-align: center;
+    vertical-align: middle;
+}
+.system-log-id,
+.system-log-request-id {
+    font-variant-numeric: tabular-nums;
+}
+.system-log-time {
+    display: grid;
+    gap: 0.15rem;
+    white-space: nowrap;
+}
+.system-log-time span + span {
+    color: var(--muted-foreground);
+    font-size: 0.875em;
+}
+.system-log-request-id,
+.system-log-message {
+    display: block;
+    overflow-wrap: anywhere;
+}
+.system-log-level {
+    display: inline-flex;
+    min-width: 5.25rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 680;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.system-log-level > span {
+    width: 0.4rem;
+    height: 0.4rem;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: currentColor;
+}
+.system-log-level.is-critical {
+    border-color: var(--destructive-border);
+    background: var(--destructive-surface);
+    color: var(--destructive-foreground);
+}
+.system-log-level.is-warning {
+    border-color: var(--warning-border);
+    background: var(--warning-surface);
+    color: var(--warning-foreground);
+}
+.system-log-level.is-informational {
+    border-color: var(--info-border);
+    background: var(--info-surface);
+    color: var(--info-foreground);
+}
+.system-log-level.is-debug {
+    border-color: var(--border-subtle);
+    background: var(--surface-subtle);
+    color: var(--muted-foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {
