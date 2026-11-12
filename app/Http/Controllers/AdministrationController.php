@@ -127,6 +127,18 @@ class AdministrationController extends Controller
                 $q->where('employees.position', $filters['position']);
             }
         }
+        if ($resource === 'organizations') {
+            $filters = $request->validate([
+                'parent_id' => ['nullable', 'integer', 'exists:organizational_units,id'],
+                'organization_level' => ['nullable', Rule::in(['eselon1', 'eselon2'])],
+            ]);
+            if (! empty($filters['parent_id'])) {
+                $q->where('organizational_units.parent_id', $filters['parent_id']);
+            }
+            if (! empty($filters['organization_level'])) {
+                $q->where('organizational_units.organization_level', $filters['organization_level']);
+            }
+        }
         if ($resource === 'users' && ($request->filled('role_id') || $request->filled('scope_unit_id'))) {
             $q->whereExists(function (Builder $sub) use ($request) {
                 $sub->selectRaw('1')->from('user_access_assignments as account_filter')
@@ -210,6 +222,12 @@ class AdministrationController extends Controller
                 ->pluck('position')
                 ->all();
         }
+        if ($resource === 'organizations') {
+            $options['organizationParents'] = DB::table('organizational_units')
+                ->whereNull('parent_id')
+                ->orderBy('name')
+                ->get(['id', 'name']);
+        }
 
         return Inertia::render('Admin/Index', compact('resource', 'title', 'records', 'fields', 'options') + [
             'baseUrl' => '/administrasi/'.$resource, 'filters' => [
@@ -219,6 +237,8 @@ class AdministrationController extends Controller
                 'status' => $request->input('status', ''),
                 'unit_id' => $request->input('unit_id', ''),
                 'position' => $request->input('position', ''),
+                'parent_id' => $request->input('parent_id', ''),
+                'organization_level' => $request->input('organization_level', ''),
                 'permission_module' => $request->input('permission_module', ''),
             ],
             'permissions' => collect(['create', 'update', 'archive'])->mapWithKeys(fn ($a) => [$a => $this->access->permissionAllowed($request->user(), $this->permission($resource, $a))])->all() + [

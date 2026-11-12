@@ -50,6 +50,7 @@ const props = defineProps<{
         roles?: { id: number; name: string }[];
         permissions?: { id: number; code: string; module?: string; description?: string }[];
         units?: { id: number; name: string }[];
+        organizationParents?: { id: number; name: string }[];
         employees?: { id: number; name: string }[];
     positions?: string[];
     };
@@ -87,6 +88,8 @@ const accountScopeFilter = ref(props.filters?.scope_unit_id ?? '');
 const statusFilter = ref(props.filters?.status ?? '');
 const employeeUnitFilter = ref(props.filters?.unit_id ?? '');
 const employeePositionFilter = ref(props.filters?.position ?? '');
+const organizationParentFilter = ref(props.filters?.parent_id ?? '');
+const organizationLevelFilter = ref(props.filters?.organization_level ?? '');
 const permissionModuleFilter = ref(props.filters?.permission_module ?? '');
 let filterTimer: ReturnType<typeof setTimeout> | undefined;
 let isApplyingFilters = false;
@@ -122,10 +125,12 @@ function applyFilters() {
         });
     }, search.value !== (props.filters?.search ?? '') ? 350 : 0);
 }
-function resetEmployeeFilters() {
+function resetDirectoryFilters() {
     search.value = '';
     employeeUnitFilter.value = '';
     employeePositionFilter.value = '';
+    organizationParentFilter.value = '';
+    organizationLevelFilter.value = '';
     statusFilter.value = '';
 }
 watch(
@@ -138,6 +143,8 @@ watch(
         statusFilter.value = filters?.status ?? '';
         employeeUnitFilter.value = filters?.unit_id ?? '';
         employeePositionFilter.value = filters?.position ?? '';
+        organizationParentFilter.value = filters?.parent_id ?? '';
+        organizationLevelFilter.value = filters?.organization_level ?? '';
         permissionModuleFilter.value = filters?.permission_module ?? '';
     },
 );
@@ -148,6 +155,8 @@ watchPostEffect(() => {
     statusFilter.value;
     employeeUnitFilter.value;
     employeePositionFilter.value;
+    organizationParentFilter.value;
+    organizationLevelFilter.value;
     permissionModuleFilter.value;
     auditFilters.value;
     if (!isApplyingFilters) applyFilters();
@@ -224,12 +233,15 @@ const directoryFilters = computed(() =>
           : isOrganizationDirectory.value || isEmployeeDirectory.value
             ? {
                   status: statusFilter.value,
-                  ...(isEmployeeDirectory.value
+                  ...(isOrganizationDirectory.value
                       ? {
+                            parent_id: organizationParentFilter.value,
+                            organization_level: organizationLevelFilter.value,
+                        }
+                      : {
                             unit_id: employeeUnitFilter.value,
                             position: employeePositionFilter.value,
-                        }
-                      : {}),
+                        }),
               }
           : {},
 );
@@ -247,7 +259,12 @@ const roleEmptyText = computed(() =>
         : 'Belum ada role yang tercatat.',
 );
 const organizationEmptyText = computed(() => {
-    if (search.value.trim()) {
+    if (
+        search.value.trim() ||
+        organizationParentFilter.value ||
+        organizationLevelFilter.value ||
+        statusFilter.value
+    ) {
         return 'Tidak ada unit yang cocok. Coba kata kunci lain atau kosongkan pencarian.';
     }
     return 'Belum ada unit organisasi yang tercatat.';
@@ -425,6 +442,9 @@ function organizationParent(row: Row) {
         return row.parent_name;
     }
     return `Unit #${String(row.parent_id)}`;
+}
+function isPrimaryUnit(row: Row) {
+    return row.parent_id === null || row.parent_id === undefined || row.parent_id === '';
 }
 function organizationIsActive(row: Row) {
     return (
@@ -744,6 +764,7 @@ function handleRecordAction(key: string, row: Row) {
             class="sip-tuntas-section"
             :class="{
                 'employee-directory': isEmployeeDirectory,
+                'organization-directory': isOrganizationDirectory,
                 'standard-directory': usesDirectoryTable,
                 'training-register': isTrainingRegister,
                 'access-directory': isUserDirectory || usesDirectoryTable,
@@ -821,6 +842,33 @@ function handleRecordAction(key: string, row: Row) {
                         <option v-for="position in options?.positions ?? []" :key="position" :value="position">
                             {{ position }}
                         </option>
+                    </FormSelect>
+                </FormField>
+                <FormField
+                    v-if="isOrganizationDirectory"
+                    id="organization-parent-filter"
+                    label="Unit induk"
+                    class="access-filter-select"
+                    v-slot="{ controlAttrs }"
+                >
+                    <FormSelect v-bind="controlAttrs" v-model="organizationParentFilter">
+                        <option value="">Semua unit induk</option>
+                        <option v-for="unit in options?.organizationParents ?? []" :key="unit.id" :value="unit.id">
+                            {{ unit.name }}
+                        </option>
+                    </FormSelect>
+                </FormField>
+                <FormField
+                    v-if="isOrganizationDirectory"
+                    id="organization-level-filter"
+                    label="Tingkat"
+                    class="access-filter-select"
+                    v-slot="{ controlAttrs }"
+                >
+                    <FormSelect v-bind="controlAttrs" v-model="organizationLevelFilter">
+                        <option value="">Semua tingkat</option>
+                        <option value="eselon1">Eselon I</option>
+                        <option value="eselon2">Eselon II</option>
                     </FormSelect>
                 </FormField>
                 <FormField
@@ -971,13 +1019,13 @@ function handleRecordAction(key: string, row: Row) {
                         </button>
                     </div>
                 </div><ActionButton
-                    v-else-if="isEmployeeDirectory"
+                    v-else-if="isEmployeeDirectory || isOrganizationDirectory"
                     variant="secondary"
                     type="button"
                     class="employee-filter-reset"
-                    aria-label="Reset filter pegawai"
+                    :aria-label="isOrganizationDirectory ? 'Reset filter unit kerja' : 'Reset filter pegawai'"
                     title="Reset filter"
-                    @click="resetEmployeeFilters"
+                    @click="resetDirectoryFilters"
                     ><RotateCcw :size="17" aria-hidden="true" /></ActionButton
                 ><ActionButton
                     v-else
@@ -1146,7 +1194,7 @@ function handleRecordAction(key: string, row: Row) {
                 :caption="title"
                 :column-count="
                     isOrganizationDirectory
-                        ? 7
+                        ? 6
                         : isUserDirectory
                           ? 6
                           : isRoleDirectory
@@ -1174,7 +1222,6 @@ function handleRecordAction(key: string, row: Row) {
                 ><template #header>
                     <template v-if="isOrganizationDirectory">
                         <th scope="col">Nama unit</th>
-                        <th scope="col">Kode</th>
                         <th scope="col">Unit induk</th>
                         <th scope="col">Tingkat</th>
                         <th scope="col">Klasifikasi</th>
@@ -1222,7 +1269,13 @@ function handleRecordAction(key: string, row: Row) {
                         <th scope="col">Aksi</th>
                     </template>
                 </template>
-                <tr v-for="row in records.data" :key="row.id">
+                <tr
+                    v-for="row in records.data"
+                    :key="row.id"
+                    :class="{
+                        'is-primary-unit': isOrganizationDirectory && isPrimaryUnit(row),
+                    }"
+                >
                     <template v-if="isOrganizationDirectory">
                         <td>
                             <div
@@ -1246,28 +1299,25 @@ function handleRecordAction(key: string, row: Row) {
                                 <span>{{ display(row, 'name') }}</span>
                             </div>
                         </td>
-                        <td>
-                            <span class="organization-code">{{
-                                display(row, 'code')
-                            }}</span>
-                        </td>
                         <td>{{ organizationParent(row) }}</td>
                         <td>{{ display(row, 'organization_level') }}</td>
                         <td>{{ display(row, 'classification') }}</td>
                         <td>
                             <span
-                                class="organization-status"
-                                :class="
-                                    organizationIsActive(row)
-                                        ? 'is-active'
-                                        : 'is-inactive'
-                                "
+                                class="directory-status-indicator"
+                                :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
+                                role="img"
+                                :aria-label="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
+                                :title="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
                             >
-                                {{
-                                    organizationIsActive(row)
-                                        ? 'Aktif'
-                                        : 'Tidak aktif'
-                                }}
+                                <span
+                                    class="admin-record-status"
+                                    :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
+                                    aria-hidden="true"
+                                >
+                                    <Check v-if="organizationIsActive(row)" :size="15" aria-hidden="true" />
+                                    <CircleX v-else :size="15" aria-hidden="true" />
+                                </span>
                             </span>
                         </td>
                     </template>
@@ -1289,8 +1339,11 @@ function handleRecordAction(key: string, row: Row) {
                         </td>
                         <td>
                             <span
-                                class="employee-status-indicator"
+                                class="directory-status-indicator"
                                 :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
+                                role="img"
+                                :aria-label="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
+                                :title="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
                             >
                             <span
                                 class="admin-record-status"
@@ -1299,8 +1352,7 @@ function handleRecordAction(key: string, row: Row) {
                                         ? 'is-active'
                                         : 'is-inactive'
                                 "
-                                :aria-label="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
-                                :title="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
+                                aria-hidden="true"
                             >
                                 <Check v-if="organizationIsActive(row)" :size="15" aria-hidden="true" />
                                 <CircleX v-else :size="15" aria-hidden="true" />
@@ -1366,6 +1418,7 @@ function handleRecordAction(key: string, row: Row) {
                         <AdminRowActions
                             :actions="recordActions(row)"
                             :links="recordLinks(row)"
+                            :compact="isEmployeeDirectory || isOrganizationDirectory"
                             @select="handleRecordAction($event, row)"
                         />
                     </td>
@@ -2229,7 +2282,10 @@ function handleRecordAction(key: string, row: Row) {
     text-align: center;
     vertical-align: middle;
 }
-.employee-status-indicator {
+.employee-directory :deep(.sip-tuntas-table th:nth-child(n + 3)) {
+    text-align: center;
+}
+.directory-status-indicator {
     display: inline-flex;
     width: 2.25rem;
     height: 2.25rem;
@@ -2237,15 +2293,15 @@ function handleRecordAction(key: string, row: Row) {
     justify-content: center;
     border-radius: 50%;
 }
-.employee-status-indicator.is-active {
+.directory-status-indicator.is-active {
     background: var(--success-surface);
     color: var(--success-foreground);
 }
-.employee-status-indicator.is-inactive {
+.directory-status-indicator.is-inactive {
     background: var(--destructive-surface);
     color: var(--destructive-foreground);
 }
-.employee-status-indicator .admin-record-status {
+.directory-status-indicator .admin-record-status {
     border: 0;
     background: transparent;
     color: inherit;
@@ -2258,6 +2314,30 @@ function handleRecordAction(key: string, row: Row) {
 }
 .employee-directory :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
     background-color: var(--surface-selected) !important;
+}
+.organization-directory :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)) td) {
+    background-color: var(--card) !important;
+}
+.organization-directory :deep(.sip-tuntas-table tbody tr.is-primary-unit td) {
+    background-color: var(--muted) !important;
+}
+.organization-directory :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
+    background-color: var(--surface-selected) !important;
+}
+.organization-directory :deep(.sip-tuntas-table th:nth-child(n + 2)),
+.organization-directory :deep(.sip-tuntas-table td:nth-child(n + 3)) {
+    text-align: center;
+    vertical-align: middle;
+}
+.organization-directory :deep(.sip-tuntas-table td:nth-child(2)) {
+    text-align: left;
+    vertical-align: middle;
+}
+.organization-directory :deep(.sip-tuntas-table thead th:nth-child(2)) {
+    text-align: left;
+}
+.organization-directory :deep(.sip-tuntas-table thead th:last-child) {
+    text-align: center;
 }
 
 
@@ -3025,6 +3105,35 @@ function handleRecordAction(key: string, row: Row) {
 }
 .standard-directory .admin-custom-result-range {
     padding-inline: 1.5rem;
+}
+.employee-directory :deep(.sip-tuntas-table) {
+    table-layout: fixed;
+}
+.employee-directory :deep(.sip-tuntas-table th:nth-child(1)),
+.employee-directory :deep(.sip-tuntas-table td:nth-child(1)) {
+    width: 16%;
+}
+.employee-directory :deep(.sip-tuntas-table th:nth-child(2)),
+.employee-directory :deep(.sip-tuntas-table td:nth-child(2)) {
+    width: 38%;
+}
+.employee-directory :deep(.sip-tuntas-table th:nth-child(3)),
+.employee-directory :deep(.sip-tuntas-table td:nth-child(3)) {
+    width: 27%;
+    text-align: center;
+}
+.employee-directory :deep(.sip-tuntas-table th:nth-child(4)),
+.employee-directory :deep(.sip-tuntas-table td:nth-child(4)) {
+    width: 10%;
+    text-align: center;
+}
+.employee-directory :deep(.sip-tuntas-table th:nth-child(5)),
+.employee-directory :deep(.sip-tuntas-table td:nth-child(5)) {
+    width: 9%;
+    text-align: center;
+}
+.employee-directory :deep(.sip-tuntas-table td:nth-child(5)) {
+    vertical-align: middle;
 }
 
 @media (prefers-reduced-motion: reduce) {

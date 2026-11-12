@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
-import { ChevronDown, MoreHorizontal } from '@lucide/vue';
+import { MoreHorizontal } from '@lucide/vue';
 import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
 import {
     DropdownMenu,
@@ -29,18 +29,19 @@ function handleCloseFocus(event: Event) {
 const props = defineProps<{
     actions: { key: string; label: string; destructive?: boolean }[];
     links?: { label: string; href: string }[];
+    compact?: boolean;
 }>();
 </script>
 
 <template>
-    <div class="admin-row-actions">
+    <div class="admin-row-actions" :class="{ 'is-compact': props.compact }">
         <DropdownMenu v-model:open="menuOpen" :modal="false">
             <DropdownMenuTrigger as-child>
                 <ActionButton
                     variant="secondary"
                     class="admin-row-actions-trigger"
-                    aria-label="Buka menu aksi"
-                    title="Aksi"
+                    aria-label="Buka menu tindakan"
+                    title="Buka menu tindakan"
                 >
                     <span class="admin-row-actions-glyph" aria-hidden="true">
                         <MoreHorizontal class="size-4" />
@@ -52,7 +53,7 @@ const props = defineProps<{
                 align="end"
                 class="premium-surface workspace-action-menu w-52"
             >
-                <DropdownMenuLabel>Tindakan</DropdownMenuLabel>
+                <DropdownMenuLabel>Tindakan tersedia</DropdownMenuLabel>
                 <template v-for="action in actions" :key="action.key">
                     <DropdownMenuSeparator v-if="action.destructive" />
                     <DropdownMenuItem
@@ -123,35 +124,43 @@ const props = defineProps<{
     color: var(--link);
 }
 
-.admin-row-actions-copy {
-    display: flex;
-    min-width: 2.5rem;
-    flex-direction: column;
-    align-items: flex-start;
-    line-height: 1.15;
+.admin-row-actions.is-compact {
+    width: 100%;
+    min-height: 2.25rem;
+    align-items: center;
+    justify-content: center;
 }
 
-.admin-row-actions-copy strong {
-    color: var(--foreground);
-    font-size: 0.78rem;
-    font-weight: 700;
-}
-
-.admin-row-actions-chevron {
-    width: 0.85rem;
-    height: 0.85rem;
-    margin-left: 0.08rem;
+.admin-row-actions.is-compact .admin-row-actions-trigger {
+    width: 2.25rem;
+    min-height: 2.25rem;
+    height: 2.25rem;
+    border-color: transparent;
+    border-radius: 0.55rem;
+    background: transparent;
     color: var(--muted-foreground);
-    transition: transform 160ms ease;
 }
 
-.admin-row-actions-trigger[data-state='open'] .admin-row-actions-chevron {
-    transform: rotate(180deg);
+.admin-row-actions.is-compact .admin-row-actions-trigger:hover,
+.admin-row-actions.is-compact .admin-row-actions-trigger[data-state='open'] {
+    border-color: var(--border-subtle);
+    background: var(--surface-selected);
+    color: var(--link);
+    box-shadow: none;
+    transform: none;
+}
+
+.admin-row-actions.is-compact .admin-row-actions-glyph {
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .admin-row-actions-trigger,
-    .admin-row-actions-chevron {
+    .admin-row-actions-trigger {
         transition: none;
     }
 }
