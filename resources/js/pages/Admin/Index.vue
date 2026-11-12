@@ -82,6 +82,7 @@ const isEmployeeDirectory = computed(() => props.resource === 'employees');
 const isTrainingRegister = computed(() => props.resource === 'trainings');
 const isUserDirectory = computed(() => props.resource === 'users');
 const isRoleDirectory = computed(() => props.resource === 'roles');
+const isAuditActivityDirectory = computed(() => props.resource === 'audit_logs');
 const accountRoleFilter = ref(props.filters?.role_id ?? '');
 const accountScopeFilter = ref(props.filters?.scope_unit_id ?? '');
 const statusFilter = ref(props.filters?.status ?? '');
@@ -95,6 +96,12 @@ const isApplyingFilters = ref(false);
 let lastAppliedFilters = '';
 function applyFilters() {
     if (filterTimer) clearTimeout(filterTimer);
+    const debounceTextInput =
+        search.value.trim() !== (props.filters?.search ?? '') ||
+        Object.entries(auditFilters.value).some(([key, value]) =>
+            !['from', 'to', 'result', 'module'].includes(key) &&
+            value !== (props.filters?.[key] ?? ''),
+        );
     filterTimer = setTimeout(() => {
         const values = {
             search: search.value.trim(),
@@ -122,7 +129,7 @@ function applyFilters() {
             replace: true,
             onFinish: () => { isApplyingFilters.value = false; },
         });
-    }, search.value !== (props.filters?.search ?? '') ? 350 : 0);
+    }, debounceTextInput ? 350 : 0);
 }
 function resetDirectoryFilters() {
     search.value = '';
@@ -134,6 +141,12 @@ function resetDirectoryFilters() {
     organizationLevelFilter.value = '';
     statusFilter.value = '';
     permissionModuleFilter.value = '';
+}
+function resetAuditFilters() {
+    search.value = '';
+    auditFilters.value = Object.fromEntries(
+        Object.keys(auditFilters.value).map((key) => [key, '']),
+    );
 }
 watch(
     () => [props.resource, props.filters] as const,
@@ -988,13 +1001,13 @@ function handleRecordAction(key: string, row: Row) {
                             ></FormSelect
                         ></FormField></template
                 ><ActionButton
-                    v-if="isEmployeeDirectory || isOrganizationDirectory || isUserDirectory || isRoleDirectory"
+                    v-if="isEmployeeDirectory || isOrganizationDirectory || isUserDirectory || isRoleDirectory || isAuditActivityDirectory"
                     variant="secondary"
                     type="button"
                     class="employee-filter-reset"
-                    :aria-label="isOrganizationDirectory ? 'Reset filter unit kerja' : isEmployeeDirectory ? 'Reset filter pegawai' : isUserDirectory ? 'Reset filter akun pengguna' : 'Reset filter role'"
+                    :aria-label="isAuditActivityDirectory ? 'Reset filter audit aktivitas' : isOrganizationDirectory ? 'Reset filter unit kerja' : isEmployeeDirectory ? 'Reset filter pegawai' : isUserDirectory ? 'Reset filter akun pengguna' : 'Reset filter role'"
                     title="Reset filter"
-                    @click="resetDirectoryFilters"
+                    @click="isAuditActivityDirectory ? resetAuditFilters() : resetDirectoryFilters()"
                     ><RotateCcw :size="17" aria-hidden="true" /></ActionButton
                 ><ActionButton
                     v-else

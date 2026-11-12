@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Eye, ShieldCheck, UserRound } from '@lucide/vue';
+import { Check, CircleX, Eye, ShieldCheck, UserRound } from '@lucide/vue';
 import WorkspaceDialog from './WorkspaceDialog.vue';
 import AuditValue from './AuditValue.vue';
 import {
@@ -204,21 +204,34 @@ function clientInfo(row: AuditRecord) {
                         </td>
                         <td>
                             <span
-                                class="audit-result"
+                                class="audit-result-indicator"
                                 :class="String(row.result)"
-                                >{{ auditResult(row.result) }}</span
+                                role="img"
+                                :aria-label="auditResult(row.result)"
+                                :title="auditResult(row.result)"
+                                ><Check
+                                    v-if="row.result === 'succeeded'"
+                                    :size="16"
+                                    aria-hidden="true"
+                                /><CircleX
+                                    v-else
+                                    :size="16"
+                                    aria-hidden="true"
+                                /></span
                             >
                         </td>
                         <td>
-                            <button
-                                type="button"
-                                class="audit-detail-button"
-                                :aria-label="`Lihat detail ${auditAction(row)} oleh ${auditActor(row)} pada ${auditDate(row.occurred_at)}, ${auditDate(row.occurred_at, true)}`"
-                                :title="`Lihat detail ${auditAction(row)}`"
-                                @click="inspect(row)"
-                            >
-                                <Eye :size="18" aria-hidden="true" />
-                            </button>
+                            <div class="audit-action-group">
+                                <button
+                                    type="button"
+                                    class="audit-detail-button"
+                                    :aria-label="`Lihat detail ${auditAction(row)} oleh ${auditActor(row)} pada ${auditDate(row.occurred_at)}, ${auditDate(row.occurred_at, true)}`"
+                                    :title="`Lihat detail ${auditAction(row)}`"
+                                    @click="inspect(row)"
+                                >
+                                    <Eye :size="17" aria-hidden="true" />
+                                </button>
+                            </div>
                         </td>
                     </tr>
                     <tr v-if="!records.length">
@@ -333,11 +346,24 @@ function clientInfo(row: AuditRecord) {
 .audit-table tbody tr:last-child td {
     border-bottom: 0;
 }
-.audit-table tbody tr:hover {
+.audit-table tbody tr:nth-child(even):not(:has(.audit-empty)) td {
     background: var(--surface-subtle);
+}
+.audit-table tbody tr:nth-child(odd):not(:has(.audit-empty)) td {
+    background: var(--card);
+}
+.audit-table tbody tr:hover:not(:has(.audit-empty)) td {
+    background: var(--surface-selected);
 }
 .audit-table :is(th, td):first-child { padding-inline-start: 1.5rem; }
 .audit-table :is(th, td):last-child { padding-inline-end: 1.5rem; text-align: right; }
+.audit-table th:nth-child(5),
+.audit-table td:nth-child(5),
+.audit-table thead th:last-child,
+.audit-table tbody td:last-child {
+    text-align: center;
+    vertical-align: middle;
+}
 .audit-table td:nth-child(3) {
     min-width: 220px;
     max-width: 340px;
@@ -392,6 +418,29 @@ function clientInfo(row: AuditRecord) {
     font-weight: 650;
     white-space: nowrap;
 }
+.audit-result-indicator {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+}
+.audit-result-indicator.succeeded {
+    background: var(--success-surface);
+    color: var(--success-foreground);
+}
+.audit-result-indicator.failed,
+.audit-result-indicator.denied {
+    background: var(--destructive-surface);
+    color: var(--destructive-foreground);
+}
+.audit-action-group {
+    display: flex;
+    min-height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+}
 .audit-result.succeeded {
     color: var(--success-foreground);
     background: var(--success-surface);
@@ -406,19 +455,18 @@ function clientInfo(row: AuditRecord) {
 .audit-detail-button {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
-    margin-inline: auto;
-    border: 1px solid var(--info-border);
-    border-radius: 12px;
-    background: var(--info-surface);
-    color: var(--info-foreground);
-    transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid transparent;
+    border-radius: 0.55rem;
+    background: transparent;
+    color: var(--muted-foreground);
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 .audit-detail-button:hover {
     background: var(--surface-selected);
-    border-color: var(--primary);
-    transform: translateY(-1px);
+    border-color: var(--border-subtle);
+    color: var(--link);
 }
 .audit-detail-button:focus-visible,
 .audit-table-scroll:focus-visible,
