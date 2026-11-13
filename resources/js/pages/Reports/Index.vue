@@ -8,6 +8,7 @@ import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
 import Pagination from '@/components/sip-tuntas/Pagination.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
+import { RotateCcw } from '@lucide/vue';
 import type {
     FindingInput,
     Unit,
@@ -25,7 +26,7 @@ type Report = {
 };
 const props = defineProps<{
     reports: { data: Report[]; links: [] };
-    filters: { source?: string; q?: string };
+    filters: { source?: string; q?: string; unit?: string; status?: string };
     units: Unit[];
     summary: {
         reports: number;
@@ -42,6 +43,7 @@ let exportTimer: ReturnType<typeof setTimeout> | undefined;
 const exportRequest = new AbortController();
 onUnmounted(() => {
     clearTimeout(exportTimer);
+    clearTimeout(filterTimer);
     exportRequest.abort();
 });
 function downloadExport(id: string) {
@@ -107,6 +109,38 @@ async function queueExport() {
 }
 const q = ref(props.filters.q ?? '');
 const source = ref(props.filters.source ?? '');
+const unit = ref(props.filters.unit ?? '');
+const status = ref(props.filters.status ?? '');
+let filterTimer: ReturnType<typeof setTimeout> | undefined;
+let filterRequest = 0;
+function applyFilters() {
+    const request = ++filterRequest;
+    router.get('/laporan', {
+        q: q.value.trim(),
+        source: source.value,
+        unit: unit.value,
+        status: status.value,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        onFinish: () => {
+            if (request === filterRequest) filterTimer = undefined;
+        },
+    });
+}
+function scheduleFilters() {
+    if (filterTimer) clearTimeout(filterTimer);
+    filterTimer = setTimeout(applyFilters, 300);
+}
+function resetFilters() {
+    if (filterTimer) clearTimeout(filterTimer);
+    q.value = '';
+    unit.value = '';
+    status.value = '';
+    applyFilters();
+}
+watch([q, unit, status], scheduleFilters);
 const createDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const blankFinding = (): FindingInput => ({
     title: '',
@@ -129,13 +163,11 @@ const form = useForm({
 watch(sourceScope, (value) => {
     if (value) form.source = value;
 });
-function search() {
-    router.get(
-        '/laporan',
-        { q: q.value, source: source.value },
-        { preserveState: true, replace: true },
-    );
-}
+watch(() => props.filters, (filters) => {
+    q.value = filters.q ?? '';
+    unit.value = filters.unit ?? '';
+    status.value = filters.status ?? '';
+}, { deep: true });
 function submit() {
     form.post('/laporan', {
         onSuccess: () => {
@@ -346,32 +378,47 @@ function submit() {
                     </button>
                 </div>
             </div>
-            <form class="report-filter" @submit.prevent="search">
-                <div class="sip-tuntas-field">
-                    <label for="search">Cari judul atau nomor laporan</label
+            <form class="report-filter report-filter-toolbar" @submit.prevent>
+                <div class="sip-tuntas-field report-filter-search">
+                    <label for="search">Cari</label
                     ><FormInput
                         id="search"
                         v-model="q"
                         type="search"
-                        placeholder="Judul atau nomor laporan…"
+                        placeholder="Judul atau nomor laporan"
                     />
                 </div>
-                <div class="sip-tuntas-field">
-                    <label for="filter-source">Sumber</label>
-                    <div class="sip-tuntas-actions">
-                        <FormSelect
-                            id="filter-source"
-                            v-model="source"
-                            class="min-w-0 flex-1"
+                <div class="sip-tuntas-field report-filter-unit">
+                    <label for="filter-unit">Unit Kerja</label>
+                    <FormSelect id="filter-unit" v-model="unit">
+                        <option value="">Semua unit kerja</option>
+                        <option
+                            v-for="item in units"
+                            :key="item.id"
+                            :value="String(item.id)"
                         >
-                            <option value="">Semua sumber</option>
-                            <option>APIP</option>
-                            <option>BPK</option>
-                            <option>BPKP</option></FormSelect
-                        ><button class="sip-tuntas-button secondary">
-                            Terapkan
-                        </button>
-                    </div>
+                            {{ item.name }}
+                        </option>
+                    </FormSelect>
+                </div>
+                <div class="sip-tuntas-field report-filter-status">
+                    <label for="filter-status">Status</label>
+                    <FormSelect id="filter-status" v-model="status">
+                        <option value="">Semua status</option>
+                        <option value="open">Terbuka</option>
+                        <option value="closed">Ditutup</option>
+                    </FormSelect>
+                </div>
+                <div class="report-filter-reset">
+                    <button
+                        type="button"
+                        class="sip-tuntas-button secondary"
+                        aria-label="Reset filter"
+                        title="Reset filter"
+                        @click="resetFilters"
+                    >
+                        <RotateCcw :size="18" aria-hidden="true" />
+                    </button>
                 </div>
             </form>
             <div class="report-register-results">
@@ -528,12 +575,53 @@ function submit() {
     margin: 0;
 }
 .report-register-list .report-filter {
-    grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 1rem;
+    padding: 0.9rem 1rem;
+    margin-bottom: 1rem;
     border: 1px solid var(--border-subtle);
-    padding: 0.625rem 0.75rem;
-    border-radius: 0.625rem;
-    gap: 0.75rem;
+    border-radius: 0.75rem;
     background: var(--background);
+}
+.report-register-list .report-filter .sip-tuntas-field {
+    gap: 0.45rem;
+}
+.report-register-list .report-filter .sip-tuntas-field > label {
+    color: var(--foreground);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+}
+.report-register-list .report-filter :deep(input:not([type='checkbox'])),
+.report-register-list .report-filter :deep(select) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    border-radius: 0.625rem;
+    background: var(--background);
+}
+.report-register-list .report-filter :deep([role='combobox']) {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    justify-content: space-between;
+    border-radius: 0.625rem;
+}
+.report-register-list .report-filter-reset {
+    display: flex;
+    align-items: end;
+}
+.report-register-list .report-filter-reset > button {
+    display: grid;
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    flex: 0 0 2.75rem;
+    place-items: center;
+    padding: 0;
+    border-radius: 0.625rem;
 }
 .report-register-results {
     display: flex;
@@ -606,7 +694,13 @@ function submit() {
 }
 @media (max-width: 60rem) {
     .report-register-list .report-filter {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+    .report-register-list .report-filter-search {
+        grid-column: 1 / -1;
+    }
+    .report-register-list .report-filter-reset {
+        justify-content: end;
     }
 }
 @media (max-width: 42rem) {
@@ -628,7 +722,16 @@ function submit() {
         border-inline-end: 1px solid var(--border-subtle);
     }
     .report-register-list .report-filter {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.75rem;
         padding: 0.875rem;
+    }
+    .report-register-list .report-filter-search {
+        grid-column: auto;
+    }
+    .report-register-list .report-filter-reset > button {
+        width: 100%;
+        min-width: 0;
     }
     .report-register-heading .report-register-actions {
         width: 100%;

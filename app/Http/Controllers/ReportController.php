@@ -43,7 +43,12 @@ class ReportController extends Controller
     public function index(Request $request): Response
     {
         $this->access->authorize($request->user(), 'reports.view');
-        $filter = $request->validate(['source' => ['nullable', Rule::in(['APIP', 'BPK', 'BPKP'])], 'q' => ['nullable', 'string', 'max:200']]);
+        $filter = $request->validate([
+            'source' => ['nullable', Rule::in(['APIP', 'BPK', 'BPKP'])],
+            'q' => ['nullable', 'string', 'max:200'],
+            'unit' => ['nullable', 'integer', 'exists:organizational_units,id'],
+            'status' => ['nullable', Rule::in(['open', 'closed'])],
+        ]);
         $visible = $this->access->findings($request->user());
         $reports = AuditReport::query()->whereNull('archived_at')
             ->where(function ($q) use ($visible, $request) {
@@ -53,6 +58,8 @@ class ReportController extends Controller
                 }
             })
             ->when($filter['source'] ?? null, fn ($q, $source) => $q->where('source', $source))
+            ->when($filter['unit'] ?? null, fn ($q, $unit) => $q->whereHas('findings', fn ($findings) => $findings->whereNull('archived_at')->where('audited_unit_id', $unit)))
+            ->when($filter['status'] ?? null, fn ($q, $status) => $q->where('lifecycle_status', $status))
             ->when($filter['q'] ?? null, fn ($q, $term) => $q->where(function ($q) use ($term) {
                 $q->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($term).'%'])->orWhereRaw('LOWER(report_number) LIKE ?', ['%'.mb_strtolower($term).'%']);
             }));
@@ -67,7 +74,7 @@ class ReportController extends Controller
             ->orderByDesc('report_date')->orderByDesc('id')->paginate(20)->withQueryString();
 
         return Inertia::render('Reports/Index', [
-            'reports' => $reports, 'summary' => $summary, 'filters' => ['source' => $filter['source'] ?? '', 'q' => $filter['q'] ?? ''],
+            'reports' => $reports, 'summary' => $summary, 'filters' => ['source' => $filter['source'] ?? '', 'q' => $filter['q'] ?? '', 'unit' => (string) ($filter['unit'] ?? ''), 'status' => $filter['status'] ?? ''],
             'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get(),
         ]);
     }

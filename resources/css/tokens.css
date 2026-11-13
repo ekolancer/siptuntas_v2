@@ -103,6 +103,7 @@
         var(--palette-white)
     );
     --ring: var(--palette-primary);
+    --focus-indicator: #4b8fea;
     --border-subtle: color-mix(in srgb, var(--border) 70%, var(--card));
     --border-accent: color-mix(in srgb, var(--primary) 40%, var(--border));
     --surface-subtle: color-mix(in srgb, var(--muted) 60%, var(--card));

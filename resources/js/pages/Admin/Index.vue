@@ -1949,11 +1949,11 @@ function handleRecordAction(key: string, row: Row) {
 .account-detail-identity h3 { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.025em; overflow-wrap: anywhere; }
 .account-detail-username { margin-top: 0.15rem; font-size: 0.76rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .account-detail-identity > .organization-status { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
-.account-detail-created { display: flex; align-items: center; gap: 0.6rem; width: 100%; margin-top: 0; padding: 0.7rem 0.2rem; color: var(--muted-foreground); }
+.account-detail-created { display: flex; grid-column: 1 / -1; align-items: center; gap: 0.6rem; width: 100%; min-width: 0; margin-top: 0; padding: 0.7rem 0.2rem; color: var(--muted-foreground); }
 .account-detail-created > svg { flex-shrink: 0; margin-top: 0.15rem; }
-.account-detail-created > div { display: grid; gap: 0.25rem; }
+.account-detail-created > div { display: grid; min-width: 0; gap: 0.25rem; }
 .account-detail-created span { font-size: 0.75rem; }
-.account-detail-created time { color: var(--foreground); font-size: 0.75rem; line-height: 1.65; }
+.account-detail-created time { color: var(--foreground); font-size: 0.75rem; line-height: 1.65; overflow-wrap: anywhere; }
 .account-detail-information { min-width: 0; padding: 0.75rem 0.9rem; border: 1px solid var(--border); border-radius: 12px; }
 .account-detail-section + .account-detail-section { margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid var(--border); }
 .account-detail-section > header { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.7rem; }

@@ -225,7 +225,7 @@ function detailsFor(name: string) {
     <Page
         class="platform-compact"
         title="Pengaturan aplikasi"
-        description="Perubahan konfigurasi dicatat dalam audit. Pengaturan rahasia tidak ditampilkan kembali."
+        description="Setiap perubahan konfigurasi tercatat dalam audit, sementara pengaturan rahasia tidak ditampilkan kembali."
     >
         <nav
             class="settings-tabs"

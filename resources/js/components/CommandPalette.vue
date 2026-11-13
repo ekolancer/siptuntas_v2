@@ -112,7 +112,7 @@ const visibleDestinations = computed(() => {
     );
     if (settingsPermissions.some(can)) {
         items.push({
-            title: 'Pengaturan aplikasi',
+            title: 'Pengaturan Aplikasi',
             href: '/pengaturan/aplikasi',
             group: 'Administrasi sistem',
             icon: Settings,

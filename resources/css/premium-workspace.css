@@ -19,8 +19,8 @@
     letter-spacing: -0.025em;
 }
 .premium-surface :is(button, a, input, textarea):focus-visible {
-    outline: 3px solid var(--ring);
-    outline-offset: 3px;
+    outline: 1px solid var(--focus-indicator);
+    outline-offset: 2px;
 }
 .premium-surface :is(button, [data-slot='button'], .sip-tuntas-button) {
     cursor: pointer;

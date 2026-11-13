@@ -153,8 +153,13 @@ class FindingController extends Controller
     {
         $data = $request->validate([
             'lock_version' => ['required', 'integer', 'min:0'], 'content_version' => ['required', 'integer', 'min:1'], 'submission_id' => ['required', 'integer'], 'review_id' => ['required', 'integer'],
-            'items' => ['prohibited'], 'final_status' => ['prohibited'], 'recognized_amount' => ['prohibited'],
+            'items' => ['prohibited'],
             'action' => ['required', Rule::in(['approve', 'return_pic'])],
+            'final_status' => ['sometimes', Rule::in(['SS', 'BSS'])],
+            'recognized_amount' => ['nullable', 'string', 'max:32'],
+            'decision_source' => ['sometimes', Rule::in(['verifier', 'external'])],
+            'external_result_date' => ['required_if:decision_source,external', 'nullable', 'date_format:Y-m-d'],
+            'external_result_reference' => ['required_if:decision_source,external', 'nullable', 'string', 'max:255'],
             'reason' => ['required_if:action,return_pic', 'nullable', 'string', 'max:2000'],
             'recommendation_ids' => ['exclude_unless:action,return_pic', 'required', 'array', 'min:1'],
             'recommendation_ids.*' => ['required', 'integer', 'distinct'],
