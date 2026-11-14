@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Services\AccessService;
 use App\Services\FindingWorkflow;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -13,22 +15,34 @@ class DashboardController extends Controller
     public function __invoke(Request $request, AccessService $access): Response
     {
         if (! $access->permissionAllowed($request->user(), 'dashboards.view')) {
-            return Inertia::render('Dashboard', [
-                'accessPending' => $access->assignment($request->user()) === null,
-            ]);
+            return Inertia::render('Dashboard', ['accessPending' => $access->assignment($request->user()) === null]);
         }
+
         $filters = $request->validate([
             'year' => ['nullable', 'integer', 'between:1900,9999'],
             'source' => ['nullable', 'in:APIP,BPK,BPKP'],
             'unit' => ['nullable', 'integer', 'min:1'],
         ]);
+        $assignment = $access->assignment($request->user());
+        $scope = $assignment?->scope_type;
         $base = $access->findings($request->user())->whereNull('findings.archived_at')
-            ->join('audit_reports as ar', 'ar.id', '=', 'findings.audit_report_id')->whereNull('ar.archived_at');
-        $options = (clone $base)->join('organizational_units as ou', 'ou.id', '=', 'findings.audited_unit_id')
-            ->select('ar.audit_year', 'ar.source', 'ou.id as unit_id', 'ou.name as unit_name')->distinct()->get();
-        $base->when($filters['year'] ?? null, fn ($q, $year) => $q->where('ar.audit_year', $year))
+            ->join('audit_reports as ar', 'ar.id', '=', 'findings.audit_report_id')->whereNull('ar.archived_at')
+            ->when($filters['year'] ?? null, fn ($q, $year) => $q->where('ar.audit_year', $year))
             ->when($filters['source'] ?? null, fn ($q, $source) => $q->where('ar.source', $source))
-            ->when($filters['unit'] ?? null, fn ($q, $unit) => $q->where('findings.audited_unit_id', $unit));
+            ->when($filters['unit'] ?? null, function ($q, $unit) use ($scope) {
+                if ($scope === 'global') {
+                    $unitIds = DB::table('organizational_units')->where('id', $unit)->orWhere('parent_id', $unit)->pluck('id');
+                    $q->whereIn('findings.audited_unit_id', $unitIds);
+                } else {
+                    $q->where('findings.audited_unit_id', $unit);
+                }
+            });
+        $optionBase = $access->findings($request->user())->whereNull('findings.archived_at')
+            ->join('audit_reports as ar', 'ar.id', '=', 'findings.audit_report_id')->whereNull('ar.archived_at');
+        $optionBase->when($scope === 'audited_eselon1', fn ($q) => $q->whereIn('findings.audited_unit_id', DB::table('organizational_units')
+            ->select('id')->where('id', $assignment->scope_unit_id)->orWhere('parent_id', $assignment->scope_unit_id)));
+        $options = (clone $optionBase)->join('organizational_units as ou', 'ou.id', '=', 'findings.audited_unit_id')
+            ->select('ar.audit_year', 'ar.source', 'ou.id as unit_id', 'ou.name as unit_name')->distinct()->get();
         $empty = fn () => ['findings' => 0, 'recommendations' => 0, 'amount' => '0.00',
             'statuses' => array_fill_keys(['SS', 'BSS', 'BTL'], ['count' => 0, 'amount' => '0.00'])];
         $rows = [];
@@ -37,12 +51,38 @@ class DashboardController extends Controller
             $rows[$key] ??= ['year' => $finding->audit_year] + $empty();
             $rows[$key]['findings']++;
         }
-        $items = (clone $base)->join('recommendations as r', 'r.finding_id', '=', 'findings.id')
-            ->whereNull('r.archived_at')
+
+        $units = DB::table('organizational_units')->get(['id', 'name', 'parent_id', 'organization_level'])->keyBy('id');
+        $scopedFindingIds = (clone $base)->select('findings.id')->pluck('findings.id');
+        $latestReturns = DB::table('finding_returns')->whereIn('finding_id', $scopedFindingIds)
+            ->orderByDesc('id')->get(['finding_id', 'destination', 'recommendation_ids'])
+            ->unique(fn ($row) => $row->finding_id.':'.$row->destination)
+            ->keyBy(fn ($row) => $row->finding_id.':'.$row->destination);
+        $unitRows = [];
+        $unitFindingIds = [];
+        $directEselon1Rows = [];
+        $queues = ['awaiting_evidence' => 0, 'pic_revision' => 0, 'awaiting_verification' => 0, 'awaiting_validation' => 0, 'verifier_revision' => 0];
+        $picItems = [];
+        $picStages = [
+            'awaiting_evidence' => 'awaiting_evidence',
+            'pic_revision' => 'pic_revision',
+            'awaiting_verification' => 'awaiting_verification',
+            'awaiting_validation' => 'awaiting_verification',
+            'verifier_revision' => 'awaiting_verification',
+        ];
+        $picQueues = array_fill_keys(array_values($picStages), 0);
+        $picShown = $picQueues;
+        $ageBuckets = ['0–90 hari' => 0, '91–180 hari' => 0, '181–365 hari' => 0, '>365 hari' => 0];
+        $items = (clone $base)->join('organizational_units as ou', 'ou.id', '=', 'findings.audited_unit_id')
+            ->join('recommendations as r', 'r.finding_id', '=', 'findings.id')->whereNull('r.archived_at')
+            ->join('audit_reports as item_report', 'item_report.id', '=', 'findings.audit_report_id')
             ->leftJoin('finalization_items as fi', function ($join) {
                 $join->on('fi.finalization_batch_id', '=', 'findings.current_finalization_id')
                     ->on('fi.recommendation_id', '=', 'r.id')->on('fi.recommendation_version', '=', 'r.content_version');
-            })->select('ar.audit_year', 'r.kind', 'r.effective_baseline_amount', 'fi.final_status')->cursor();
+            })->select('ar.audit_year', 'ar.report_date', 'findings.id as finding_id', 'findings.workflow_stage',
+                'ou.id as unit_id', 'r.id as recommendation_id', 'r.kind', 'r.effective_baseline_amount',
+                'item_report.source', 'fi.final_status')->orderBy('r.id')->cursor();
+
         foreach ($items as $item) {
             $key = $item->audit_year ?? 'unknown';
             $status = in_array($item->final_status, ['SS', 'BSS'], true) ? $item->final_status : 'BTL';
@@ -51,7 +91,74 @@ class DashboardController extends Controller
             $rows[$key]['amount'] = bcadd($rows[$key]['amount'], $amount, 2);
             $rows[$key]['statuses'][$status]['count']++;
             $rows[$key]['statuses'][$status]['amount'] = bcadd($rows[$key]['statuses'][$status]['amount'], $amount, 2);
+
+            $unit = $units->get($item->unit_id);
+            $unitId = $scope === 'global' && $unit?->organization_level !== 'eselon1' ? ($unit?->parent_id ?: $item->unit_id) : $item->unit_id;
+            $isDirectEselon1 = $scope === 'audited_eselon1' && $item->unit_id === $assignment->scope_unit_id;
+            $targetId = $isDirectEselon1 ? 0 : $unitId;
+            $unitFindingIds[$targetId][$item->finding_id] = true;
+            if ($isDirectEselon1) $target =& $directEselon1Rows[$targetId];
+            else $target =& $unitRows[$targetId];
+            if (! isset($target)) $target = ['unit_id' => $targetId, 'unit' => $isDirectEselon1 ? 'Langsung pada Eselon 1' : ($units->get($unitId)?->name ?? 'Unit belum dipetakan')] + $empty();
+            $target['recommendations']++;
+            $target['statuses'][$status]['count']++;
+            $target['statuses'][$status]['amount'] = bcadd($target['statuses'][$status]['amount'], $amount, 2);
+            unset($target);
+
+            if ($status !== 'SS') {
+                $stage = $item->workflow_stage;
+                $queued = false;
+                if (isset($queues[$stage]) && ! in_array($stage, ['pic_revision', 'verifier_revision'], true)) {
+                    $queued = true;
+                } elseif (in_array($stage, ['pic_revision', 'verifier_revision'], true)) {
+                    $destination = $stage === 'pic_revision' ? 'pic' : 'verifier';
+                    $return = $latestReturns->get($item->finding_id.':'.$destination);
+                    $returnedIds = $return ? json_decode($return->recommendation_ids, true) : [];
+                    if (in_array($item->recommendation_id, array_map('intval', $returnedIds ?: []), true)) {
+                        $queued = true;
+                    }
+                }
+                if ($queued) {
+                    $queues[$stage]++;
+                    if ($scope === 'audited_eselon2') {
+                        $group = $picStages[$stage];
+                        $picQueues[$group]++;
+                        if ($picShown[$group] < 10) {
+                            $picShown[$group]++;
+                            $picItems[] = [
+                                'finding_id' => $item->finding_id,
+                                'recommendation_id' => $item->recommendation_id,
+                                'source' => $item->source,
+                                'stage' => $stage,
+                                'group' => $group,
+                            ];
+                        }
+                    }
+                }
+                $ageDays = max(0, (int) Carbon::parse($item->report_date)->diffInDays(now()));
+                $bucket = $ageDays <= 90 ? '0–90 hari' : ($ageDays <= 180 ? '91–180 hari' : ($ageDays <= 365 ? '181–365 hari' : '>365 hari'));
+                $ageBuckets[$bucket]++;
+            }
+
+
         }
+
+        $findingRows = (clone $base)->select('findings.id as finding_id', 'findings.audited_unit_id')->get();
+        foreach ($findingRows as $finding) {
+            $unit = $units->get($finding->audited_unit_id);
+            $unitId = $scope === 'global' && $unit?->organization_level !== 'eselon1' ? ($unit?->parent_id ?: $finding->audited_unit_id) : $finding->audited_unit_id;
+            $isDirectEselon1 = $scope === 'audited_eselon1' && $finding->audited_unit_id === $assignment->scope_unit_id;
+            if ($isDirectEselon1) {
+                $directEselon1Rows[0] ??= ['unit_id' => 0, 'unit' => 'Langsung pada Eselon 1'] + $empty();
+                $directEselon1Rows[0]['findings']++;
+                $unitFindingIds[0][$finding->finding_id] = true;
+            } else {
+                $unitRows[$unitId] ??= ['unit_id' => $unitId, 'unit' => $units->get($unitId)?->name ?? 'Unit belum dipetakan'] + $empty();
+                $unitRows[$unitId]['findings']++;
+                $unitFindingIds[$unitId][$finding->finding_id] = true;
+            }
+        }
+
         ksort($rows);
         $totals = $empty();
         foreach ($rows as $row) {
@@ -63,9 +170,34 @@ class DashboardController extends Controller
                 $totals['statuses'][$status]['amount'] = bcadd($totals['statuses'][$status]['amount'], $row['statuses'][$status]['amount'], 2);
             }
         }
+        foreach ($unitRows as $id => &$row) $row['findings'] = count($unitFindingIds[$id] ?? []);
+        unset($row);
+        foreach ($directEselon1Rows as $id => &$row) $row['findings'] = count($unitFindingIds[$id] ?? []);
+        unset($row);
+        if ($scope === 'audited_eselon1') $unitRows = array_merge(array_values($unitRows), array_values($directEselon1Rows));
+        $unitRows = array_values($unitRows);
+        foreach ($unitRows as &$unitRow) {
+            $unitRow['completed_percent'] = $unitRow['recommendations'] ? round($unitRow['statuses']['SS']['count'] * 100 / $unitRow['recommendations'], 1) : 0;
+            $unitRow['unfinished'] = $unitRow['recommendations'] - $unitRow['statuses']['SS']['count'];
+        }
+        unset($unitRow);
+        $analytics = ['rows' => array_values($rows), 'totals' => $totals];
 
         return Inertia::render('Dashboard', [
-            'analytics' => ['rows' => array_values($rows), 'totals' => $totals],
+            'analytics' => $analytics,
+            'scope' => $scope,
+            'eselon1Unit' => $scope === 'audited_eselon1' ? [
+                'id' => $assignment->scope_unit_id,
+                'name' => $units->get($assignment->scope_unit_id)?->name,
+            ] : null,
+            'globalAnalytics' => $scope === 'global' ? ['units' => $unitRows, 'queues' => $queues, 'ageBuckets' => $ageBuckets] : null,
+            'unitAnalytics' => $scope === 'audited_eselon1' ? $unitRows : null,
+            'unitAgeBuckets' => $scope === 'audited_eselon1' ? $ageBuckets : null,
+            'picAnalytics' => $scope === 'audited_eselon2' ? [
+                'unit' => $units->get($assignment->scope_unit_id)?->name,
+                'queues' => $picQueues,
+                'items' => $picItems,
+            ] : null,
             'filters' => ['year' => (string) ($filters['year'] ?? ''), 'source' => $filters['source'] ?? '', 'unit' => (string) ($filters['unit'] ?? '')],
             'filterOptions' => [
                 'years' => $options->pluck('audit_year')->filter()->unique()->sortDesc()->values(),

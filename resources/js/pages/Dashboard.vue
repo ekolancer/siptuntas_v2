@@ -4,7 +4,12 @@ import { Link, router } from '@inertiajs/vue3';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
+import DashboardPicOverview from '@/components/sip-tuntas/DashboardPicOverview.vue';
 import DashboardStatusWidget from '@/components/sip-tuntas/DashboardStatusWidget.vue';
+import DashboardQueueChart from '@/components/sip-tuntas/DashboardQueueChart.vue';
+import DashboardAgeChart from '@/components/sip-tuntas/DashboardAgeChart.vue';
+import DashboardEselonOverview from '@/components/sip-tuntas/DashboardEselonOverview.vue';
+import DashboardUnitChart from '@/components/sip-tuntas/DashboardUnitChart.vue';
 import { money, useAccess } from '@/composables/useAccess';
 
 type Status = 'SS' | 'BSS' | 'BTL';
@@ -17,6 +22,8 @@ type Recap = {
 const props = withDefaults(
     defineProps<{
         accessPending?: boolean;
+        scope?: string;
+        eselon1Unit?: { id: number; name: string | null } | null;
         analytics?: {
             rows: (Recap & { year: number | null })[];
             totals: Recap;
@@ -27,6 +34,10 @@ const props = withDefaults(
             sources: string[];
             units: { id: number; name: string }[];
         };
+        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: Record<string, number> } | null;
+        unitAnalytics?: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[] | null;
+        unitAgeBuckets?: Record<string, number> | null;
+        picAnalytics?: { unit: string | null; queues: Record<string, number>; items: { finding_id: number; recommendation_id: number; source: string; stage: string; group: string }[] } | null;
     }>(),
     { accessPending: false },
 );
@@ -46,15 +57,36 @@ const labels = {
     BSS: 'Belum Sesuai Saran',
     BTL: 'Belum Ditindaklanjuti',
 };
+const stageLabels: Record<string, string> = {
+    awaiting_evidence: 'Belum diajukan',
+    pic_revision: 'Perlu perbaikan oleh PIC',
+    awaiting_verification: 'Menunggu pemeriksaan verifikator',
+    awaiting_validation: 'Menunggu validasi admin',
+    verifier_revision: 'Antrean pemeriksaan ulang',
+};
+const queueTotal = computed(() => Object.values(props.globalAnalytics?.queues ?? {}).reduce((sum, count) => sum + count, 0));
 const total = computed(() => props.analytics?.totals.recommendations ?? 0);
+const sortedGlobalUnits = computed(() => [...(props.globalAnalytics?.units ?? [])]
+    .sort((a, b) => b.recommendations - a.recommendations));
+const chartNumber = new Intl.NumberFormat('id-ID');
 const percentage = (count: number) =>
     new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(
         total.value ? (count / total.value) * 100 : 0,
     );
+const isEselon1 = computed(() => props.scope === 'audited_eselon1');
+const isEselon2 = computed(() => props.scope === 'audited_eselon2');
+const isAuditedUnit = computed(() => isEselon1.value || isEselon2.value);
+function selectUnit(id: number) {
+    const unit = id || props.eselon1Unit?.id;
+    if (!unit) return;
+
+    selection.value = { year: '', source: '', ...props.filters, unit: String(unit) };
+    apply();
+}
 function apply(reset = false) {
     filterError.value = '';
     if (reset) selection.value = { year: '', source: '', unit: '' };
-    router.get('/dasbor', selection.value, {
+    router.get('/dasbor', isEselon2.value ? { ...selection.value, unit: '' } : selection.value, {
         preserveState: true,
         preserveScroll: true,
         onStart: () => {
@@ -73,8 +105,8 @@ function apply(reset = false) {
 
 <template>
     <ReportPage
-        title="Dashboard Tindak Lanjut"
-        description="Komposisi saran dan posisi nilai pemeriksaan dalam cakupan Anda."
+        :title="scope === 'global' ? 'Dashboard Eksekutif' : 'Dashboard Ringkasan'"
+        :description="isEselon1 ? eselon1Unit?.name ?? undefined : isEselon2 ? [picAnalytics?.unit, 'Tampilan PIC'].filter(Boolean).join(' · ') : 'Komposisi saran dan posisi nilai pemeriksaan dalam cakupan Anda.'"
         hide-context
     >
         <template #actions>
@@ -95,6 +127,7 @@ function apply(reset = false) {
         <template v-else-if="analytics && filterOptions">
             <form
                 class="dashboard-filters dashboard-panel"
+                :class="{ 'dashboard-eselon-filters': isAuditedUnit, 'dashboard-pic-filters': isEselon2 }"
                 @submit.prevent="apply()"
                 :aria-busy="busy"
             >
@@ -126,7 +159,7 @@ function apply(reset = false) {
                         </option></FormSelect
                     >
                 </div>
-                <div>
+                <div v-if="!isEselon2">
                     <label for="dashboard-unit">Unit diperiksa</label
                     ><FormSelect id="dashboard-unit" v-model="selection.unit"
                         ><option value="">Semua unit dalam cakupan</option>
@@ -135,7 +168,7 @@ function apply(reset = false) {
                             :key="unit.id"
                             :value="String(unit.id)"
                         >
-                            {{ unit.name }}
+                            {{ isEselon1 && unit.id === eselon1Unit?.id ? 'Langsung pada Eselon 1' : unit.name }}
                         </option></FormSelect
                     >
                 </div>
@@ -157,16 +190,16 @@ function apply(reset = false) {
             <p v-if="filterError" class="sip-tuntas-notice danger" role="alert">
                 {{ filterError }}
             </p>
-            <p class="dashboard-scope" role="status">
+            <p v-if="!isEselon1 || busy" class="dashboard-scope" role="status">
                 {{
                     busy
                         ? 'Memperbarui rekapitulasi…'
                         : 'Seluruh widget mengikuti filter dan cakupan akses Anda.'
                 }}
             </p>
-            <dl class="dashboard-summary" aria-label="Ringkasan sesuai filter">
+            <dl class="dashboard-summary" :class="{ 'dashboard-summary-unit': isAuditedUnit }" aria-label="Ringkasan sesuai filter">
                 <div>
-                    <dt>Total temuan</dt>
+                    <dt>{{ isAuditedUnit ? 'Temuan' : 'Total temuan' }}</dt>
                     <dd>{{ analytics.totals.findings }}</dd>
                     <small>Dalam cakupan terpilih</small>
                 </div>
@@ -175,7 +208,7 @@ function apply(reset = false) {
                     <dd>{{ total }}</dd>
                     <small>Keuangan dan nonkeuangan</small>
                 </div>
-                <div>
+                <div v-if="!isAuditedUnit">
                     <dt>Nilai saran</dt>
                     <dd class="dashboard-summary-money">
                         {{ money(analytics.totals.amount) }}
@@ -183,7 +216,7 @@ function apply(reset = false) {
                     <small>Nilai acuan berlaku</small>
                 </div>
                 <div class="dashboard-summary-completed">
-                    <dt>Saran sesuai (SS)</dt>
+                    <dt>{{ isAuditedUnit ? 'Saran selesai (SS)' : 'Saran sesuai (SS)' }}</dt>
                     <dd>
                         {{ percentage(analytics.totals.statuses.SS.count)
                         }}<span>%</span>
@@ -193,8 +226,27 @@ function apply(reset = false) {
                         {{ total }} saran</small
                     >
                 </div>
+                <div v-if="isEselon2">
+                    <dt>Nilai acuan keuangan</dt>
+                    <dd class="dashboard-summary-money">{{ money(analytics.totals.amount) }}</dd>
+                </div>
+                <div v-if="isEselon1">
+                    <dt>Belum selesai</dt>
+                    <dd>{{ total - analytics.totals.statuses.SS.count }}</dd>
+                </div>
             </dl>
-            <div class="dashboard-charts" :aria-busy="busy">
+            <DashboardEselonOverview
+                v-if="isEselon1"
+                :recommendations="total"
+                :status-counts="analytics.totals.statuses"
+                :rows="unitAnalytics ?? []"
+                :ages="unitAgeBuckets ?? {}"
+                :busy="busy"
+                :selected-unit="filters?.unit ?? ''"
+                :parent-id="eselon1Unit?.id"
+                @select-unit="selectUnit"
+            />
+            <div v-if="scope === 'global'" class="dashboard-charts" :aria-busy="busy">
                 <DashboardStatusWidget
                     title="Persentase saran per status"
                     mode="count"
@@ -206,7 +258,35 @@ function apply(reset = false) {
                     :items="statuses.map((s) => analytics!.totals.statuses[s])"
                 />
             </div>
-            <section class="dashboard-panel dashboard-recap">
+            <DashboardPicOverview
+                v-if="isEselon2 && picAnalytics"
+                :queues="picAnalytics.queues"
+                :items="picAnalytics.items"
+                :stage-labels="stageLabels"
+                :counts="statuses.map((status) => analytics!.totals.statuses[status].count)"
+                :aria-busy="busy"
+            />
+            <section v-if="scope === 'global' && globalAnalytics" class="dashboard-global-overview">
+                <div class="dashboard-global-grid">
+                    <section class="dashboard-chart-panel">
+                        <header>
+                            <h2>Antrean per tahap</h2>
+                            <span class="dashboard-chart-total"><strong>{{ chartNumber.format(queueTotal) }}</strong> saran</span>
+                        </header>
+                        <DashboardQueueChart :values="globalAnalytics.queues" :labels="stageLabels" />
+                    </section>
+                    <section class="dashboard-chart-panel">
+                        <header><h2>Umur saran belum selesai</h2></header>
+                        <p>Umur dihitung dari tanggal laporan.</p>
+                        <DashboardAgeChart :values="globalAnalytics.ageBuckets" />
+                    </section>
+                    <section class="dashboard-chart-panel dashboard-comparison">
+                        <header><h2>{{ filters?.unit ? 'Perbandingan unit terpilih' : 'Perbandingan Eselon 1' }}</h2></header>
+                        <DashboardUnitChart :rows="sortedGlobalUnits" :labels="labels" :filters="filters" />
+                    </section>
+                </div>
+            </section>
+            <section v-if="!isAuditedUnit" class="dashboard-panel dashboard-recap">
                 <header>
                     <div>
                         <h2>Pemantauan tindak lanjut hasil pengawasan</h2>
@@ -406,6 +486,7 @@ function apply(reset = false) {
     gap: 0.625rem;
     margin-bottom: 0.75rem;
 }
+.dashboard-summary-unit { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .dashboard-summary > div {
     min-width: 0;
     padding: 0.625rem 0.75rem;
@@ -451,6 +532,69 @@ function apply(reset = false) {
     grid-template-columns: 1fr 1fr;
     gap: 0.75rem;
     margin-bottom: 1rem;
+}
+.dashboard-global-overview {
+    container-type: inline-size;
+    margin-bottom: 1rem;
+}
+.dashboard-global-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem;
+}
+.dashboard-chart-panel {
+    min-width: 0;
+    padding: clamp(1rem, 2.4cqi, 1.5rem);
+    border: 1px solid var(--border);
+    border-radius: 0.875rem;
+    background: var(--card);
+}
+.dashboard-chart-panel header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem 0.875rem;
+    flex-wrap: wrap;
+}
+.dashboard-chart-panel h2,
+:deep(.dashboard-widget-title) {
+    font-family: inherit;
+    font-size: var(--type-section-title);
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -0.025em;
+}
+.dashboard-chart-panel > p {
+    margin-top: 0.375rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+}
+.dashboard-chart-total {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.dashboard-chart-total strong {
+    color: var(--foreground);
+    font-size: 1rem;
+}
+.dashboard-comparison { grid-column: 1 / -1; }
+@container (width < 43rem) {
+    .dashboard-global-grid { grid-template-columns: minmax(0, 1fr); }
+}
+:global(.report-workspace:has(.dashboard-filters) .report-title-block h1) {
+    font-size: clamp(1.65rem, 2.8vw, 2.5rem);
+    font-weight: 700;
+}
+:global(.report-workspace:has(.dashboard-eselon-filters) .report-description) {
+    margin-top: 0.25rem;
+    font-size: 1rem;
+}
+.dashboard-eselon-filters { margin-bottom: 1rem; }
+.dashboard-pic-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+@media (max-width: 42rem) {
+    .dashboard-pic-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .dashboard-panel header {
     display: flex;
@@ -576,8 +720,9 @@ tfoot th {
     .dashboard-filter-actions > * {
         flex: 1;
     }
-    .dashboard-summary {
-        grid-template-columns: 1fr 1fr;
+    .dashboard-summary,
+    .dashboard-summary-unit {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.625rem;
     }
     .dashboard-summary > div {

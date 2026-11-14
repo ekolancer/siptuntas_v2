@@ -455,19 +455,19 @@ const settingsPermissions = [
 }
 
 .workspace-nav-direct.is-active {
-    background: var(--palette-accent);
-    color: var(--palette-white);
+    background: var(--brand-accent);
+    color: var(--inverse-foreground);
 }
 
 .workspace-nav-direct.is-active .workspace-nav-group-icon {
-    color: var(--palette-white);
+    color: var(--inverse-foreground);
     opacity: 1;
     background: var(--sidebar-accent);
     border-radius: 9px;
 }
 
 .workspace-nav-direct.is-active .workspace-nav-group-copy strong {
-    color: var(--palette-white);
+    color: var(--inverse-foreground);
 }
 
 .workspace-nav-panel {
@@ -535,15 +535,15 @@ const settingsPermissions = [
 }
 
 .workspace-nav-link.is-active {
-    background: var(--palette-accent);
-    color: var(--palette-white);
+    background: var(--brand-accent);
+    color: var(--inverse-foreground);
     font-weight: 650;
 }
 
 .workspace-nav-link.is-active>svg {
-    color: var(--palette-white);
+    color: var(--inverse-foreground);
     opacity: 1;
-    background: color-mix(in srgb, var(--palette-secondary) 24%, transparent);
+    background: color-mix(in srgb, var(--inverse-foreground) 24%, transparent);
 }
 
 .workspace-sidebar-footer {

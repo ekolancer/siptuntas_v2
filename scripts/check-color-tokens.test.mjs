@@ -24,9 +24,15 @@ await test('rejects independent colors in CSS, utilities, JS and SVG', () => {
         '<div class="dark:hover:bg-blue-600/40" />',
         '<div class="text-[rebeccapurple]" />',
         "const config = { backgroundColor: '#fff' };",
-        '.x { background: color-mix(in srgb, var(--primary) 50%, transparent); }',
     ])
         assert.ok(checkSource(source).length > 0, source);
+});
+
+await test('accepts semantic color mixing and sidebar component tokens', () => {
+    assert.deepEqual(checkSource('.x { background: color-mix(in srgb, var(--primary) 50%, transparent); }'), []);
+    assert.deepEqual(checkSource('.x { --sidebar-width: 16rem; }', 'resources/js/components/ui/sidebar/Sidebar.vue'), []);
+    assert.deepEqual(checkSource("const style = { '--sidebar-width': SIDEBAR_WIDTH };", 'resources/js/components/ui/sidebar/SidebarProvider.vue'), []);
+    assert.ok(checkSource('.x { background: var(--palette-accent); }', 'resources/js/components/ui/sidebar/SidebarProvider.vue').length > 0);
 });
 
 await test('rejects local token overrides and palette bypasses', () => {

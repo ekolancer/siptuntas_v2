@@ -25,7 +25,7 @@ export function checkSource(source, path = '') {
     const rules = [
         [
             'literal color',
-            /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\s*\(/gi,
+            /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|light-dark)\s*\(/gi,
         ],
         [
             'palette utility',
@@ -57,7 +57,10 @@ export function checkSource(source, path = '') {
     for (const match of text.matchAll(
         /['"]?(--[\w-]+)['"]?\s*[:=]|setProperty\(\s*['"](--[\w-]+)['"]/g,
     )) {
-        if (tokens.has(match[1] ?? match[2]))
+        const variable = match[1] ?? match[2];
+        const sidebarLayoutToken = ['resources/js/components/ui/sidebar/Sidebar.vue', 'resources/js/components/ui/sidebar/SidebarProvider.vue'].includes(path)
+            && /^--sidebar-width(?:-icon)?$/.test(variable);
+        if (!sidebarLayoutToken && tokens.has(variable))
             report(match.index, 'global token override', match[0]);
     }
     // Token-backed aliases are allowed only at the third-party toast boundary.

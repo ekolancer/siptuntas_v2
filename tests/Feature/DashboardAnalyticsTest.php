@@ -137,4 +137,62 @@ class DashboardAnalyticsTest extends TestCase
         $this->get('/dasbor')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('analytics.totals.recommendations', 0)->has('filterOptions.units', 0));
     }
+
+    public function test_eselon2_queue_groups_pending_validation_and_preserves_stage(): void
+    {
+        $finding = $this->createReport()->findings()->firstOrFail();
+        $recommendation = $finding->recommendations()->firstOrFail();
+        DB::table('findings')->where('id', $finding->id)->update(['workflow_stage' => 'awaiting_validation']);
+        DB::table('user_access_assignments')->where('user_id', $this->actor->id)
+            ->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->unit]);
+
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('picAnalytics.unit', 'Unit A')
+            ->where('picAnalytics.queues.awaiting_verification', 1)
+            ->has('picAnalytics.items', 1)
+            ->where('picAnalytics.items.0.recommendation_id', $recommendation->id)
+            ->where('picAnalytics.items.0.stage', 'awaiting_validation')
+            ->where('picAnalytics.items.0.group', 'awaiting_verification'));
+    }
+
+    public function test_global_and_eselon1_receive_unit_analytics(): void
+    {
+        $child = DB::table('organizational_units')->insertGetId(['code' => 'U-C', 'name' => 'Unit Child', 'organization_level' => 'eselon2', 'classification' => 'general', 'is_active' => true]);
+        $parent = DB::table('organizational_units')->insertGetId(['code' => 'E1-A', 'name' => 'Eselon Satu', 'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => true]);
+        DB::table('organizational_units')->where('id', $this->unit)->update(['parent_id' => $parent]);
+        DB::table('organizational_units')->where('id', $child)->update(['parent_id' => $parent]);
+        $this->finalize($this->review($this->submit($this->createReport()->findings()->firstOrFail())));
+        $open = $this->createReport()->findings()->firstOrFail();
+        DB::table('audit_reports')->where('id', $open->audit_report_id)->update(['report_date' => now()->subDays(120)->toDateString()]);
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('globalAnalytics.units.0.unit', 'Eselon Satu')
+            ->where('globalAnalytics.units.0.recommendations', 2)
+            ->missing('globalAnalytics.recognizedAmount')
+            ->where('globalAnalytics.ageBuckets.91–180 hari', 1));
+
+        DB::table('user_access_assignments')->where('user_id', $this->actor->id)
+            ->update(['scope_type' => 'audited_eselon1', 'scope_unit_id' => $parent]);
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('scope', 'audited_eselon1')
+            ->where('eselon1Unit.id', $parent)
+            ->where('eselon1Unit.name', 'Eselon Satu')
+            ->has('unitAnalytics', 1)
+            ->missing('recognizedAmount')
+            ->where('unitAnalytics.0.unit', 'Unit A'));
+    }
+
+    public function test_verifier_revision_queue_counts_returned_recommendations_until_reviewed_again(): void
+    {
+        $finding = $this->review($this->submit($this->createReport()->findings()->firstOrFail()));
+        $recommendation = $finding->recommendations()->firstOrFail();
+        $this->post('/temuan/'.$finding->id.'/kembalikan-verifikator', $this->decision($finding) + [
+            'reason' => 'Periksa kembali penilaian', 'recommendation_ids' => [$recommendation->id],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('globalAnalytics.queues.verifier_revision', 1));
+
+        $finding = $this->review($finding->fresh());
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('globalAnalytics.queues.verifier_revision', 0));
+    }
 }

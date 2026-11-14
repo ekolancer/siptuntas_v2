@@ -33,7 +33,7 @@ const compactMoney = (value: number) =>
 <template>
     <section class="status-widget">
         <header>
-            <h2>{{ title }}</h2>
+            <h2 class="dashboard-widget-title">{{ title }}</h2>
             <span>{{ mode === 'count' ? 'Jumlah saran' : 'Nilai acuan' }}</span>
         </header>
         <div class="status-plot">
@@ -109,11 +109,7 @@ header {
     align-items: baseline;
     gap: 0.75rem;
 }
-h2 {
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-}
+
 header > span,
 footer {
     font-size: 0.75rem;
