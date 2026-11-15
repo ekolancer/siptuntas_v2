@@ -78,17 +78,6 @@ const ticks = computed(() =>
                 >
             </button>
         </div>
-        <p class="age-note" aria-live="polite">
-            <template v-if="activeBucket"
-                >{{ activeBucket.name }} ·
-                {{ percent.format(activeBucket.value / total) }} dari
-                total</template
-            >
-            <template v-else-if="total"
-                >{{ number.format(total) }} saran belum selesai</template
-            >
-            <template v-else>Tidak ada saran belum selesai.</template>
-        </p>
     </div>
 </template>
 

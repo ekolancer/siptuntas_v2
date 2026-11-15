@@ -119,7 +119,7 @@ function apply(reset = false) {
 <template>
     <ReportPage
         :title="scope === 'global' ? 'Dashboard Eksekutif' : 'Dashboard Ringkasan'"
-        :description="isEselon1 ? eselon1Unit?.name ?? undefined : isEselon2 ? [picAnalytics?.unit, 'Tampilan PIC'].filter(Boolean).join(' · ') : 'Komposisi saran dan posisi nilai pemeriksaan dalam cakupan Anda.'"
+        :description="isEselon1 ? `Ringkasan hasil pemeriksaan dan tindak lanjut untuk ${eselon1Unit?.name ?? 'unit Anda'}.` : isEselon2 ? `Pemantauan tindak lanjut hasil pemeriksaan untuk ${picAnalytics?.unit ?? 'unit Anda'}.` : 'Ringkasan hasil pemeriksaan, rekomendasi, dan progres tindak lanjut.'"
         hide-context
     >
         <template #actions>
@@ -204,11 +204,6 @@ function apply(reset = false) {
                 {{ filterError }}
             </p>
             <p v-if="!isEselon1 || busy" class="dashboard-scope" role="status">
-                {{
-                    busy
-                        ? 'Memperbarui rekapitulasi…'
-                        : 'Seluruh widget mengikuti filter dan cakupan akses Anda.'
-                }}
             </p>
             <dl class="dashboard-summary" :class="{ 'dashboard-summary-unit': isAuditedUnit }" aria-label="Ringkasan sesuai filter">
                 <div>
@@ -298,18 +293,17 @@ function apply(reset = false) {
                 <div class="dashboard-global-grid">
                     <section class="dashboard-chart-panel">
                         <header>
-                            <h2>Antrean per tahap</h2>
-                            <span class="dashboard-chart-total"><strong>{{ chartNumber.format(queueTotal) }}</strong> saran</span>
+                            <h2>Antrean saran per tahap</h2>
                         </header>
                         <DashboardQueueChart :values="globalAnalytics.queues" :labels="stageLabels" />
                     </section>
                     <section class="dashboard-chart-panel">
-                        <header><h2>SLA PIC saran belum selesai</h2></header>
+                        <header><h2>Kelompok saran berdasarkan hari</h2></header>
                 <p>Hari kerja PIC, dimulai sejak saran dibuat; jeda saat menunggu pemeriksaan.</p>
                         <DashboardAgeChart :values="globalAnalytics.ageBuckets" />
                     </section>
                     <section class="dashboard-chart-panel dashboard-comparison">
-                        <header><h2>{{ filters?.unit ? 'Perbandingan unit terpilih' : 'Perbandingan Eselon 1' }}</h2></header>
+                        <header><h2>{{ filters?.unit ? 'Perbandingan unit terpilih' : 'Daftar unit kerja berdasarkan Status' }}</h2></header>
                         <DashboardUnitChart :rows="sortedGlobalUnits" :labels="labels" :filters="filters" />
                     </section>
                 </div>
@@ -327,11 +321,8 @@ function apply(reset = false) {
             <section v-if="!isAuditedUnit" class="dashboard-panel dashboard-recap">
                 <header>
                     <div>
-                        <h2>Pemantauan tindak lanjut hasil pengawasan</h2>
+                        <h2>Daftar nilai saran per statu per tahun</h2>
                     </div>
-                    <span class="dashboard-unit-label"
-                        >{{ analytics.totals.findings }} temuan</span
-                    >
                 </header>
                 <div
                     class="dashboard-table-scroll"
@@ -449,13 +440,6 @@ function apply(reset = false) {
                         </tfoot>
                     </table>
                 </div>
-                <p class="dashboard-note">
-                    Status mengikuti keputusan final aktif; saran tanpa
-                    keputusan final dihitung sebagai BTL. Nilai adalah nilai
-                    acuan saran keuangan, bukan nilai pengembalian yang diakui.
-                    Saran nonkeuangan tetap dihitung dalam jumlah. Tahun audit
-                    yang belum dicatat ditampilkan terpisah.
-                </p>
             </section>
         </template>
         <section v-else class="dashboard-panel dashboard-empty">
