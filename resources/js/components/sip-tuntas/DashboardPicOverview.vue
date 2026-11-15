@@ -12,6 +12,9 @@ const props = defineProps<{
         source: string;
         stage: string;
         group: string;
+        sla_days?: number;
+        days_remaining?: number;
+        sla_status?: string;
     }[];
     stageLabels: Record<string, string>;
     counts: number[];
@@ -33,7 +36,7 @@ watch(
 const matching = computed(() =>
     props.items.filter((item) => !active.value || item.group === active.value),
 );
-const shown = computed(() => matching.value.slice(0, 10));
+const shown = computed(() => [...matching.value].sort((a, b) => (a.days_remaining ?? 60) - (b.days_remaining ?? 60)).slice(0, 10));
 const queueTotal = computed(() =>
     active.value
         ? (props.queues[active.value] ?? 0)
@@ -160,6 +163,7 @@ const ring = computed(() =>
                             <th scope="col">Kode saran</th>
                             <th scope="col">Sumber</th>
                             <th scope="col">Tahap</th>
+                            <th scope="col">SLA</th>
                             <th scope="col">Aksi</th>
                         </tr>
                     </thead>
@@ -175,6 +179,7 @@ const ring = computed(() =>
                             </th>
                             <td>{{ item.source }}</td>
                             <td>{{ stageLabels[item.stage] ?? item.stage }}</td>
+                            <td>{{ item.sla_status ?? '—' }} · {{ item.sla_days ?? 0 }} hari</td>
                             <td>
                                 <ActionButton as-child variant="primary"
                                     ><Link
@@ -186,7 +191,7 @@ const ring = computed(() =>
                             </td>
                         </tr>
                         <tr v-if="!shown.length">
-                            <td colspan="4">
+                            <td colspan="5">
                                 Tidak ada saran yang memerlukan tindak lanjut.
                             </td>
                         </tr>

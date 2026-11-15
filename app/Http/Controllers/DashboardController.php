@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Services\AccessService;
 use App\Services\FindingWorkflow;
-use Carbon\Carbon;
+use App\Services\RecommendationAgeSla;
+use App\Services\RecommendationPicSla;
+use App\Services\SettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -63,6 +65,9 @@ class DashboardController extends Controller
         $directEselon1Rows = [];
         $queues = ['awaiting_evidence' => 0, 'pic_revision' => 0, 'awaiting_verification' => 0, 'awaiting_validation' => 0, 'verifier_revision' => 0];
         $picItems = [];
+        $urgentItems = [];
+        $picSla = array_fill_keys(['normal', 'urgent', 'critical', 'overdue', 'paused'], 0);
+        $slaSettings = app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
         $picStages = [
             'awaiting_evidence' => 'awaiting_evidence',
             'pic_revision' => 'pic_revision',
@@ -72,18 +77,23 @@ class DashboardController extends Controller
         ];
         $picQueues = array_fill_keys(array_values($picStages), 0);
         $picShown = $picQueues;
-        $ageBuckets = ['0–90 hari' => 0, '91–180 hari' => 0, '181–365 hari' => 0, '>365 hari' => 0];
-        $items = (clone $base)->join('organizational_units as ou', 'ou.id', '=', 'findings.audited_unit_id')
+        $tracksAge = in_array($scope, ['global', 'audited_eselon1'], true);
+        $slaBuckets = $tracksAge ? RecommendationAgeSla::buckets($slaSettings) : [];
+        $today = now('Asia/Jakarta')->startOfDay();
+        $itemRows = (clone $base)->join('organizational_units as ou', 'ou.id', '=', 'findings.audited_unit_id')
             ->join('recommendations as r', 'r.finding_id', '=', 'findings.id')->whereNull('r.archived_at')
             ->join('audit_reports as item_report', 'item_report.id', '=', 'findings.audit_report_id')
             ->leftJoin('finalization_items as fi', function ($join) {
                 $join->on('fi.finalization_batch_id', '=', 'findings.current_finalization_id')
                     ->on('fi.recommendation_id', '=', 'r.id')->on('fi.recommendation_version', '=', 'r.content_version');
-            })->select('ar.audit_year', 'ar.report_date', 'findings.id as finding_id', 'findings.workflow_stage',
+            })->select('ar.audit_year', 'findings.id as finding_id', 'findings.workflow_stage',
                 'ou.id as unit_id', 'r.id as recommendation_id', 'r.kind', 'r.effective_baseline_amount',
-                'item_report.source', 'fi.final_status')->orderBy('r.id')->cursor();
-
-        foreach ($items as $item) {
+                'item_report.source', 'fi.final_status')->orderBy('r.id')->get();
+        $slaResults = [];
+        if ($tracksAge || $scope === 'audited_eselon2') {
+            $slaResults = app(RecommendationPicSla::class)->evaluateMany($itemRows->filter(fn ($row) => $row->final_status !== 'SS')->all());
+        }
+        foreach ($itemRows as $item) {
             $key = $item->audit_year ?? 'unknown';
             $status = in_array($item->final_status, ['SS', 'BSS'], true) ? $item->final_status : 'BTL';
             $amount = $item->kind === 'financial' ? FindingWorkflow::amount($item->effective_baseline_amount) : '0.00';
@@ -97,9 +107,14 @@ class DashboardController extends Controller
             $isDirectEselon1 = $scope === 'audited_eselon1' && $item->unit_id === $assignment->scope_unit_id;
             $targetId = $isDirectEselon1 ? 0 : $unitId;
             $unitFindingIds[$targetId][$item->finding_id] = true;
-            if ($isDirectEselon1) $target =& $directEselon1Rows[$targetId];
-            else $target =& $unitRows[$targetId];
-            if (! isset($target)) $target = ['unit_id' => $targetId, 'unit' => $isDirectEselon1 ? 'Langsung pada Eselon 1' : ($units->get($unitId)?->name ?? 'Unit belum dipetakan')] + $empty();
+            if ($isDirectEselon1) {
+                $target = &$directEselon1Rows[$targetId];
+            } else {
+                $target = &$unitRows[$targetId];
+            }
+            if (! isset($target)) {
+                $target = ['unit_id' => $targetId, 'unit' => $isDirectEselon1 ? 'Langsung pada Eselon 1' : ($units->get($unitId)?->name ?? 'Unit belum dipetakan')] + $empty();
+            }
             $target['recommendations']++;
             $target['statuses'][$status]['count']++;
             $target['statuses'][$status]['amount'] = bcadd($target['statuses'][$status]['amount'], $amount, 2);
@@ -123,23 +138,40 @@ class DashboardController extends Controller
                     if ($scope === 'audited_eselon2') {
                         $group = $picStages[$stage];
                         $picQueues[$group]++;
-                        if ($picShown[$group] < 10) {
-                            $picShown[$group]++;
-                            $picItems[] = [
-                                'finding_id' => $item->finding_id,
-                                'recommendation_id' => $item->recommendation_id,
-                                'source' => $item->source,
-                                'stage' => $stage,
-                                'group' => $group,
-                            ];
-                        }
                     }
                 }
-                $ageDays = max(0, (int) Carbon::parse($item->report_date)->diffInDays(now()));
-                $bucket = $ageDays <= 90 ? '0–90 hari' : ($ageDays <= 180 ? '91–180 hari' : ($ageDays <= 365 ? '181–365 hari' : '>365 hari'));
-                $ageBuckets[$bucket]++;
+                if ($tracksAge || $scope === 'audited_eselon2') {
+                    $sla = $slaResults[$item->recommendation_id] ?? ['days' => 0, 'paused' => false, 'running' => false, 'finished' => false, 'days_remaining' => 60];
+                    $ageDays = $sla['days'];
+                    if ($tracksAge) {
+                        foreach ($slaBuckets as $index => $bucket) {
+                            if ($bucket['end'] === null || $ageDays <= $bucket['end']) {
+                                $slaBuckets[$index]['value']++;
+                                break;
+                            }
+                        }
+                    }
+                    if ($tracksAge && in_array(RecommendationAgeSla::classify($ageDays, $slaSettings)['key'], ['critical', 'overdue'], true)) {
+                        $urgentItems[] = ['finding_id' => $item->finding_id, 'recommendation_id' => $item->recommendation_id,
+                            'sla_days' => $ageDays, 'sla_status' => RecommendationAgeSla::classify($ageDays, $slaSettings)['name']];
+                    }
+                    if ($scope === 'audited_eselon2') {
+                        $picSla[$sla['paused'] ? 'paused' : RecommendationAgeSla::classify($ageDays, $slaSettings)['key']]++;
+                    }
+                }
+                if ($scope === 'audited_eselon2' && isset($picStages[$item->workflow_stage]) && $queued) {
+                    $picSlaDetail = $slaResults[$item->recommendation_id] ?? ['days' => 0, 'paused' => false, 'running' => false, 'finished' => false, 'days_remaining' => 60];
+                    $picGroup = $picStages[$item->workflow_stage];
+                    if ($picShown[$picGroup] < 10) {
+                        $picShown[$picGroup]++;
+                        $picItems[] = ['finding_id' => $item->finding_id, 'recommendation_id' => $item->recommendation_id,
+                            'source' => $item->source, 'stage' => $item->workflow_stage, 'group' => $picStages[$item->workflow_stage],
+                            'sla_days' => $picSlaDetail['days'], 'days_remaining' => $picSlaDetail['days_remaining'],
+                            'sla_status' => $picSlaDetail['paused'] ? 'Dijeda' : RecommendationAgeSla::classify($picSlaDetail['days'], $slaSettings)['name'],
+                            'sla_paused' => $picSlaDetail['paused']];
+                    }
+                }
             }
-
 
         }
 
@@ -170,11 +202,17 @@ class DashboardController extends Controller
                 $totals['statuses'][$status]['amount'] = bcadd($totals['statuses'][$status]['amount'], $row['statuses'][$status]['amount'], 2);
             }
         }
-        foreach ($unitRows as $id => &$row) $row['findings'] = count($unitFindingIds[$id] ?? []);
+        foreach ($unitRows as $id => &$row) {
+            $row['findings'] = count($unitFindingIds[$id] ?? []);
+        }
         unset($row);
-        foreach ($directEselon1Rows as $id => &$row) $row['findings'] = count($unitFindingIds[$id] ?? []);
+        foreach ($directEselon1Rows as $id => &$row) {
+            $row['findings'] = count($unitFindingIds[$id] ?? []);
+        }
         unset($row);
-        if ($scope === 'audited_eselon1') $unitRows = array_merge(array_values($unitRows), array_values($directEselon1Rows));
+        if ($scope === 'audited_eselon1') {
+            $unitRows = array_merge(array_values($unitRows), array_values($directEselon1Rows));
+        }
         $unitRows = array_values($unitRows);
         foreach ($unitRows as &$unitRow) {
             $unitRow['completed_percent'] = $unitRow['recommendations'] ? round($unitRow['statuses']['SS']['count'] * 100 / $unitRow['recommendations'], 1) : 0;
@@ -190,13 +228,16 @@ class DashboardController extends Controller
                 'id' => $assignment->scope_unit_id,
                 'name' => $units->get($assignment->scope_unit_id)?->name,
             ] : null,
-            'globalAnalytics' => $scope === 'global' ? ['units' => $unitRows, 'queues' => $queues, 'ageBuckets' => $ageBuckets] : null,
+            'globalAnalytics' => $scope === 'global' ? ['units' => $unitRows, 'queues' => $queues, 'ageBuckets' => $slaBuckets] : null,
             'unitAnalytics' => $scope === 'audited_eselon1' ? $unitRows : null,
-            'unitAgeBuckets' => $scope === 'audited_eselon1' ? $ageBuckets : null,
+            'unitAgeBuckets' => $scope === 'audited_eselon1' ? $slaBuckets : null,
+            'slaAlerts' => $tracksAge ? $urgentItems : null,
+            'slaSettings' => $tracksAge || $scope === 'audited_eselon2' ? array_intersect_key($slaSettings, RecommendationAgeSla::DEFAULTS) : null,
             'picAnalytics' => $scope === 'audited_eselon2' ? [
                 'unit' => $units->get($assignment->scope_unit_id)?->name,
                 'queues' => $picQueues,
                 'items' => $picItems,
+                'sla' => $picSla,
             ] : null,
             'filters' => ['year' => (string) ($filters['year'] ?? ''), 'source' => $filters['source'] ?? '', 'unit' => (string) ($filters['unit'] ?? '')],
             'filterOptions' => [

@@ -6,6 +6,7 @@ use App\Jobs\BuildReportExport;
 use App\Services\AccessService;
 use App\Services\AuditService;
 use App\Services\GlobalPalette;
+use App\Services\RecommendationAgeSla;
 use App\Services\SettingsService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -214,7 +216,7 @@ class OperationsController extends Controller
      */
     private function groups(): array
     {
-        return ['site' => 'settings.site.manage', 'theme' => 'settings.theme.manage', 'smtp' => 'settings.smtp.manage', 'security' => 'security_policy.manage', 'retention' => 'log_retention.manage', 'monitoring' => 'monitoring.manage'];
+        return ['site' => 'settings.site.manage', 'sla' => 'settings.site.manage', 'theme' => 'settings.theme.manage', 'smtp' => 'settings.smtp.manage', 'security' => 'security_policy.manage', 'retention' => 'log_retention.manage', 'monitoring' => 'monitoring.manage'];
     }
 
     public function settings(Request $request): Response
@@ -228,6 +230,10 @@ class OperationsController extends Controller
         abort_if(! $allowed, 403);
         $values = array_filter($this->settings->snapshot(), fn ($key) => ! str_starts_with($key, 'theme.') && in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
         $values += ['site.name' => 'SIP-TUNTAS', 'site.description' => 'Sistem informasi tindak lanjut audit', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'security.totp_required' => false, 'retention.audit_days' => 365, 'retention.system_days' => 30, 'monitoring.error_threshold' => 10];
+        unset($values['sla.recommendation_age']);
+        if (in_array('sla', $allowed, true)) {
+            $values += $this->settings->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
+        }
         $palette = app(GlobalPalette::class);
         $paletteFields = [];
         if (in_array('theme', $allowed, true)) {
@@ -251,10 +257,38 @@ class OperationsController extends Controller
         foreach (array_keys($palette->definitions()) as $token) {
             $rules[$palette->key($token)] = 'required|string|regex:/^#[0-9a-fA-F]{6}$/D';
         }
+        $sla = array_intersect_key($v['settings'], RecommendationAgeSla::DEFAULTS);
+        if ($sla !== []) {
+            $this->access->authorize($request->user(), 'settings.site.manage');
+            $slaRules = [];
+            foreach (RecommendationAgeSla::DEFAULTS as $key => $default) {
+                $slaRules[str_replace('.', '_', $key)] = is_int($default)
+                    ? 'required|integer|min:1|max:99999'
+                    : 'required|string|max:30';
+            }
+            $input = [];
+            foreach ($sla as $key => $value) {
+                $input[str_replace('.', '_', $key)] = is_string($value) ? trim($value) : $value;
+            }
+            $validated = validator($input, $slaRules)->validate();
+            if ($validated['sla_normal_days'] >= $validated['sla_urgent_days']
+                || $validated['sla_urgent_days'] >= $validated['sla_critical_days']) {
+                throw ValidationException::withMessages(['sla' => 'Batas akhir tiap kategori SLA harus lebih besar daripada kategori sebelumnya.']);
+            }
+
+            foreach (RecommendationAgeSla::DEFAULTS as $key => $default) {
+                $value = $validated[str_replace('.', '_', $key)];
+                $sla[$key] = is_int($default) ? (int) $value : $value;
+            }
+            $v['settings'] = array_diff_key($v['settings'], $sla);
+        }
         foreach ($v['settings'] as $key => $value) {
             abort_unless(array_key_exists($key, $rules), 422, 'Pengaturan tidak dikenal.');
             $this->access->authorize($request->user(), $this->groups()[explode('.', $key)[0]]);
             validator(['value' => $value], ['value' => $rules[$key]])->validate();
+        }
+        if ($sla !== []) {
+            $v['settings']['sla.recommendation_age'] = $sla;
         }
         DB::transaction(function () use ($v, $request) {
             $changed = [];

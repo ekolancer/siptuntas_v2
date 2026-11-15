@@ -11,6 +11,7 @@ import {
     ShieldCheck,
     Database,
     Activity,
+    Clock,
     Save,
 } from '@lucide/vue';
 import Page from '@/components/sip-tuntas/Page.vue';
@@ -104,6 +105,22 @@ groups.push({
             type: 'number',
         },
     ],
+});
+groups.push({
+    name: 'SLA umur saran',
+    permission: 'settings.site.manage',
+    fields: ['normal', 'urgent', 'critical'].flatMap((category, index) => [
+        {
+            key: `sla.${category}_name`,
+            label: `Nama kategori ${index + 1}`,
+            type: 'text',
+        },
+        {
+            key: `sla.${category}_days`,
+            label: `Batas akhir kategori ${index + 1} (hari)`,
+            type: 'number',
+        },
+    ]),
 });
 type SettingsData = {
     settings: Record<string, string | number | boolean | null>;
@@ -215,6 +232,11 @@ const groupDetails = [
     {
         icon: Activity,
         description: 'Ambang kejadian error untuk pemantauan sistem.',
+    },
+    {
+        icon: Clock,
+        description:
+            'Hari pembuatan saran dihitung sebagai hari pertama. Setiap kategori dimulai setelah batas kategori sebelumnya. Saran di atas batas terakhir masuk Lewat SLA.',
     },
 ];
 function detailsFor(name: string) {

@@ -1,30 +1,26 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
-const props = defineProps<{ values: Record<string, number> }>();
-const ranges = ['0–90', '91–180', '181–365', '>365'];
+const props = defineProps<{
+    values: { name: string; range: string; value: number }[];
+}>();
 const number = new Intl.NumberFormat('id-ID');
 const percent = new Intl.NumberFormat('id-ID', {
     style: 'percent',
     maximumFractionDigits: 1,
 });
-const active = ref<string | null>(null);
-const buckets = computed(() =>
-    ranges.map((range) => ({
-        range,
-        value: props.values[`${range} hari`] ?? 0,
-    })),
-);
+const active = ref<number | null>(null);
 const total = computed(() =>
-    buckets.value.reduce((sum, bucket) => sum + bucket.value, 0),
+    props.values.reduce((sum, bucket) => sum + bucket.value, 0),
 );
-const activeBucket = computed(() =>
-    buckets.value.find(
-        (bucket) => bucket.range === active.value && bucket.value > 0,
-    ),
-);
+const activeBucket = computed(() => {
+    const bucket =
+        active.value === null ? undefined : props.values[active.value];
+    return bucket?.value ? bucket : undefined;
+});
 const step = computed(() => {
-    const target = Math.max(...buckets.value.map((bucket) => bucket.value)) / 4;
+    const target =
+        Math.max(0, ...props.values.map((bucket) => bucket.value)) / 4;
     if (target <= 1) return 1;
 
     const magnitude = 10 ** Math.floor(Math.log10(target));
@@ -43,23 +39,28 @@ const ticks = computed(() =>
     <div
         class="age-chart"
         role="group"
-        aria-label="Jumlah saran belum selesai menurut umur"
+        aria-label="Jumlah saran belum selesai menurut hari SLA PIC"
     >
         <div class="age-axis" aria-hidden="true">
             <span v-for="tick in ticks" :key="tick">{{ tick }}</span>
         </div>
-        <div class="age-plot">
+        <div
+            class="age-plot"
+            :style="{
+                gridTemplateColumns: `repeat(${Math.max(1, values.length)}, minmax(0, 1fr))`,
+            }"
+        >
             <div class="age-grid" aria-hidden="true">
                 <span v-for="tick in ticks" :key="tick"></span>
             </div>
             <button
-                v-for="bucket in buckets"
-                :key="bucket.range"
+                v-for="(bucket, index) in values"
+                :key="index"
                 type="button"
                 class="age-column"
-                :aria-pressed="active === bucket.range && bucket.value > 0"
+                :aria-pressed="active === index && bucket.value > 0"
                 :disabled="bucket.value === 0"
-                @click="active = active === bucket.range ? null : bucket.range"
+                @click="active = active === index ? null : index"
             >
                 <span class="age-measure">
                     <span
@@ -72,13 +73,14 @@ const ticks = computed(() =>
                     </span>
                 </span>
                 <span class="age-label"
-                    >{{ bucket.range }} <span>hari</span></span
+                    >{{ bucket.name
+                    }}<span v-if="bucket.range">{{ bucket.range }}</span></span
                 >
             </button>
         </div>
         <p class="age-note" aria-live="polite">
             <template v-if="activeBucket"
-                >{{ activeBucket.range }} hari ·
+                >{{ activeBucket.name }} ·
                 {{ percent.format(activeBucket.value / total) }} dari
                 total</template
             >
@@ -115,7 +117,6 @@ const ticks = computed(() =>
 .age-plot {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .age-grid {
     position: absolute;
@@ -155,16 +156,16 @@ const ticks = computed(() =>
     position: relative;
     width: min(56%, 3.25rem);
     border-radius: 0.3rem 0.3rem 0 0;
-    background: var(--chart-1);
+    background: var(--chart-2);
 }
 .age-column:nth-of-type(2) .age-bar {
-    background: var(--chart-3);
-}
-.age-column:nth-of-type(3) .age-bar {
     background: var(--chart-4);
 }
+.age-column:nth-of-type(3) .age-bar {
+    background: var(--chart-3);
+}
 .age-column:nth-of-type(4) .age-bar {
-    background: var(--chart-5);
+    background: var(--destructive);
 }
 .age-bar strong {
     position: absolute;
@@ -180,6 +181,7 @@ const ticks = computed(() =>
     color: var(--muted-foreground);
     font-size: 0.75rem;
     line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 .age-label span {
     display: block;

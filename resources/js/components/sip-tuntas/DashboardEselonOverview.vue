@@ -19,7 +19,7 @@ const props = defineProps<{
     recommendations: number;
     statusCounts: Counts;
     rows: Unit[];
-    ages: Record<string, number>;
+    ages: { name: string; range: string; value: number }[];
     busy: boolean;
     selectedUnit: string;
     parentId?: number;
@@ -211,9 +211,9 @@ const callouts = computed(() =>
             </section>
 
             <section class="eselon-panel">
-                <h2 class="dashboard-widget-title">Umur saran belum selesai</h2>
+                <h2 class="dashboard-widget-title">SLA PIC saran belum selesai</h2>
                 <p class="eselon-chart-description">
-                    Umur dihitung dari tanggal laporan.
+                    Hari kerja PIC sejak saran dibuat, dijeda saat pemeriksaan.
                 </p>
                 <DashboardAgeChart :values="ages" />
             </section>

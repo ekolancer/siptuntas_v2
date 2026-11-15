@@ -5,11 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Services\AccessService;
-use App\Support\PublicId;
 use App\Services\AuditService;
 use App\Services\CompletionStatementService;
 use App\Services\FindingWorkflow;
 use App\Services\PermanentDeletionService;
+use App\Services\ReportSla;
+use App\Support\PublicId;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -124,6 +125,7 @@ class ReportController extends Controller
         $report->setRelation('findings', $visible);
         $payload = $report->toArray();
         $payload['lifecycle_events'] = $covers ? DB::table('report_lifecycle_events')->where('audit_report_id', $report->id)->orderByDesc('id')->get() : [];
+        $payload['sla_days'] = $covers ? app(ReportSla::class)->days($report) : null;
 
         $financialSummary = ['recognized' => '0.00', 'remaining' => '0.00', 'unfinalized' => 0];
         if ($this->access->permissionAllowed($request->user(), 'finalizations.view')) {

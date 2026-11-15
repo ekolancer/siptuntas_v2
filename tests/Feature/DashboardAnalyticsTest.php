@@ -31,7 +31,7 @@ class DashboardAnalyticsTest extends TestCase
         $this->inspectorate = DB::table('organizational_units')->insertGetId(['code' => 'I-A', 'name' => 'Inspektorat A', 'organization_level' => 'eselon2', 'classification' => 'inspectorate', 'is_active' => true]);
         $this->actor = User::factory()->create(['is_active' => true])->fresh();
         $role = DB::table('roles')->insertGetId(['code' => 'flexible', 'name' => 'Custom reviewer label', 'is_active' => true, 'lock_version' => 0]);
-        foreach (['dashboards.view', 'reports.export', 'reports.view', 'reports.create', 'reports.correct', 'reports.close', 'reports.reopen', 'findings.view', 'findings.create', 'findings.correct', 'findings.reassign', 'evidence.view', 'evidence.download', 'evidence.submit', 'evidence.review', 'reviews.view', 'finalizations.view', 'findings.finalize'] as $code) {
+        foreach (['settings.site.manage', 'dashboards.view', 'reports.export', 'reports.view', 'reports.create', 'reports.correct', 'reports.close', 'reports.reopen', 'findings.view', 'findings.create', 'findings.correct', 'findings.reassign', 'evidence.view', 'evidence.download', 'evidence.submit', 'evidence.review', 'reviews.view', 'finalizations.view', 'findings.finalize'] as $code) {
             $permission = DB::table('permissions')->insertGetId(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'finding']);
             DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
         }
@@ -168,7 +168,9 @@ class DashboardAnalyticsTest extends TestCase
             ->where('globalAnalytics.units.0.unit', 'Eselon Satu')
             ->where('globalAnalytics.units.0.recommendations', 2)
             ->missing('globalAnalytics.recognizedAmount')
-            ->where('globalAnalytics.ageBuckets.91–180 hari', 1));
+            ->where('globalAnalytics.ageBuckets.0.name', 'Normal')
+            ->where('globalAnalytics.ageBuckets.0.value', 1)
+            ->where('globalAnalytics.ageBuckets.3.value', 0));
 
         DB::table('user_access_assignments')->where('user_id', $this->actor->id)
             ->update(['scope_type' => 'audited_eselon1', 'scope_unit_id' => $parent]);
@@ -179,6 +181,31 @@ class DashboardAnalyticsTest extends TestCase
             ->has('unitAnalytics', 1)
             ->missing('recognizedAmount')
             ->where('unitAnalytics.0.unit', 'Unit A'));
+    }
+
+    public function test_saved_sla_reclassifies_open_suggestions_at_inclusive_day_boundaries(): void
+    {
+        foreach ([1, 30, 31, 50, 51, 60, 61] as $age) {
+            $finding = $this->createReport()->findings()->firstOrFail();
+            $finding->recommendations()->update(['created_at' => now()->subDays($age - 1)]);
+        }
+
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('globalAnalytics.ageBuckets.0.value', 2)
+            ->where('globalAnalytics.ageBuckets.1.value', 2)
+            ->where('globalAnalytics.ageBuckets.2.value', 2)
+            ->where('globalAnalytics.ageBuckets.3.value', 1));
+
+        $settings = ['sla.normal_name' => 'Pantau', 'sla.normal_days' => 31] + \App\Services\RecommendationAgeSla::DEFAULTS;
+        $this->withSession(['auth.password_confirmed_at' => time()])
+            ->putJson('/pengaturan/aplikasi', ['settings' => array_replace($settings, ['sla.urgent_days' => 31])])
+            ->assertUnprocessable()->assertJsonValidationErrors('sla');
+        $this->put('/pengaturan/aplikasi', ['settings' => $settings])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('globalAnalytics.ageBuckets.0.name', 'Pantau')
+            ->where('globalAnalytics.ageBuckets.0.range', '1–31 hari')
+            ->where('globalAnalytics.ageBuckets.0.value', 3)
+            ->where('globalAnalytics.ageBuckets.1.value', 1));
     }
 
     public function test_verifier_revision_queue_counts_returned_recommendations_until_reviewed_again(): void

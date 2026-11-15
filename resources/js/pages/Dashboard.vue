@@ -34,10 +34,12 @@ const props = withDefaults(
             sources: string[];
             units: { id: number; name: string }[];
         };
-        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: Record<string, number> } | null;
+        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: { name: string; range: string; value: number }[] } | null;
         unitAnalytics?: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[] | null;
-        unitAgeBuckets?: Record<string, number> | null;
-        picAnalytics?: { unit: string | null; queues: Record<string, number>; items: { finding_id: number; recommendation_id: number; source: string; stage: string; group: string }[] } | null;
+        unitAgeBuckets?: { name: string; range: string; value: number }[] | null;
+        slaSettings?: Record<string, string | number> | null;
+        slaAlerts?: { finding_id: number; recommendation_id: number; sla_days: number; sla_status: string }[] | null;
+        picAnalytics?: { unit: string | null; queues: Record<string, number>; sla?: Record<string, number>; items: { finding_id: number; recommendation_id: number; source: string; stage: string; group: string; sla_days?: number; days_remaining?: number; sla_status?: string }[] } | null;
     }>(),
     { accessPending: false },
 );
@@ -102,6 +104,17 @@ function apply(reset = false) {
     });
 }
 </script>
+
+<style scoped>
+.dashboard-sla-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.875rem; }
+.dashboard-sla-summary-item { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--card); }
+.dashboard-sla-summary-item strong { font-variant-numeric: tabular-nums; }
+.dashboard-sla-alerts { margin-top: 0.875rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--card); }
+.dashboard-sla-alerts h2 { margin-bottom: 0.5rem; font-size: 1rem; font-weight: 650; }
+.dashboard-sla-alerts ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem 1rem; }
+.dashboard-sla-alerts li { display: flex; justify-content: space-between; gap: 0.75rem; }
+@media (max-width: 48rem) { .dashboard-sla-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
 
 <template>
     <ReportPage
@@ -240,7 +253,7 @@ function apply(reset = false) {
                 :recommendations="total"
                 :status-counts="analytics.totals.statuses"
                 :rows="unitAnalytics ?? []"
-                :ages="unitAgeBuckets ?? {}"
+                :ages="unitAgeBuckets ?? []"
                 :busy="busy"
                 :selected-unit="filters?.unit ?? ''"
                 :parent-id="eselon1Unit?.id"
@@ -266,6 +279,21 @@ function apply(reset = false) {
                 :counts="statuses.map((status) => analytics!.totals.statuses[status].count)"
                 :aria-busy="busy"
             />
+            <section v-if="isEselon2 && picAnalytics?.sla" class="dashboard-sla-summary" aria-label="Ringkasan SLA PIC">
+                <div v-for="(count, key) in picAnalytics.sla" :key="key" class="dashboard-sla-summary-item">
+                    <span>{{ ({ normal: 'Normal', urgent: 'Segera', critical: 'Kritis', overdue: 'Lewat SLA', paused: 'Dijeda' } as Record<string, string>)[key] ?? key }}</span>
+                    <strong>{{ count }}</strong>
+                </div>
+            </section>
+            <section v-if="isEselon1 && slaAlerts?.length" class="dashboard-sla-alerts" aria-label="Saran membutuhkan perhatian">
+                <h2>Perlu perhatian · Kritis dan Lewat SLA</h2>
+                <ul>
+                    <li v-for="item in slaAlerts" :key="item.recommendation_id">
+                        <Link :href="`/temuan/${item.finding_id}`">S-{{ String(item.recommendation_id).padStart(3, '0') }}</Link>
+                        <span>{{ item.sla_status }} · {{ item.sla_days }} hari</span>
+                    </li>
+                </ul>
+            </section>
             <section v-if="scope === 'global' && globalAnalytics" class="dashboard-global-overview">
                 <div class="dashboard-global-grid">
                     <section class="dashboard-chart-panel">
@@ -276,8 +304,8 @@ function apply(reset = false) {
                         <DashboardQueueChart :values="globalAnalytics.queues" :labels="stageLabels" />
                     </section>
                     <section class="dashboard-chart-panel">
-                        <header><h2>Umur saran belum selesai</h2></header>
-                        <p>Umur dihitung dari tanggal laporan.</p>
+                        <header><h2>SLA PIC saran belum selesai</h2></header>
+                <p>Hari kerja PIC, dimulai sejak saran dibuat; jeda saat menunggu pemeriksaan.</p>
                         <DashboardAgeChart :values="globalAnalytics.ageBuckets" />
                     </section>
                     <section class="dashboard-chart-panel dashboard-comparison">

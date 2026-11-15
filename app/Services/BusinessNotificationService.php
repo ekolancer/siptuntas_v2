@@ -3,12 +3,39 @@
 namespace App\Services;
 
 use App\Models\Finding;
+use App\Models\Recommendation;
 use App\Models\User;
 use App\Notifications\BusinessNotification;
 use Illuminate\Support\Facades\DB;
 
 class BusinessNotificationService
 {
+    public function slaManagement(Finding $finding, Recommendation $recommendation, int $days): void
+    {
+        $access = app(AccessService::class);
+        User::where('is_active', true)->chunkById(100, function ($users) use ($access, $finding, $recommendation, $days) {
+            foreach ($users as $user) {
+                $assignment = $access->assignment($user);
+                if ($assignment?->scope_type !== 'audited_eselon1'
+                    || ! $access->permissionAllowed($user, 'dashboards.view')
+                    || ! $access->findings($user)->whereKey($finding->id)->exists()) {
+                    continue;
+                }
+                $eventKey = "recommendation:{$recommendation->id}:sla:management-overdue";
+                $hash = md5($eventKey.':'.$user->id);
+                $id = substr($hash, 0, 8).'-'.substr($hash, 8, 4).'-'.substr($hash, 12, 4).'-'.substr($hash, 16, 4).'-'.substr($hash, 20);
+                DB::table('notifications')->insertOrIgnore([
+                    'id' => $id, 'type' => BusinessNotification::class,
+                    'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id,
+                    'data' => json_encode(['title' => 'Saran melewati batas SLA',
+                        'message' => 'Saran S-'.str_pad((string) $recommendation->id, 3, '0', STR_PAD_LEFT)." melewati batas SLA dan telah berjalan {$days} hari. Tinjau progres unit dan bantu PIC menyelesaikannya.",
+                        'url' => route('findings.show', $finding, false), 'event_key' => $eventKey], JSON_THROW_ON_ERROR),
+                    'read_at' => null, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        });
+    }
+
     public function finding(string $event, Finding $finding, User $actor, string $key, ?string $destination = null): void
     {
         [$permission, $title, $next] = match ($event) {
@@ -21,7 +48,9 @@ class BusinessNotificationService
             'corrected' => ['evidence.submit', 'Isi temuan diperbarui', 'Tinjau perubahan saran sebelum melanjutkan tindak lanjut.'],
             default => [null, '', ''],
         };
-        if ($permission === null) return;
+        if ($permission === null) {
+            return;
+        }
         $action = match ($event) {
             'created' => 'mencatat', 'reassigned' => 'mengubah penanggung jawab',
             'submitted' => 'mengajukan bukti untuk', 'reviewed' => 'memberikan penilaian pada',
@@ -31,7 +60,9 @@ class BusinessNotificationService
         $access = app(AccessService::class);
         User::where('is_active', true)->whereKeyNot($actor->id)->chunkById(100, function ($users) use ($access, $permission, $title, $next, $finding, $actor, $event, $key, $action) {
             foreach ($users as $user) {
-                if (! $access->permissionAllowed($user, $permission) || ! $access->findings($user)->whereKey($finding->id)->exists()) continue;
+                if (! $access->permissionAllowed($user, $permission) || ! $access->findings($user)->whereKey($finding->id)->exists()) {
+                    continue;
+                }
                 $eventKey = "finding:{$finding->id}:{$event}:{$key}";
                 $hash = md5($eventKey.':'.$user->id);
                 $id = substr($hash, 0, 8).'-'.substr($hash, 8, 4).'-'.substr($hash, 12, 4).'-'.substr($hash, 16, 4).'-'.substr($hash, 20);

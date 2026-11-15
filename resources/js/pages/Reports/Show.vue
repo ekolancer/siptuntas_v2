@@ -48,6 +48,7 @@ const props = defineProps<{
         report_number?: string;
         issuer?: string;
         lifecycle_status: string;
+        sla_days?: number | null;
         lock_version: number;
         findings: Finding[];
         lifecycle_events?: Event[];
@@ -552,6 +553,13 @@ function submitAction() {
                     >Daftar mengikuti cakupan akses Anda.
                 </p>
             </div>
+        </section>
+        <section
+            v-if="covers_report && report.sla_days !== null && report.sla_days !== undefined"
+            class="sip-tuntas-section"
+        >
+            <h2>Durasi SLA laporan</h2>
+            <p>Laporan telah berjalan selama <strong>{{ report.sla_days }} hari</strong>, dihitung dari tanggal dibuat. Waktu berhenti selama laporan ditutup.</p>
         </section>
         <section
             v-if="report.lifecycle_events?.length"
