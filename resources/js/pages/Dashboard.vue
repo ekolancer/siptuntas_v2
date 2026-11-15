@@ -34,7 +34,7 @@ const props = withDefaults(
             sources: string[];
             units: { id: number; name: string }[];
         };
-        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: { name: string; range: string; value: number }[] } | null;
+        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: { name: string; range: string; value: number }[]; sla?: Record<string, number>; slaAlerts?: { finding_id: number; recommendation_id: number; sla_days: number; sla_status: string }[] } | null;
         unitAnalytics?: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[] | null;
         unitAgeBuckets?: { name: string; range: string; value: number }[] | null;
         slaSettings?: Record<string, string | number> | null;
@@ -313,6 +313,16 @@ function apply(reset = false) {
                         <DashboardUnitChart :rows="sortedGlobalUnits" :labels="labels" :filters="filters" />
                     </section>
                 </div>
+                <section v-if="globalAnalytics.sla" class="dashboard-sla-summary" aria-label="Ringkasan SLA PIC">
+                    <div v-for="(count, key) in globalAnalytics.sla" :key="key" class="dashboard-sla-summary-item">
+                        <span>{{ ({ normal: 'Normal', urgent: 'Segera', critical: 'Kritis', overdue: 'Lewat SLA', paused: 'Dijeda' } as Record<string, string>)[key] ?? key }}</span>
+                        <strong>{{ count }}</strong>
+                    </div>
+                </section>
+                <section v-if="globalAnalytics.slaAlerts?.length" class="dashboard-sla-alerts" aria-label="Saran membutuhkan perhatian">
+                    <h2>Kritis dan Lewat SLA</h2>
+                    <ul><li v-for="item in globalAnalytics.slaAlerts" :key="item.recommendation_id"><Link :href="`/temuan/${item.finding_id}`">S-{{ String(item.recommendation_id).padStart(3, '0') }}</Link><span>{{ item.sla_status }} · {{ item.sla_days }} hari</span></li></ul>
+                </section>
             </section>
             <section v-if="!isAuditedUnit" class="dashboard-panel dashboard-recap">
                 <header>

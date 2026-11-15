@@ -1,5 +1,15 @@
 export type Recommendation = {
     remaining_amount?: string | null;
+    sla?: {
+        days: number;
+        category: string;
+        paused: boolean;
+        finished: boolean;
+        days_remaining: number;
+        days_overdue: number;
+        finished_at: string | null;
+        is_legacy_snapshot: boolean;
+    } | null;
     id: number;
     content: string;
     kind: string;
@@ -44,6 +54,8 @@ export type Finalization = {
         recognized_amount: string | null;
         verification_description: string;
         amount_source: string;
+        sla_pic_days?: number | null;
+        sla_thresholds?: Record<string, string | number> | null;
     }[];
 };
 export type Finding = {

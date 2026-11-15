@@ -8,6 +8,13 @@ use Illuminate\Support\Facades\DB;
 
 class RecommendationPicSla
 {
+    private ?array $slaSettings = null;
+
+    public function setSettings(array $settings): void
+    {
+        $this->slaSettings = $settings;
+    }
+
     public function evaluateMany(array $recommendations, ?CarbonImmutable $today = null): array
     {
         $ids = array_map(static fn ($row) => (int) $row->recommendation_id, $recommendations);
@@ -29,12 +36,17 @@ class RecommendationPicSla
                 }
             }
         }
+        $snapshots = DB::table('finalization_items as fi')->join('finalization_batches as fb', 'fb.id', '=', 'fi.finalization_batch_id')
+            ->join('findings as f', 'f.id', '=', 'fb.finding_id')->whereColumn('f.current_finalization_id', 'fb.id')
+            ->whereIn('fi.recommendation_id', $ids)->where('fi.final_status', 'SS')->where('fb.finalized_at', '<=', $today->endOfDay())
+            ->orderBy('fb.finalized_at')->get(['fi.recommendation_id', 'fi.sla_pic_days', 'fi.sla_thresholds']);
         $finals = DB::table('finalization_items as fi')->join('finalization_batches as fb', 'fb.id', '=', 'fi.finalization_batch_id')
             ->join('findings as f', 'f.id', '=', 'fb.finding_id')->whereColumn('f.current_finalization_id', 'fb.id')
             ->whereIn('fi.recommendation_id', $ids)->where('fi.final_status', 'SS')->where('fb.finalized_at', '<=', $today->endOfDay())
             ->orderBy('fb.finalized_at')->get(['fi.recommendation_id', 'fb.finalized_at'])->groupBy('recommendation_id');
         $grouped = $events->groupBy('recommendation_id');
         $results = [];
+        $currentSettings = app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
         foreach ($recs as $rec) {
             $start = CarbonImmutable::parse($rec->created_at)->setTimezone('Asia/Jakarta')->startOfDay();
             $days = [];
@@ -75,11 +87,24 @@ class RecommendationPicSla
                 $this->includeDates($days, $start, $cutoff);
             }
             $running = $running && ! $finished;
-            $results[$rec->id] = ['days' => count($days), 'paused' => ! $running && ! $finished, 'finished' => $finished,
-                'running' => $running && ! $finished, 'days_remaining' => max(0, 60 - count($days))];
+            $snapshot = $snapshots->where('recommendation_id', $rec->id)->last();
+            $dayCount = $finished && $snapshot?->sla_pic_days !== null ? (int) $snapshot->sla_pic_days : count($days);
+            $results[$rec->id] = ['days' => $dayCount, 'paused' => ! $running && ! $finished, 'finished' => $finished,
+                'running' => $running && ! $finished, 'days_remaining' => max(0, (int) (json_decode($snapshot?->sla_thresholds ?? 'null', true)['sla.critical_days'] ?? RecommendationAgeSla::DEFAULTS['sla.critical_days']) - $dayCount),
+                'finished_at' => $final?->finalized_at,
+                'thresholds' => $snapshot ? json_decode($snapshot->sla_thresholds, true) : $currentSettings];
         }
 
         return $results;
+    }
+
+    public function snapshot(Recommendation $recommendation, array $settings, ?CarbonImmutable $at = null): array
+    {
+        $result = $this->evaluate($recommendation, $at?->startOfDay());
+        $result['thresholds'] = $settings;
+        $result['category'] = RecommendationAgeSla::classify($result['days'], $settings);
+
+        return $result;
     }
 
     public function evaluate(Recommendation|int $recommendation, ?CarbonImmutable $today = null): array
@@ -130,7 +155,8 @@ class RecommendationPicSla
         }
 
         return ['days' => count($days), 'paused' => ! $running && ! $finished, 'finished' => $finished,
-            'running' => $running, 'days_remaining' => max(0, 60 - count($days))];
+            'running' => $running, 'days_remaining' => max(0, (int) RecommendationAgeSla::DEFAULTS['sla.critical_days'] - count($days)),
+            'finished_at' => $final?->finalized_at, 'thresholds' => app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS];
     }
 
     private function includeDates(array &$days, CarbonImmutable $from, CarbonImmutable $through): void

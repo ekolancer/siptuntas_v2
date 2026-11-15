@@ -146,6 +146,7 @@ class FindingWorkflow
         if (! $financial) {
             return null;
         }
+
         return $sum;
     }
 
@@ -438,6 +439,13 @@ class FindingWorkflow
         ]);
         $f->update(['workflow_stage' => $destination === 'pic' ? 'pic_revision' : 'verifier_revision']);
         $this->audit->record('findings.returned', 'finding', $f->id, ['return_id' => $id, 'destination' => $destination, 'recommendation_ids' => $ids], $reason);
+        if ($destination === 'pic') {
+            $sla = app(RecommendationPicSla::class);
+            foreach ($f->recommendations()->whereIn('id', $ids)->get() as $recommendation) {
+                $slaResult = $sla->evaluate($recommendation);
+                app(BusinessNotificationService::class)->picReturned($f, $recommendation, $reason, $slaResult['days_remaining']);
+            }
+        }
         app(BusinessNotificationService::class)->finding('returned', $f, $user, (string) $id, $destination);
     }
 
@@ -499,9 +507,13 @@ class FindingWorkflow
             }
             $revision = (int) DB::table('finalization_batches')->where('finding_id', $f->id)->max('revision_no') + 1;
             $id = DB::table('finalization_batches')->insertGetId(['finding_id' => $f->id, 'review_batch_id' => $review->id, 'finding_content_version' => $f->content_version, 'revision_no' => $revision, 'finalized_by' => $user->id, 'finalized_at' => now(), 'assignment_snapshot' => json_encode($this->access->assignment($user), JSON_THROW_ON_ERROR), 'request_id' => request()->attributes->get('request_id') ?? (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
+            $slaSettings = app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
             foreach ($recommendations as $rec) {
                 $item = $reviews->get($rec->id);
-                DB::table('finalization_items')->insert(['finalization_batch_id' => $id, 'review_item_id' => $item->id, 'recommendation_id' => $rec->id, 'recommendation_version' => $rec->content_version, 'final_status' => $item->recommended_status, 'recognized_amount' => $rec->kind === 'financial' ? self::amount($item->reviewed_amount) : null, 'amount_source' => $rec->kind === 'financial' ? 'review' : 'not_applicable', 'verification_description' => $item->review_description]);
+                $sla = app(RecommendationPicSla::class)->snapshot($rec, $slaSettings);
+                DB::table('finalization_items')->insert(['finalization_batch_id' => $id, 'review_item_id' => $item->id, 'recommendation_id' => $rec->id, 'recommendation_version' => $rec->content_version, 'final_status' => $item->recommended_status, 'recognized_amount' => $rec->kind === 'financial' ? self::amount($item->reviewed_amount) : null, 'amount_source' => $rec->kind === 'financial' ? 'review' : 'not_applicable', 'verification_description' => $item->review_description,
+                    'sla_pic_days' => $item->recommended_status === 'SS' ? $sla['days'] : null,
+                    'sla_thresholds' => $item->recommended_status === 'SS' ? json_encode($slaSettings + ['category' => $sla['category']['name']], JSON_THROW_ON_ERROR) : null]);
             }
             $f->update(['current_finalization_id' => $id, 'business_status' => $allSs ? 'SS' : 'BSS', 'workflow_stage' => $allSs ? 'completed' : 'pic_revision']);
             if ($action === 'return_pic') {

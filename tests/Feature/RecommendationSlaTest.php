@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class RecommendationSlaTest extends TestCase
@@ -110,6 +111,24 @@ class RecommendationSlaTest extends TestCase
         $notification = DB::table('notifications')->where('notifiable_id', $user->id)->first();
         $this->assertStringContainsString('Segera', json_decode($notification->data, true)['title']);
         $this->assertSame(route('findings.show', $finding, false), json_decode($notification->data, true)['url']);
+    }
+
+    public function test_finding_detail_exposes_pic_sla_for_each_recommendation(): void
+    {
+        $report = $this->report();
+        $finding = $report->findings()->firstOrFail();
+        $user = User::factory()->create(['is_active' => true]);
+        $role = DB::table('roles')->insertGetId(['code' => 'sla_detail', 'name' => 'SLA Detail', 'is_active' => true, 'lock_version' => 0]);
+        foreach (['findings.view', 'evidence.view'] as $code) {
+            $permission = DB::table('permissions')->insertGetId(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'finding']);
+            DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
+        }
+        DB::table('user_access_assignments')->insert(['user_id' => $user->id, 'role_id' => $role, 'scope_type' => 'audited_eselon2', 'scope_unit_id' => $finding->audited_unit_id, 'valid_from' => now(), 'reason' => 'SLA detail']);
+
+        $this->actingAs($user)->get('/temuan/'.$finding->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('finding.recommendations.0.sla.days', 1)
+            ->where('finding.recommendations.0.sla.category', 'Normal')
+            ->where('finding.recommendations.0.sla.paused', false));
     }
 
     private function report(): AuditReport

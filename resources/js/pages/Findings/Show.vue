@@ -377,6 +377,22 @@ const sectionNames: Record<string, string> = {
                     >
                         {{ final(rec.id)?.verification_description }}
                     </p>
+                    <dl v-if="rec.sla" class="report-record-details report-recommendation-sla">
+                        <div>
+                            <dt>SLA PIC</dt>
+                            <dd>{{ rec.sla.category }} · {{ rec.sla.days }} hari</dd>
+                        </div>
+                        <div>
+                            <dt>Status waktu</dt>
+                            <dd v-if="rec.sla.finished">Selesai{{ rec.sla.finished_at ? ` · ${dateTime(rec.sla.finished_at)}` : '' }}</dd>
+                            <dd v-else-if="rec.sla.paused">Bukti terkirim · SLA dijeda</dd>
+                            <dd v-else-if="rec.sla.days_remaining > 0">Sisa {{ rec.sla.days_remaining }} hari</dd>
+                            <dd v-else>Terlambat {{ rec.sla.days_overdue }} hari</dd>
+                        </div>
+                    </dl>
+                    <p v-if="rec.sla?.is_legacy_snapshot" class="sip-tuntas-muted">
+                        Kategori saat keputusan selesai tidak tercatat pada data historis ini.
+                    </p>
                     <dl
                         class="report-record-details report-recommendation-values"
                     >

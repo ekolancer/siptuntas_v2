@@ -67,6 +67,7 @@ class DashboardController extends Controller
         $picItems = [];
         $urgentItems = [];
         $picSla = array_fill_keys(['normal', 'urgent', 'critical', 'overdue', 'paused'], 0);
+        $slaCounts = array_fill_keys(['normal', 'urgent', 'critical', 'overdue', 'paused'], 0);
         $slaSettings = app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
         $picStages = [
             'awaiting_evidence' => 'awaiting_evidence',
@@ -151,9 +152,12 @@ class DashboardController extends Controller
                             }
                         }
                     }
-                    if ($tracksAge && in_array(RecommendationAgeSla::classify($ageDays, $slaSettings)['key'], ['critical', 'overdue'], true)) {
+                    if ($tracksAge) {
+                        $slaCounts[$sla['paused'] ? 'paused' : RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['key']]++;
+                    }
+                    if ($tracksAge && in_array(RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['key'], ['critical', 'overdue'], true)) {
                         $urgentItems[] = ['finding_id' => $item->finding_id, 'recommendation_id' => $item->recommendation_id,
-                            'sla_days' => $ageDays, 'sla_status' => RecommendationAgeSla::classify($ageDays, $slaSettings)['name']];
+                            'sla_days' => $ageDays, 'sla_status' => RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['name']];
                     }
                     if ($scope === 'audited_eselon2') {
                         $picSla[$sla['paused'] ? 'paused' : RecommendationAgeSla::classify($ageDays, $slaSettings)['key']]++;
@@ -228,7 +232,7 @@ class DashboardController extends Controller
                 'id' => $assignment->scope_unit_id,
                 'name' => $units->get($assignment->scope_unit_id)?->name,
             ] : null,
-            'globalAnalytics' => $scope === 'global' ? ['units' => $unitRows, 'queues' => $queues, 'ageBuckets' => $slaBuckets] : null,
+            'globalAnalytics' => $scope === 'global' ? ['units' => $unitRows, 'queues' => $queues, 'ageBuckets' => $slaBuckets, 'sla' => $slaCounts, 'slaAlerts' => $urgentItems] : null,
             'unitAnalytics' => $scope === 'audited_eselon1' ? $unitRows : null,
             'unitAgeBuckets' => $scope === 'audited_eselon1' ? $slaBuckets : null,
             'slaAlerts' => $tracksAge ? $urgentItems : null,
