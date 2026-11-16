@@ -18,6 +18,14 @@ export type Auth = {
     user: User;
 };
 
+export type Impersonation = {
+    actor: { id: number; name: string };
+    target: { id: number; name: string };
+    assignment: { scope_type: string; scope_unit_id: number | null };
+    unit: string;
+    expires_at: string;
+} | null;
+
 /* @chisel-passkeys */
 export type Passkey = {
     id: number;

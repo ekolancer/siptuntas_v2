@@ -93,6 +93,9 @@
             "view",
             "manage"
         ],
+        "impersonation": [
+            "start"
+        ],
         "log_retention": [
             "manage"
         ],
@@ -137,7 +140,8 @@
                 "system_logs.export",
                 "monitoring.view",
                 "log_retention.manage",
-                "monitoring.manage"
+                "monitoring.manage",
+                "impersonation.start"
             ]
         ],
         "admin": [

@@ -14,13 +14,14 @@ import type { User } from '@/types';
 
 type Props = {
     user: User;
+    readOnly?: boolean;
 };
 
 const handleLogout = () => {
     router.flushAll();
 };
 
-defineProps<Props>();
+withDefaults(defineProps<Props>(), { readOnly: false });
 </script>
 
 <template>
@@ -39,7 +40,7 @@ defineProps<Props>();
         </DropdownMenuItem>
     </DropdownMenuGroup>
     <DropdownMenuSeparator />
-    <DropdownMenuItem :as-child="true">
+    <DropdownMenuItem v-if="!readOnly" :as-child="true">
         <Link
             class="block w-full cursor-pointer"
             :href="logout()"

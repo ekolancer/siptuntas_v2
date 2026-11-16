@@ -202,7 +202,12 @@ class AdministrationController extends Controller
                 }
             }
             if ($resource === 'users') {
+                $actor = $request->user();
+                $canImpersonate = ! $request->attributes->has('impersonation.target')
+                    && $this->access->permissionAllowed($actor, 'impersonation.start');
                 foreach ($records as $row) {
+                    $row->can_impersonate = $canImpersonate
+                        && $this->access->impersonationAssignment($actor, (new User)->newFromBuilder((array) $row)) !== null;
                     $row->assignment = DB::table('user_access_assignments as account_assignment')
                         ->leftJoin('roles as assignment_role', 'assignment_role.id', '=', 'account_assignment.role_id')
                         ->leftJoin('organizational_units as assignment_unit', 'assignment_unit.id', '=', 'account_assignment.scope_unit_id')

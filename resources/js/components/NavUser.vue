@@ -18,6 +18,7 @@ import UserMenuContent from '@/components/UserMenuContent.vue';
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
+const impersonating = computed(() => !!page.props.impersonation);
 const { isMobile, state } = useSidebar();
 </script>
 
@@ -47,7 +48,7 @@ const { isMobile, state } = useSidebar();
                     align="end"
                     :side-offset="4"
                 >
-                    <UserMenuContent :user="user" />
+                    <UserMenuContent :user="user" :read-only="impersonating" />
                 </DropdownMenuContent>
             </DropdownMenu>
         </SidebarMenuItem>

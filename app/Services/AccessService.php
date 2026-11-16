@@ -9,6 +9,20 @@ use Illuminate\Support\Facades\DB;
 
 class AccessService
 {
+    public function impersonationAssignment(User $actor, User $target): ?\stdClass
+    {
+        if ($actor->is($target)) {
+            return null;
+        }
+
+        $assignment = $this->assignment($target);
+        if (! $assignment || DB::table('roles')->where('id', $assignment->role_id)->whereIn('code', ['sysadmin', 'service'])->exists()) {
+            return null;
+        }
+
+        return $assignment;
+    }
+
     public function assignment(User $user): ?\stdClass
     {
         if (! $user->is_active) {

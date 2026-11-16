@@ -3,6 +3,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Bell, CheckCheck } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { usePage } from '@inertiajs/vue3';
+const page = usePage();
+const readOnly = computed(() => !!page.props.impersonation);
 type Item = { id: string; data: { title?: string; message?: string; url?: string }; read_at: string | null; created_at: string };
 const items = ref<Item[]>([]);
 const unread = ref(0);
@@ -15,6 +18,7 @@ async function refresh() {
     } catch { /* Notification center remains available on the next polling cycle. */ }
 }
 async function markRead(id: string) {
+    if (readOnly.value) return;
     if (busy.value) return;
     busy.value = true;
     try {
@@ -23,6 +27,7 @@ async function markRead(id: string) {
     } finally { busy.value = false; }
 }
 async function markAllRead() {
+    if (readOnly.value) return;
     if (busy.value) return;
     busy.value = true;
     try {
@@ -40,10 +45,10 @@ onUnmounted(() => clearInterval(timer));
             <Bell class="size-5" /><span v-if="unread" class="absolute -right-1 -top-1 min-w-5 rounded-full bg-destructive px-1 text-center text-xs text-destructive-foreground">{{ count }}</span>
         </Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-[min(24rem,calc(100vw-2rem))] p-0">
-            <header class="flex items-center justify-between border-b px-4 py-3"><strong>Notifikasi</strong><Button v-if="unread" variant="ghost" size="sm" :disabled="busy" @click="markAllRead"><CheckCheck class="mr-1 size-4" /> Tandai dibaca</Button></header>
+            <header class="flex items-center justify-between border-b px-4 py-3"><strong>Notifikasi</strong><Button v-if="unread && !readOnly" variant="ghost" size="sm" :disabled="busy" @click="markAllRead"><CheckCheck class="mr-1 size-4" /> Tandai dibaca</Button></header>
             <ul v-if="items.length" class="max-h-96 divide-y overflow-y-auto"><li v-for="item in items" :key="item.id" class="p-3" :class="{ 'bg-muted/50': !item.read_at }">
-                <a v-if="item.data.url" :href="item.data.url" class="block" @click="!item.read_at && markRead(item.id)"><strong class="block text-sm">{{ item.data.title ?? 'Pemberitahuan' }}</strong><span class="text-sm text-muted-foreground">{{ item.data.message }}</span></a>
-                <button v-else class="block w-full text-left" :disabled="busy || !!item.read_at" @click="markRead(item.id)"><strong class="block text-sm">{{ item.data.title ?? 'Pemberitahuan' }}</strong><span class="text-sm text-muted-foreground">{{ item.data.message }}</span></button>
+                <a v-if="item.data.url && !readOnly" :href="item.data.url" class="block" @click="!item.read_at && markRead(item.id)"><strong class="block text-sm">{{ item.data.title ?? 'Pemberitahuan' }}</strong><span class="text-sm text-muted-foreground">{{ item.data.message }}</span></a>
+                <div v-else class="block text-left"><strong class="block text-sm">{{ item.data.title ?? 'Pemberitahuan' }}</strong><span class="text-sm text-muted-foreground">{{ item.data.message }}</span></div>
             </li></ul>
             <p v-else class="p-6 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p>
         </DropdownMenuContent>

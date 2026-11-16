@@ -19,6 +19,7 @@ class NotificationController extends Controller
 
     public function read(Request $request, string $notification): JsonResponse
     {
+        abort_unless($request->attributes->get('impersonation.target') === null, 403, 'Notifikasi hanya dapat dilihat saat impersonasi.');
         $record = $request->user()->notifications()->whereKey($notification)->firstOrFail();
         $record->markAsRead();
 
@@ -27,6 +28,7 @@ class NotificationController extends Controller
 
     public function readAll(Request $request): JsonResponse
     {
+        abort_unless($request->attributes->get('impersonation.target') === null, 403, 'Notifikasi hanya dapat dilihat saat impersonasi.');
         $request->user()->unreadNotifications()->update(['read_at' => now()]);
 
         return response()->json(['unread' => 0]);

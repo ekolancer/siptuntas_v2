@@ -4,10 +4,11 @@ import EmployeeImport from '@/components/sip-tuntas/EmployeeImport.vue';
 import FormInput from '@/components/sip-tuntas/WorkspaceInput.vue';
 import FormSelect from '@/components/sip-tuntas/WorkspaceSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
-import { computed, ref, watch, watchPostEffect } from 'vue';
+import { computed, nextTick, ref, watch, watchPostEffect } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import Page from '@/components/sip-tuntas/Page.vue';
 import FormField from '@/components/sip-tuntas/FormField.vue';
+import PasswordInput from '@/components/PasswordInput.vue';
 import ModalDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
 import { auditModules } from '@/lib/auditPresentation';
 import AuditTrailTable from '@/components/sip-tuntas/AuditTrailTable.vue';
@@ -714,6 +715,30 @@ function initials(value: unknown) {
         .join('')
         .toLocaleUpperCase('id-ID');
 }
+const impersonationDialog = ref<InstanceType<typeof ModalDialog>>();
+const impersonationTarget = ref<Row | null>(null);
+const impersonationPassword = ref<InstanceType<typeof PasswordInput> | null>(null);
+const impersonationForm = useForm({ target_id: 0, password: '' });
+
+async function openImpersonation(row: Row) {
+    impersonationTarget.value = row;
+    impersonationForm.resetAndClearErrors();
+    impersonationForm.target_id = row.id;
+    await nextTick();
+    requestAnimationFrame(() => {
+        impersonationDialog.value?.showModal();
+        impersonationPassword.value?.focus();
+    });
+}
+
+function startImpersonation() {
+    impersonationForm.post('/impersonasi', {
+        preserveScroll: true,
+        onSuccess: () => impersonationDialog.value?.close(),
+        onFinish: () => impersonationForm.reset('password'),
+    });
+}
+
 function recordActions(row: Row) {
     const entries: { key: string; label: string; destructive?: boolean }[] = [
         { key: 'detail', label: 'Lihat detail' },
@@ -728,6 +753,8 @@ function recordActions(row: Row) {
         entries.push({ key: 'password', label: 'Reset sandi' });
     if (props.resource === 'users' && props.permissions.resetTotp)
         entries.push({ key: 'totp', label: 'Reset TOTP' });
+    if (props.resource === 'users' && row.can_impersonate)
+        entries.push({ key: 'impersonate', label: 'Impersonate' });
     if (props.permissions.delete) entries.push({ key: 'delete', label: 'Hapus permanen', destructive: true });
     if (props.permissions.archive)
         entries.push({ key: 'archive', label: 'Arsipkan', destructive: true });
@@ -756,7 +783,8 @@ function handleRecordAction(key: string, row: Row) {
         if (isEmployeeDirectory.value) openEmployeeDetails(row);
         else if (isTrainingRegister.value) openTrainingDetails(row);
         else openDetails(row);
-    } else if (key === 'edit') openEditor(row);
+    } else if (key === 'impersonate') openImpersonation(row);
+    else if (key === 'edit') openEditor(row);
     else openAction(key, row);
 }
 </script>
@@ -1545,6 +1573,46 @@ function handleRecordAction(key: string, row: Row) {
                                   : 'Simpan'
                         }}</ActionButton>
                     </div>
+                </div>
+            </form>
+        </ModalDialog>
+        <ModalDialog
+            v-if="isUserDirectory"
+            ref="impersonationDialog"
+            title="Impersonate"
+            compact
+            @close="impersonationForm.resetAndClearErrors()"
+        >
+            <form class="admin-action-form" @submit.prevent="startImpersonation">
+                <p>
+                    Anda akan melihat aplikasi sebagai <strong>{{ impersonationTarget?.name }}</strong>
+                    dalam mode baca saja selama maksimal 15 menit.
+                </p>
+                <FormField
+                    id="impersonation-password"
+                    label="Kata sandi akun Anda"
+                    :error="impersonationForm.errors.password"
+                    required
+                    v-slot="{ controlAttrs }"
+                >
+                    <PasswordInput
+                        ref="impersonationPassword"
+                        v-bind="controlAttrs"
+                        v-model="impersonationForm.password"
+                        autocomplete="current-password"
+                        required
+                    />
+                </FormField>
+                <p v-if="impersonationForm.errors.target_id" role="alert" class="text-sm text-destructive">
+                    {{ impersonationForm.errors.target_id }}
+                </p>
+                <div class="sip-tuntas-actions">
+                    <ActionButton type="button" variant="secondary" :disabled="impersonationForm.processing" @click="impersonationDialog?.close()">
+                        Batal
+                    </ActionButton>
+                    <ActionButton type="submit" :disabled="impersonationForm.processing || !impersonationForm.password">
+                        Mulai impersonasi
+                    </ActionButton>
                 </div>
             </form>
         </ModalDialog>

@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Middleware\AccountSecurity;
+use App\Http\Middleware\EffectiveImpersonatedUser;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ReadOnlyImpersonation;
 use App\Http\Middleware\RequestAudit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -22,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             RequestAudit::class,
             AccountSecurity::class,
+            ReadOnlyImpersonation::class,
+            EffectiveImpersonatedUser::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

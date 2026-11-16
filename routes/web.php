@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvidenceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FindingController;
+use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ReportController;
@@ -15,6 +16,9 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/login')->name('home');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/impersonasi', [ImpersonationController::class, 'index'])->name('impersonation.index');
+    Route::post('/impersonasi', [ImpersonationController::class, 'start'])->middleware('throttle:5,1')->name('impersonation.start');
+    Route::delete('/impersonasi', [ImpersonationController::class, 'end'])->name('impersonation.end');
     Route::delete('/administrasi/{resource}/{id}', [AdministrationController::class, 'destroy'])->whereNumber('id')->name('admin.destroy');
     Route::delete('/laporan/{report}', [ReportController::class, 'destroy'])->name('reports.destroy');
     Route::delete('/temuan/{finding}', [FindingController::class, 'destroy'])->name('findings.destroy');

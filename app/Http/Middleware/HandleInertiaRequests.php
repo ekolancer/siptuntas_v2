@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Services\AccessService;
 use App\Services\SettingsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -37,6 +38,16 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $impersonation = $request->attributes->get('impersonation.target') ? [
+            'actor' => ['id' => $request->attributes->get('impersonation.actor')->id, 'name' => $request->attributes->get('impersonation.actor')->name],
+            'target' => ['id' => $request->attributes->get('impersonation.target')->id, 'name' => $request->attributes->get('impersonation.target')->name],
+            'assignment' => $request->attributes->get('impersonation.assignment'),
+            'unit' => $request->attributes->get('impersonation.assignment')->scope_unit_id
+                ? DB::table('organizational_units')->where('id', $request->attributes->get('impersonation.assignment')->scope_unit_id)->value('name')
+                : 'Seluruh unit',
+            'expires_at' => $request->session()->get('impersonation.expires_at'),
+        ] : null;
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -53,6 +64,7 @@ class HandleInertiaRequests extends Middleware
                 'permissions' => $request->user() ? app(AccessService::class)->permissions($request->user()) : [],
                 'assignment' => $request->user() ? app(AccessService::class)->assignment($request->user()) : null,
             ],
+            'impersonation' => $impersonation,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
