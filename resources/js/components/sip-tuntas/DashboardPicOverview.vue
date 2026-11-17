@@ -14,6 +14,7 @@ const props = defineProps<{
         group: string;
         sla_days?: number;
         days_remaining?: number;
+        days_overdue?: number;
         sla_status?: string;
     }[];
     stageLabels: Record<string, string>;
@@ -179,7 +180,7 @@ const ring = computed(() =>
                             </th>
                             <td>{{ item.source }}</td>
                             <td>{{ stageLabels[item.stage] ?? item.stage }}</td>
-                            <td>{{ item.sla_status ?? '—' }} · {{ item.sla_days ?? 0 }} hari</td>
+                            <td>{{ item.sla_status ?? '—' }} · {{ (item.days_overdue ?? 0) > 0 ? `Terlambat ${item.days_overdue} hari` : item.days_remaining === 0 ? 'Tenggat hari ini' : `Sisa ${item.days_remaining ?? 60} hari` }}</td>
                             <td>
                                 <ActionButton as-child variant="primary"
                                     ><Link

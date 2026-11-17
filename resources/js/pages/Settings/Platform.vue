@@ -109,7 +109,9 @@ groups.push({
 groups.push({
     name: 'SLA umur saran',
     permission: 'settings.site.manage',
-    fields: ['normal', 'urgent', 'critical'].flatMap((category, index) => [
+    fields: [
+        { key: 'sla.reminder_enabled', label: 'Tampilkan popup pengingat SLA', type: 'checkbox' },
+        ...['normal', 'urgent', 'critical'].flatMap((category, index) => [
         {
             key: `sla.${category}_name`,
             label: `Nama kategori ${index + 1}`,
@@ -120,7 +122,8 @@ groups.push({
             label: `Batas akhir kategori ${index + 1} (hari)`,
             type: 'number',
         },
-    ]),
+        ]),
+    ],
 });
 type SettingsData = {
     settings: Record<string, string | number | boolean | null>;
@@ -356,14 +359,7 @@ function detailsFor(name: string) {
                             ><FormTextarea
                                 v-if="field.type === 'textarea'"
                                 :id="field.key"
-                                :value="
-                                    String(group.form.settings[field.key] ?? '')
-                                "
-                                @input="
-                                    group.form.settings[field.key] = (
-                                        $event.target as HTMLTextAreaElement
-                                    ).value
-                                "
+                                v-model="group.form.settings[field.key]"
                             />
                             <div
                                 v-else-if="field.type === 'color'"

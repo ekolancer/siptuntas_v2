@@ -380,14 +380,15 @@ const sectionNames: Record<string, string> = {
                     <dl v-if="rec.sla" class="report-record-details report-recommendation-sla">
                         <div>
                             <dt>SLA PIC</dt>
-                            <dd>{{ rec.sla.category }} · {{ rec.sla.days }} hari</dd>
+                            <dd>{{ rec.sla.category }} · {{ rec.sla.days }} hari terpakai</dd>
                         </div>
                         <div>
                             <dt>Status waktu</dt>
                             <dd v-if="rec.sla.finished">Selesai{{ rec.sla.finished_at ? ` · ${dateTime(rec.sla.finished_at)}` : '' }}</dd>
-                            <dd v-else-if="rec.sla.paused">Bukti terkirim · SLA dijeda</dd>
-                            <dd v-else-if="rec.sla.days_remaining > 0">Sisa {{ rec.sla.days_remaining }} hari</dd>
-                            <dd v-else>Terlambat {{ rec.sla.days_overdue }} hari</dd>
+                            <dd v-else-if="rec.sla.paused">SLA dijeda · {{ rec.sla.days_remaining > 0 ? `Sisa ${rec.sla.days_remaining} hari` : rec.sla.days_remaining === 0 ? 'Tenggat hari ini' : `Terlambat ${rec.sla.days_overdue} hari` }}</dd>
+                            <dd v-else-if="rec.sla.days_overdue > 0">Terlambat {{ rec.sla.days_overdue }} hari</dd>
+                            <dd v-else-if="rec.sla.days_remaining === 0">Tenggat hari ini</dd>
+                            <dd v-else>Sisa {{ rec.sla.days_remaining }} hari</dd>
                         </div>
                     </dl>
                     <p v-if="rec.sla?.is_legacy_snapshot" class="sip-tuntas-muted">

@@ -16,8 +16,13 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request, AccessService $access): Response
     {
+        $slaReminder = null;
+        if ($request->session()->pull('sla_reminder_pending', false)
+            && app(SettingsService::class)->get('sla.reminder_enabled', false)) {
+            $slaReminder = $this->slaReminderSummary();
+        }
         if (! $access->permissionAllowed($request->user(), 'dashboards.view')) {
-            return Inertia::render('Dashboard', ['accessPending' => $access->assignment($request->user()) === null]);
+            return Inertia::render('Dashboard', ['accessPending' => $access->assignment($request->user()) === null, 'slaReminder' => $slaReminder]);
         }
 
         $filters = $request->validate([
@@ -147,7 +152,7 @@ class DashboardController extends Controller
                     if ($tracksAge) {
                         foreach ($slaBuckets as $index => $bucket) {
                             if ($bucket['end'] === null || $ageDays <= $bucket['end']) {
-                                $slaBuckets[$index]['value']++;
+                        $slaBuckets[$index]['value']++;
                                 break;
                             }
                         }
@@ -157,7 +162,8 @@ class DashboardController extends Controller
                     }
                     if ($tracksAge && in_array(RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['key'], ['critical', 'overdue'], true)) {
                         $urgentItems[] = ['finding_id' => $item->finding_id, 'recommendation_id' => $item->recommendation_id,
-                            'sla_days' => $ageDays, 'sla_status' => RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['name']];
+                            'sla_days_remaining' => $sla['days_remaining'], 'sla_days_overdue' => max(0, $ageDays - (int) (($sla['thresholds'] ?? $slaSettings)['sla.critical_days'] ?? 60)),
+                            'sla_status' => RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['name']];
                     }
                     if ($scope === 'audited_eselon2') {
                         $picSla[$sla['paused'] ? 'paused' : RecommendationAgeSla::classify($ageDays, $slaSettings)['key']]++;
@@ -171,6 +177,7 @@ class DashboardController extends Controller
                         $picItems[] = ['finding_id' => $item->finding_id, 'recommendation_id' => $item->recommendation_id,
                             'source' => $item->source, 'stage' => $item->workflow_stage, 'group' => $picStages[$item->workflow_stage],
                             'sla_days' => $picSlaDetail['days'], 'days_remaining' => $picSlaDetail['days_remaining'],
+                            'days_overdue' => max(0, $picSlaDetail['days'] - (int) ($slaSettings['sla.critical_days'] ?? 60)),
                             'sla_status' => $picSlaDetail['paused'] ? 'Dijeda' : RecommendationAgeSla::classify($picSlaDetail['days'], $slaSettings)['name'],
                             'sla_paused' => $picSlaDetail['paused']];
                     }
@@ -227,6 +234,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'analytics' => $analytics,
+            'slaReminder' => $slaReminder,
             'scope' => $scope,
             'eselon1Unit' => $scope === 'audited_eselon1' ? [
                 'id' => $assignment->scope_unit_id,
@@ -250,5 +258,49 @@ class DashboardController extends Controller
                 'units' => $options->unique('unit_id')->sortBy('unit_name')->map(fn ($item) => ['id' => $item->unit_id, 'name' => $item->unit_name])->values(),
             ],
         ]);
+    }
+
+    private function slaReminderSummary(): array
+    {
+        $settings = app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
+        $units = DB::table('organizational_units')->get(['id', 'name', 'parent_id', 'organization_level'])->keyBy('id');
+        $items = DB::table('recommendations as r')
+            ->join('findings as f', 'f.id', '=', 'r.finding_id')
+            ->join('audit_reports as ar', 'ar.id', '=', 'f.audit_report_id')
+            ->join('organizational_units as ou', 'ou.id', '=', 'f.audited_unit_id')
+            ->leftJoin('finalization_items as fi', function ($join) {
+                $join->on('fi.finalization_batch_id', '=', 'f.current_finalization_id')
+                    ->on('fi.recommendation_id', '=', 'r.id')->on('fi.recommendation_version', '=', 'r.content_version');
+            })->whereNull('r.archived_at')->whereNull('f.archived_at')->whereNull('ar.archived_at')
+            ->where(fn ($query) => $query->whereNull('fi.final_status')->orWhere('fi.final_status', '!=', 'SS'))
+            ->get(['r.id as recommendation_id', 'f.id as finding_id', 'f.workflow_stage', 'ou.id as unit_id', 'fi.final_status']);
+        $latestReturns = DB::table('finding_returns')->whereIn('finding_id', $items->pluck('finding_id')->unique())
+            ->where('destination', 'pic')->orderByDesc('id')->get(['finding_id', 'recommendation_ids'])
+            ->unique('finding_id')->keyBy('finding_id');
+        $sla = app(RecommendationPicSla::class)->evaluateMany($items->all());
+        $summary = [];
+        foreach ($items as $item) {
+            $stage = $item->workflow_stage;
+            $picHasItem = in_array($stage, ['awaiting_evidence', 'awaiting_verification', 'awaiting_validation'], true);
+            if (in_array($stage, ['pic_revision', 'verifier_revision'], true)) {
+                $return = $latestReturns->get($item->finding_id);
+                $returnedIds = $return ? json_decode($return->recommendation_ids, true) : [];
+                $picHasItem = $stage === 'pic_revision' && in_array($item->recommendation_id, array_map('intval', $returnedIds ?: []), true);
+            }
+            $age = $sla[$item->recommendation_id] ?? null;
+            if (! $picHasItem || ! $age || $age['paused'] || $age['finished']) continue;
+            $category = RecommendationAgeSla::classify($age['days'], $settings)['key'];
+            if (! in_array($category, ['critical', 'overdue'], true)) continue;
+            $unit = $units->get($item->unit_id);
+            $eselon1 = $unit?->organization_level === 'eselon1' ? $unit : $units->get($unit?->parent_id);
+            $eselon2 = $unit?->organization_level === 'eselon2' ? $unit : null;
+            $key = ($eselon1?->id ?? 0).':'.($eselon2?->id ?? 0);
+            $summary[$key] ??= ['eselon1' => $eselon1?->name ?? 'Unit belum dipetakan', 'eselon2' => $eselon2?->name ?? 'Langsung pada Eselon 1', 'critical' => 0, 'overdue' => 0];
+            $summary[$key][$category === 'critical' ? 'critical' : 'overdue']++;
+        }
+        $rows = collect($summary)->sortBy([['overdue', 'desc'], ['critical', 'desc'], ['eselon1', 'asc'], ['eselon2', 'asc']])->values();
+
+        return ['critical_label' => 'Kritis · sisa SLA < '.((int) $settings['sla.critical_days'] - (int) $settings['sla.urgent_days']).' hari',
+            'rows' => $rows, 'totals' => ['critical' => $rows->sum('critical'), 'overdue' => $rows->sum('overdue')]];
     }
 }

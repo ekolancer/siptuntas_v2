@@ -34,11 +34,11 @@ const props = withDefaults(
             sources: string[];
             units: { id: number; name: string }[];
         };
-        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: { name: string; range: string; value: number }[]; sla?: Record<string, number>; slaAlerts?: { finding_id: number; recommendation_id: number; sla_days: number; sla_status: string }[] } | null;
+        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: { name: string; range: string; value: number }[]; sla?: Record<string, number>; slaAlerts?: { finding_id: number; recommendation_id: number; sla_days_remaining: number; sla_days_overdue: number; sla_status: string }[] } | null;
         unitAnalytics?: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[] | null;
         unitAgeBuckets?: { name: string; range: string; value: number }[] | null;
         slaSettings?: Record<string, string | number> | null;
-        slaAlerts?: { finding_id: number; recommendation_id: number; sla_days: number; sla_status: string }[] | null;
+        slaAlerts?: { finding_id: number; recommendation_id: number; sla_days_remaining: number; sla_days_overdue: number; sla_status: string }[] | null;
         picAnalytics?: { unit: string | null; queues: Record<string, number>; sla?: Record<string, number>; items: { finding_id: number; recommendation_id: number; source: string; stage: string; group: string; sla_days?: number; days_remaining?: number; sla_status?: string }[] } | null;
     }>(),
     { accessPending: false },
@@ -285,7 +285,7 @@ function apply(reset = false) {
                 <ul>
                     <li v-for="item in slaAlerts" :key="item.recommendation_id">
                         <Link :href="`/temuan/${item.finding_id}`">S-{{ String(item.recommendation_id).padStart(3, '0') }}</Link>
-                        <span>{{ item.sla_status }} · {{ item.sla_days }} hari</span>
+                        <span>{{ item.sla_status }} · {{ item.sla_days_overdue > 0 ? `Terlambat ${item.sla_days_overdue} hari` : item.sla_days_remaining === 0 ? 'Tenggat hari ini' : `Sisa ${item.sla_days_remaining} hari` }}</span>
                     </li>
                 </ul>
             </section>
@@ -315,7 +315,7 @@ function apply(reset = false) {
                 </section>
                 <section v-if="globalAnalytics.slaAlerts?.length" class="dashboard-sla-alerts" aria-label="Saran membutuhkan perhatian">
                     <h2>Kritis dan Lewat SLA</h2>
-                    <ul><li v-for="item in globalAnalytics.slaAlerts" :key="item.recommendation_id"><Link :href="`/temuan/${item.finding_id}`">S-{{ String(item.recommendation_id).padStart(3, '0') }}</Link><span>{{ item.sla_status }} · {{ item.sla_days }} hari</span></li></ul>
+                    <ul><li v-for="item in globalAnalytics.slaAlerts" :key="item.recommendation_id"><Link :href="`/temuan/${item.finding_id}`">S-{{ String(item.recommendation_id).padStart(3, '0') }}</Link><span>{{ item.sla_status }} · {{ item.sla_days_overdue > 0 ? `Terlambat ${item.sla_days_overdue} hari` : item.sla_days_remaining === 0 ? 'Tenggat hari ini' : `Sisa ${item.sla_days_remaining} hari` }}</span></li></ul>
                 </section>
             </section>
             <section v-if="!isAuditedUnit" class="dashboard-panel dashboard-recap">

@@ -229,7 +229,7 @@ class OperationsController extends Controller
         }
         abort_if(! $allowed, 403);
         $values = array_filter($this->settings->snapshot(), fn ($key) => ! str_starts_with($key, 'theme.') && in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
-        $values += ['site.name' => 'SIP-TUNTAS', 'site.description' => 'Sistem informasi tindak lanjut audit', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'security.totp_required' => false, 'retention.audit_days' => 365, 'retention.system_days' => 30, 'monitoring.error_threshold' => 10];
+        $values += ['site.name' => 'SIP-TUNTAS', 'site.description' => 'Sistem informasi tindak lanjut audit', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'security.totp_required' => false, 'retention.audit_days' => 365, 'retention.system_days' => 30, 'monitoring.error_threshold' => 10, 'sla.reminder_enabled' => false];
         unset($values['sla.recommendation_age']);
         if (in_array('sla', $allowed, true)) {
             $values += $this->settings->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
@@ -252,7 +252,7 @@ class OperationsController extends Controller
     {
         $v = $request->validate(['settings' => 'required|array', 'reason' => 'nullable|string|max:2000']);
         $v['reason'] ??= 'Pembaruan konfigurasi aplikasi.';
-        $rules = ['site.name' => 'required|string|max:100', 'site.description' => 'nullable|string|max:2000', 'smtp.host' => 'nullable|string|max:255', 'smtp.port' => 'required|integer|min:1|max:65535', 'smtp.username' => 'nullable|string|max:255', 'smtp.password' => 'nullable|string|max:2000', 'smtp.encryption' => 'nullable|in:tls,ssl,none', 'smtp.from_address' => 'nullable|email|max:255', 'smtp.from_name' => 'nullable|string|max:100', 'security.totp_required' => 'required|boolean', 'retention.audit_days' => 'required|integer|min:30|max:3650', 'retention.system_days' => 'required|integer|min:7|max:3650', 'monitoring.error_threshold' => 'required|integer|min:1|max:100000'];
+        $rules = ['site.name' => 'required|string|max:100', 'site.description' => 'nullable|string|max:2000', 'smtp.host' => 'nullable|string|max:255', 'smtp.port' => 'required|integer|min:1|max:65535', 'smtp.username' => 'nullable|string|max:255', 'smtp.password' => 'nullable|string|max:2000', 'smtp.encryption' => 'nullable|in:tls,ssl,none', 'smtp.from_address' => 'nullable|email|max:255', 'smtp.from_name' => 'nullable|string|max:100', 'security.totp_required' => 'required|boolean', 'retention.audit_days' => 'required|integer|min:30|max:3650', 'retention.system_days' => 'required|integer|min:7|max:3650', 'monitoring.error_threshold' => 'required|integer|min:1|max:100000', 'sla.reminder_enabled' => 'required|boolean'];
         $palette = app(GlobalPalette::class);
         foreach (array_keys($palette->definitions()) as $token) {
             $rules[$palette->key($token)] = 'required|string|regex:/^#[0-9a-fA-F]{6}$/D';
@@ -300,6 +300,9 @@ class OperationsController extends Controller
                     $value = (int) $value;
                 }
                 if ($key === 'security.totp_required') {
+                    $value = (bool) $value;
+                }
+                if ($key === 'sla.reminder_enabled') {
                     $value = (bool) $value;
                 }
                 $before = $this->settings->get($key);

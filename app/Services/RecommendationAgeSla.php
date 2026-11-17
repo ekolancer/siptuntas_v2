@@ -16,18 +16,19 @@ class RecommendationAgeSla
     public static function buckets(array $settings): array
     {
         $buckets = [];
-        $start = 1;
+        $remainingEnd = (int) $settings['sla.critical_days'];
         foreach (['normal', 'urgent', 'critical'] as $category) {
             $end = (int) $settings["sla.{$category}_days"];
+            $remainingStart = max(0, (int) $settings['sla.critical_days'] - $end);
             $buckets[] = [
                 'name' => $settings["sla.{$category}_name"],
-                'range' => $start === $end ? "{$end} hari" : "{$start}–{$end} hari",
+                'range' => "{$remainingEnd} – {$remainingStart} hari",
                 'end' => $end,
                 'value' => 0,
             ];
-            $start = $end + 1;
+            $remainingEnd = max(0, $remainingStart - 1);
         }
-        $buckets[] = ['name' => 'Lewat SLA', 'range' => "{$start}+ hari", 'end' => null, 'value' => 0];
+        $buckets[] = ['name' => 'Lewat SLA', 'range' => 'Terlambat 1+ hari', 'end' => null, 'value' => 0];
 
         return $buckets;
     }

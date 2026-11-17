@@ -46,6 +46,9 @@ class AccountSecurity
         if ((int) $request->session()->pull('login_welcome_user_id') === (int) $user->id) {
             $request->session()->flash('success', 'Selamat datang kembali.');
         }
+        if ($request->session()->pull('sla_reminder_pending', false)) {
+            return redirect()->route('dashboard');
+        }
 
         return $next($request);
     }
