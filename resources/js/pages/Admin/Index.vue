@@ -684,6 +684,14 @@ function roleName(row: Row) {
             ?.name ?? (roleId ? `Role #${String(roleId)}` : 'Belum ditetapkan')
     );
 }
+function assignmentUnitName(row: Row) {
+    const assignment = row.assignment as Record<string, unknown> | null;
+    if (!assignment) return 'Akses belum ditetapkan';
+    if (assignment.scope_type === 'global') return 'Seluruh unit';
+    return typeof assignment.scope_unit_name === 'string'
+        ? assignment.scope_unit_name
+        : 'Unit penugasan belum tersedia';
+}
 function scopeName(row: Row) {
     const assignment = row.assignment as Record<string, unknown> | null;
     if (!assignment) return 'Akses belum ditetapkan';
@@ -1169,7 +1177,7 @@ function handleRecordAction(key: string, row: Row) {
                     isOrganizationDirectory
                         ? 6
                         : isUserDirectory
-                          ? 6
+                          ? 5
                           : isRoleDirectory
                             ? 5
                         : isEmployeeDirectory
@@ -1219,8 +1227,7 @@ function handleRecordAction(key: string, row: Row) {
                     <template v-else-if="isUserDirectory">
                         <th scope="col">Pengguna</th>
                         <th scope="col">Email</th>
-                        <th scope="col">Role</th>
-                        <th scope="col">Cakupan</th>
+                        <th scope="col">Role dan Scope</th>
                         <th scope="col">Status</th>
                         <th scope="col">Aksi</th>
                     </template>
@@ -1359,8 +1366,12 @@ function handleRecordAction(key: string, row: Row) {
                             </div>
                         </td>
                         <td>{{ display(row, 'email') }}</td>
-                        <td><span class="access-table-primary">{{ roleName(row) }}</span></td>
-                        <td>{{ scopeName(row) }}</td>
+                        <td>
+                            <div class="access-table-role">
+                                <strong>{{ roleName(row) }} - {{ row.work_unit_name ?? 'Unit kerja belum tersedia' }}</strong>
+                                <small>{{ assignmentUnitName(row) }}</small>
+                            </div>
+                        </td>
                         <td>
                             <span
                                 class="directory-status-indicator"
@@ -2775,7 +2786,7 @@ function handleRecordAction(key: string, row: Row) {
 .access-directory-users :deep(.sip-tuntas-table) { min-width: 60rem; }
 .access-directory-users :deep(.sip-tuntas-table th:nth-child(1)) { min-width: 14rem; }
 .access-directory-users :deep(.sip-tuntas-table th:nth-child(2)) { min-width: 14rem; }
-.access-directory-users :deep(.sip-tuntas-table th:nth-child(4)) { min-width: 12rem; }
+.access-directory-users :deep(.sip-tuntas-table th:nth-child(3)) { min-width: 12rem; }
 .access-directory-roles :deep(.sip-tuntas-table) { min-width: 62rem; }
 .access-directory-roles :deep(.sip-tuntas-table th:nth-child(1)) { min-width: 13rem; }
 .access-directory-roles :deep(.sip-tuntas-table th:nth-child(2)) { min-width: 18rem; }
@@ -2839,8 +2850,8 @@ function handleRecordAction(key: string, row: Row) {
 :is(.access-directory-users, .access-directory-roles) :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
     background-color: var(--surface-selected) !important;
 }
-.access-directory-users :deep(.sip-tuntas-table th:nth-child(5)),
-.access-directory-users :deep(.sip-tuntas-table td:nth-child(5)),
+.access-directory-users :deep(.sip-tuntas-table th:nth-child(4)),
+.access-directory-users :deep(.sip-tuntas-table td:nth-child(4)),
 .access-directory-roles :deep(.sip-tuntas-table th:nth-child(4)),
 .access-directory-roles :deep(.sip-tuntas-table td:nth-child(4)),
 .access-directory-users :deep(.sip-tuntas-table th:last-child),
@@ -2854,8 +2865,7 @@ function handleRecordAction(key: string, row: Row) {
 .access-table-person > span:last-child,
 .access-table-role { display: flex; min-width: 0; flex-direction: column; gap: 0.17rem; }
 .access-table-person strong,
-.access-table-role strong,
-.access-table-primary { color: var(--foreground); font-weight: 680; }
+.access-table-role strong { color: var(--foreground); font-weight: 680; }
 .access-table-person small,
 .access-table-role small { color: var(--muted-foreground); font-size: 0.75rem; }
 .access-table-permission-count { display: inline-grid; min-width: 1.75rem; min-height: 1.75rem; place-items: center; margin-right: 0.25rem; border-radius: 0.45rem; background: var(--surface-selected); color: var(--link); font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums; }

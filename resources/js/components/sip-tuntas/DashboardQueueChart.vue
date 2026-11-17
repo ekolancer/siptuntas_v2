@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
 const props = defineProps<{
     values: Record<string, number>;
     labels: Record<string, string>;
 }>();
+
 const stages = [
     'awaiting_evidence',
     'pic_revision',
@@ -12,7 +13,7 @@ const stages = [
     'awaiting_validation',
     'verifier_revision',
 ];
-const selected = ref<string | null>(null);
+
 const number = new Intl.NumberFormat('id-ID');
 const percent = new Intl.NumberFormat('id-ID', {
     style: 'percent',
@@ -28,98 +29,193 @@ const rows = computed(() =>
 const total = computed(() =>
     rows.value.reduce((sum, row) => sum + row.value, 0),
 );
-const maximum = computed(() =>
-    Math.max(1, ...rows.value.map((row) => row.value)),
+const distribution = computed(() =>
+    rows.value.map((row) => ({
+        ...row,
+        share: total.value ? row.value / total.value : 0,
+    })),
 );
 </script>
 
 <template>
-    <ul class="queue-chart">
-        <li v-for="row in rows" :key="row.stage" :data-stage="row.stage">
-            <button
-                type="button"
-                class="queue-row"
-                :aria-pressed="selected === row.stage && row.value > 0"
-                :disabled="row.value === 0"
-                @click="selected = selected === row.stage ? null : row.stage"
-            >
-                <span>{{ row.label }}</span>
-                <strong>{{ number.format(row.value) }}</strong>
-                <span class="queue-track" aria-hidden="true"
-                    ><i
-                        :style="{ width: `${(row.value / maximum) * 100}%` }"
-                    ></i
+    <div class="queue-chart">
+        <div class="queue-summary">
+            <div class="queue-total">
+                <span>Total Saran Dalam Antrean</span>
+                <strong>{{ number.format(total) }}</strong>
+            </div>
+            <div v-if="total" class="queue-distribution" aria-hidden="true">
+                <span
+                    v-for="row in distribution"
+                    :key="row.stage"
+                    class="queue-marker"
+                    :data-stage="row.stage"
+                    :style="{ inlineSize: `${row.share * 100}%` }"
                 ></span>
-                <small v-if="selected === row.stage && row.value"
-                    >{{ percent.format(row.value / total) }} dari total
-                    antrean</small
-                >
-            </button>
-        </li>
-    </ul>
+            </div>
+            <p v-else class="queue-empty">Belum ada saran dalam antrean.</p>
+        </div>
+
+        <table class="queue-table" aria-label="Rincian antrean saran per tahap">
+            <thead>
+                <tr>
+                    <th scope="col">Tahap</th>
+                    <th scope="col" class="queue-number">Jumlah</th>
+                    <th v-if="total" scope="col" class="queue-number">Porsi</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="row in distribution" :key="row.stage">
+                    <th scope="row">
+                        <span class="queue-stage">
+                            <span
+                                class="queue-marker"
+                                :data-stage="row.stage"
+                                aria-hidden="true"
+                            ></span>
+                            {{ row.label }}
+                        </span>
+                    </th>
+                    <td class="queue-number queue-count">{{ number.format(row.value) }}</td>
+                    <td v-if="total" class="queue-number queue-share">
+                        {{ percent.format(row.share) }}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 </template>
 
 <style scoped>
 .queue-chart {
-    display: grid;
-    gap: 0.25rem;
-    margin: 0.75rem -0.5rem 0;
-    padding: 0;
-    list-style: none;
-}
-.queue-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: 0.375rem 0.75rem;
-    width: 100%;
-    min-height: 2.75rem;
-    padding: 0.375rem 0.5rem;
-    border-radius: 0.5rem;
-    text-align: start;
-    font-size: 0.8125rem;
-    line-height: 1.35;
-    cursor: pointer;
-}
-.queue-row:disabled {
-    cursor: default;
-}
-.queue-row:not(:disabled):hover,
-.queue-row[aria-pressed='true'] {
-    background: var(--surface-selected);
-}
-.queue-row:focus-visible {
-    outline: 2px solid var(--ring);
-}
-.queue-row strong {
-    font-size: 0.9375rem;
+    container-type: inline-size;
+    display: flex;
+    flex: 1;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 0.625rem;
+    margin-block-start: 0.75rem;
     font-variant-numeric: tabular-nums;
 }
-.queue-track {
-    grid-column: 1 / -1;
-    display: block;
+
+.queue-summary {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface-subtle);
+}
+
+.queue-total {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.queue-total strong {
+    color: var(--foreground);
+    font-size: 1rem;
+    line-height: 1.25;
+}
+
+.queue-distribution {
+    display: flex;
+    block-size: 0.625rem;
     overflow: hidden;
-    height: 0.4375rem;
     border-radius: 0.25rem;
     background: var(--muted);
 }
-.queue-track i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
+
+.queue-marker {
     background: var(--chart-1);
 }
-[data-stage='awaiting_verification'] .queue-track i,
-[data-stage='awaiting_validation'] .queue-track i {
-    background: var(--chart-3);
-}
-[data-stage='pic_revision'] .queue-track i,
-[data-stage='verifier_revision'] .queue-track i {
+
+.queue-marker[data-stage='pic_revision'] {
     background: var(--chart-4);
 }
-.queue-row small {
-    grid-column: 1 / -1;
-    color: var(--muted-foreground);
+
+.queue-marker[data-stage='awaiting_verification'] {
+    background: var(--chart-2);
+}
+
+.queue-marker[data-stage='awaiting_validation'] {
+    background: var(--chart-3);
+}
+
+.queue-marker[data-stage='verifier_revision'] {
+    background: var(--chart-5);
+}
+
+.queue-table {
+    flex: 1;
+    inline-size: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
     font-size: 0.75rem;
+    text-align: start;
+}
+
+.queue-table :is(th, td) {
+    padding: 0.5rem 0.375rem;
+    overflow-wrap: anywhere;
+}
+
+.queue-table th:first-child {
+    text-align: start;
+}
+
+.queue-table thead {
+    color: var(--muted-foreground);
+}
+
+.queue-table tbody tr {
+    border-block-start: 1px solid var(--border);
+}
+
+.queue-stage {
+    display: grid;
+    grid-template-columns: 0.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.5rem;
+    font-weight: 550;
+}
+
+.queue-stage .queue-marker {
+    block-size: 0.5rem;
+    border-radius: 0.125rem;
+}
+
+.queue-number {
+    inline-size: clamp(3.25rem, 16cqi, 5rem);
+    text-align: end;
+}
+
+.queue-count {
+    color: var(--foreground);
+    font-weight: 650;
+}
+
+.queue-share,
+.queue-empty {
+    color: var(--muted-foreground);
+}
+
+.queue-empty {
+    font-size: 0.75rem;
+}
+
+@container (max-width: 18rem) {
+    .queue-stage {
+        gap: 0.375rem;
+    }
+
+    .queue-table :is(th, td) {
+        padding-inline: 0.25rem;
+    }
 }
 </style>

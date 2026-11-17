@@ -9,6 +9,7 @@ const props = defineProps<{
     items: {
         finding_id: number;
         recommendation_id: number;
+        report_number: string | null;
         source: string;
         stage: string;
         group: string;
@@ -82,7 +83,7 @@ const ring = computed(() =>
     <div class="pic-overview">
         <div class="pic-widgets">
             <section class="pic-panel">
-                <h2 class="dashboard-widget-title">Perlu tindakan</h2>
+                <h2 class="dashboard-widget-title">Antrean Tindak Lanjut PIC</h2>
                 <ul class="pic-queues">
                     <li v-for="(label, stage) in stages" :key="stage">
                         <button
@@ -100,7 +101,7 @@ const ring = computed(() =>
                 </ul>
             </section>
             <section class="pic-panel">
-                <h2 class="dashboard-widget-title">Status saran</h2>
+                <h2 class="dashboard-widget-title">Distribusi Saran Per Status</h2>
                 <div class="pic-status">
                     <div
                         class="pic-ring"
@@ -140,7 +141,7 @@ const ring = computed(() =>
             </section>
         </div>
         <section class="pic-panel">
-            <h2 class="dashboard-widget-title">Daftar tindak lanjut</h2>
+            <h2 class="dashboard-widget-title">Daftar Saran Untuk Tindak Lanjut</h2>
             <p
                 v-if="active || queueTotal > shown.length"
                 class="pic-result"
@@ -155,38 +156,38 @@ const ring = computed(() =>
             <div
                 class="pic-table"
                 role="region"
-                aria-label="Daftar tindak lanjut"
+                aria-label="Daftar Saran Untuk Tindak Lanjut"
                 tabindex="0"
             >
                 <table>
                     <thead>
                         <tr>
-                            <th scope="col">Kode saran</th>
-                            <th scope="col">Sumber</th>
-                            <th scope="col">Tahap</th>
-                            <th scope="col">SLA</th>
-                            <th scope="col">Aksi</th>
+                            <th scope="col">Nomor laporan</th>
+                            <th scope="col" class="pic-table-centered">Sumber</th>
+                            <th scope="col" class="pic-table-centered">Tahap</th>
+                            <th scope="col" class="pic-table-centered">Tenggat Waktu</th>
+                            <th scope="col" class="pic-table-centered">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="item in shown" :key="item.recommendation_id">
                             <th scope="row">
-                                S-{{
-                                    String(item.recommendation_id).padStart(
-                                        3,
-                                        '0',
-                                    )
-                                }}
+                                {{ item.report_number || 'Belum bernomor' }}
                             </th>
-                            <td>{{ item.source }}</td>
-                            <td>{{ stageLabels[item.stage] ?? item.stage }}</td>
-                            <td>{{ item.sla_status ?? '—' }} · {{ (item.days_overdue ?? 0) > 0 ? `Terlambat ${item.days_overdue} hari` : item.days_remaining === 0 ? 'Tenggat hari ini' : `Sisa ${item.days_remaining ?? 60} hari` }}</td>
-                            <td>
+                            <td class="pic-table-centered">{{ item.source }}</td>
+                            <td class="pic-table-centered">{{ stageLabels[item.stage] ?? item.stage }}</td>
+                            <td class="pic-table-centered">
+                                <span class="pic-sla-status" :data-status="item.sla_status ?? 'normal'">
+                                    {{ item.sla_status ?? '—' }} · {{ (item.days_overdue ?? 0) > 0 ? `Terlambat ${item.days_overdue} hari` : item.days_remaining === 0 ? 'Tenggat hari ini' : `Sisa ${item.days_remaining ?? 60} hari` }}
+                                </span>
+                            </td>
+                            <td class="pic-table-centered">
                                 <ActionButton as-child variant="primary"
                                     ><Link
                                         :href="`/temuan/${item.finding_id}`"
-                                        :aria-label="`Buka saran S-${String(item.recommendation_id).padStart(3, '0')}`"
-                                        >Buka</Link
+                                        class="pic-open-action"
+                                        :aria-label="`Buka laporan ${item.report_number || 'tanpa nomor'}`"
+                                        ><span>Buka laporan</span><ChevronRight :size="14" aria-hidden="true" /></Link
                                     ></ActionButton
                                 >
                             </td>
@@ -327,6 +328,50 @@ h2 {
     border: 1px solid var(--border);
     border-radius: 0.5rem;
 }
+.pic-table :deep(.sip-tuntas-button) {
+    min-height: 1.875rem;
+    height: 1.875rem;
+    padding-inline: 0.625rem;
+    border-radius: 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--primary) 16%, transparent);
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.pic-table :deep(.sip-tuntas-button:hover) {
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.pic-open-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    text-decoration: none;
+}
+.pic-open-action:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+}
+.pic-sla-status {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.6rem;
+    padding-inline: 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--muted);
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+.pic-sla-status[data-status='Kritis'] {
+    border-color: color-mix(in srgb, var(--palette-warning) 32%, var(--border));
+    background: color-mix(in srgb, var(--palette-warning) 10%, var(--card));
+    color: var(--palette-warning);
+}
+.pic-sla-status[data-status='Lewat SLA'] {
+    border-color: color-mix(in srgb, var(--palette-danger) 32%, var(--border));
+    background: color-mix(in srgb, var(--palette-danger) 10%, var(--card));
+    color: var(--palette-danger);
+}
 table {
     width: 100%;
     border-collapse: collapse;
@@ -336,6 +381,27 @@ th,
 td {
     padding: 0.5rem 0.75rem;
     text-align: start;
+}
+.pic-table .pic-table-centered {
+    text-align: center;
+}
+tbody td.pic-table-centered {
+    text-align: center;
+}
+tbody tr + tr {
+    border-top: 1px solid var(--border-subtle);
+}
+tbody tr:hover {
+    background: var(--surface-subtle);
+}
+tbody th[scope='row'] {
+    max-width: 15rem;
+    overflow-wrap: anywhere;
+    font-weight: 650;
+}
+tbody td:last-child {
+    width: 1%;
+    white-space: nowrap;
 }
 thead {
     background: var(--muted);

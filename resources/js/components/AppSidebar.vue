@@ -8,11 +8,11 @@ import {
     Building2,
     ShieldCheck,
     Activity,
-    Settings,
     ChevronDown,
     Compass,
     BriefcaseBusiness,
     KeyRound,
+    Phone,
 } from '@lucide/vue';
 import NavUser from '@/components/NavUser.vue';
 import {
@@ -22,6 +22,7 @@ import {
     SidebarHeader,
     useSidebar,
 } from '@/components/ui/sidebar';
+import CommandPalette from '@/components/CommandPalette.vue';
 import { useAccess } from '@/composables/useAccess';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import type { NavItem } from '@/types';
@@ -30,6 +31,7 @@ const page = usePage();
 const { isCurrentUrl, currentUrl } = useCurrentUrl();
 const { state, isMobile, openMobile, setOpen } = useSidebar();
 const compact = computed(() => !isMobile.value && state.value === 'collapsed');
+const clinicPhone = '081231231231';
 const expandedGroup = ref<string | null>(null);
 watch(openMobile, (value) => {
     if (value) expandedGroup.value = null;
@@ -60,15 +62,6 @@ function isActive(href: NavItem['href']) {
         return currentUrl.value.startsWith('/laporan') || currentUrl.value.startsWith('/temuan/');
     return isCurrentUrl(href);
 }
-const settingsEntry = computed(() =>
-    settingsPermissions.some((permission) => can(permission))
-        ? {
-            title: 'Pengaturan Aplikasi',
-            href: '/pengaturan/aplikasi',
-            icon: Settings,
-        }
-        : null,
-);
 const dashboardEntry = {
     title: 'Dashboard',
     href: '/dasbor',
@@ -183,14 +176,6 @@ const visibleNavigationGroups = computed(() => {
         }))
         .filter((group) => group.items.length);
 });
-const settingsPermissions = [
-    'settings.site.manage',
-    'settings.theme.manage',
-    'settings.smtp.manage',
-    'security_policy.manage',
-    'log_retention.manage',
-    'monitoring.manage',
-];
 </script>
 <template>
     <Sidebar modern-mobile collapsible="icon" variant="inset" class="workspace-sidebar"
@@ -203,6 +188,9 @@ const settingsPermissions = [
                     <span v-if="!compact" class="workspace-sidebar-brand-copy"><strong>{{ page.props.name ??
                             'SIP-TUNTAS' }}</strong></span>
                 </Link>
+            </div>
+            <div class="workspace-sidebar-search" :class="{ 'is-compact': compact }">
+                <CommandPalette />
             </div>
             <div v-if="!compact" class="workspace-sidebar-section-label">
                 <span>Ruang kerja</span>
@@ -219,18 +207,6 @@ const settingsPermissions = [
                         <component :is="dashboardEntry.icon" :size="19" aria-hidden="true" />
                     </span>
                     <span v-if="!compact" class="workspace-nav-group-copy"><strong>{{ dashboardEntry.title
-                            }}</strong></span>
-                </Link>
-                <Link v-if="settingsEntry" :href="settingsEntry.href"
-                    :aria-current="isActive(settingsEntry.href) ? 'page' : undefined"
-                    :aria-label="compact ? settingsEntry.title : undefined"
-                    :title="compact ? settingsEntry.title : undefined"
-                    class="workspace-nav-trigger workspace-nav-direct"
-                    :class="{ 'is-active': isActive(settingsEntry.href) }" @click="expandedGroup = null">
-                    <span class="workspace-nav-group-icon">
-                        <component :is="settingsEntry.icon" :size="19" aria-hidden="true" />
-                    </span>
-                    <span v-if="!compact" class="workspace-nav-group-copy"><strong>{{ settingsEntry.title
                             }}</strong></span>
                 </Link>
                 <section v-for="group in visibleNavigationGroups" :key="group.id" class="workspace-nav-group" :class="{
@@ -279,6 +255,27 @@ const settingsPermissions = [
                 </section>
             </nav>
         </SidebarContent>
+        <div class="workspace-sidebar-sticky-note" :class="{ 'is-compact': compact }">
+            <aside v-if="!compact" class="workspace-sidebar-note" aria-labelledby="sidebar-clinic-title">
+                <div class="workspace-sidebar-note-copy">
+                    <h2 id="sidebar-clinic-title" class="workspace-sidebar-note-title">Klinik Katalis</h2>
+                    <p>Layanan konsultasi tindak lanjut hasil audit.</p>
+                </div>
+                <a class="workspace-sidebar-note-phone" :href="'tel:' + clinicPhone">
+                    <Phone :size="16" aria-hidden="true" />
+                    <span>
+                        <strong>Hubungi</strong>
+                        <span class="workspace-sidebar-note-number">{{ clinicPhone }}</span>
+                    </span>
+                </a>
+            </aside>
+            <a v-else class="workspace-sidebar-note-shortcut"
+                :href="'tel:' + clinicPhone"
+                :aria-label="'Telepon Klinik Katalis di ' + clinicPhone"
+                :title="'Klinik Katalis · ' + clinicPhone">
+                <Phone :size="17" aria-hidden="true" />
+            </a>
+        </div>
         <SidebarFooter class="workspace-sidebar-footer">
             <div class="workspace-sidebar-account">
                 <NavUser />
@@ -548,8 +545,126 @@ const settingsPermissions = [
 
 .workspace-sidebar-footer {
     padding: 0.7rem 0.85rem;
-    gap: 0.7rem;
+    gap: 0.85rem;
     border-top: 1px solid var(--sidebar-border);
+}
+
+.workspace-sidebar-sticky-note {
+    flex: none;
+    padding: 0.65rem 0.85rem 1rem;
+}
+
+.workspace-sidebar-search {
+    margin-top: 1rem;
+}
+
+.workspace-sidebar-search :deep(button) {
+    width: 100%;
+    min-height: 44px;
+    justify-content: flex-start;
+    border-color: color-mix(in srgb, var(--sidebar-foreground) 22%, transparent);
+    background: color-mix(in srgb, var(--sidebar-foreground) 7%, transparent);
+    color: var(--sidebar-foreground);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--inverse) 18%, transparent);
+    text-align: left;
+}
+
+.workspace-sidebar-search :deep(button:hover) {
+    background: color-mix(in srgb, var(--sidebar-accent) 58%, transparent);
+    color: var(--sidebar-foreground);
+}
+
+.workspace-sidebar-search :deep(button:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.workspace-sidebar-note {
+    display: grid;
+    gap: 0.625rem;
+    padding: 0.75rem;
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--sidebar-foreground) 7%, transparent);
+    color: var(--sidebar-foreground);
+    overflow-wrap: anywhere;
+}
+
+.workspace-sidebar-note-copy {
+    display: grid;
+    gap: 0.1875rem;
+}
+
+.workspace-sidebar-note-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.workspace-sidebar-note p {
+    color: var(--inverse-muted);
+    font-size: 0.75rem;
+    line-height: 1.45;
+}
+
+.workspace-sidebar-note-phone {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.375rem 0.625rem;
+    border-radius: var(--radius-md);
+    background: var(--primary-light);
+    color: var(--primary-foreground);
+    font-size: 0.75rem;
+    line-height: 1.3;
+}
+
+.workspace-sidebar-note-phone > svg {
+    flex: none;
+    color: var(--sidebar-primary-foreground);
+}
+
+.workspace-sidebar-note-phone > span {
+    display: grid;
+    min-width: 0;
+    gap: 0.125rem;
+    color: var(--sidebar-primary-foreground);
+}
+
+.workspace-sidebar-note-phone strong {
+    font-weight: 700;
+}
+
+.workspace-sidebar-note-number {
+    font-variant-numeric: tabular-nums;
+}
+
+.workspace-sidebar-note-phone:focus-visible,
+.workspace-sidebar-note-shortcut:focus-visible {
+    outline: 2px solid var(--sidebar-ring);
+    outline-offset: 2px;
+}
+
+.workspace-sidebar-sticky-note.is-compact {
+    display: grid;
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.workspace-sidebar-note-shortcut {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 11px;
+    background: var(--primary-light);
+    color: var(--primary-foreground);
+}
+
+.workspace-sidebar-note-phone:hover,
+.workspace-sidebar-note-shortcut:hover {
+    background: color-mix(in srgb, var(--primary-light) 88%, var(--sidebar-background));
 }
 
 .workspace-sidebar-account {
@@ -576,6 +691,27 @@ const settingsPermissions = [
     display: flex;
     align-items: center;
     padding: 0.5rem 0;
+}
+
+:global(.workspace-sidebar-compact .workspace-sidebar-search) {
+    display: grid;
+    place-items: center;
+    margin: 0.4rem 0 1.1rem;
+}
+
+:global(.workspace-sidebar-compact .workspace-sidebar-search button) {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    min-height: 42px;
+    padding: 0;
+    justify-content: center;
+    border: 1px solid color-mix(in srgb, var(--sidebar-foreground) 22%, transparent);
+    border-radius: 11px;
+}
+
+:global(.workspace-sidebar-compact .workspace-sidebar-search button kbd) {
+    display: none;
 }
 
 :global(.workspace-sidebar-compact .workspace-sidebar-brand-row) {

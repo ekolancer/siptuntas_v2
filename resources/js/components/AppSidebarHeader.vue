@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
-import CommandPalette from '@/components/CommandPalette.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
+import SlaReminderDialog from '@/components/sip-tuntas/SlaReminderDialog.vue';
+import { Button } from '@/components/ui/button';
+import { Radio } from '@lucide/vue';
+import { ref } from 'vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem } from '@/types';
 
@@ -15,6 +18,16 @@ withDefaults(
     },
 );
 const page = usePage();
+const reminderPreview = ref<InstanceType<typeof SlaReminderDialog>>();
+const sampleReminder = {
+    critical_label: 'Kritis · sisa batas waktu penyelesaian < 10 hari',
+    rows: [
+        { eselon1: 'Deputi Bidang Logistik dan Peralatan', eselon2: 'Direktorat Optimasi Jaringan Logistik dan Peralatan', critical: 3, overdue: 2 },
+        { eselon1: 'Direktorat Jenderal A', eselon2: 'Direktorat B', critical: 2, overdue: 1 },
+        { eselon1: 'Direktorat Jenderal B', eselon2: 'Direktorat C', critical: 1, overdue: 0 },
+    ],
+    totals: { critical: 6, overdue: 3 },
+};
 </script>
 
 <template>
@@ -32,7 +45,19 @@ const page = usePage();
         </div>
         <div class="ml-auto flex shrink-0 items-center gap-2">
             <CommandPalette />
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Pratinjau pengingat SLA PIC"
+                aria-haspopup="dialog"
+                title="Pratinjau pengingat SLA PIC"
+                @click="reminderPreview?.showModal()"
+            >
+                <Radio class="size-5" aria-hidden="true" />
+            </Button>
             <NotificationBell />
+            <SlaReminderDialog ref="reminderPreview" :summary="sampleReminder" preview />
         </div>
     </header>
 </template>

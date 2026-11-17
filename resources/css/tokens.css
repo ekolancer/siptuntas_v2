@@ -62,6 +62,7 @@
     --primary: var(--palette-primary);
     /* Putih di atas #2563eb = 5,17:1 */
     --primary-foreground: var(--palette-white);
+    --primary-light: var(--palette-primary-light);
     --primary-hover: color-mix(
         in srgb,
         var(--palette-primary) 88%,

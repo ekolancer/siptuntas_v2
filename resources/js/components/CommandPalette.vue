@@ -12,8 +12,11 @@ import {
     Users,
 } from '@lucide/vue';
 import { useAccess } from '@/composables/useAccess';
+import { useSidebar } from '@/components/ui/sidebar';
 
 const { can } = useAccess();
+const { isMobile, state } = useSidebar();
+const compactSidebar = computed(() => !isMobile.value && state.value === 'collapsed');
 const open = ref(false);
 const query = ref('');
 
@@ -155,14 +158,15 @@ onUnmounted(() => window.removeEventListener('keydown', handleShortcut));
 <template>
     <button
         type="button"
-        class="inline-flex h-9 items-center gap-2 rounded-lg border border-border/70 bg-background/80 px-3 text-sm font-medium text-muted-foreground shadow-sm transition-colors hover:border-border hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        aria-label="Buka command palette"
+        class="inline-flex h-10 items-center gap-2 rounded-lg border border-sidebar-border bg-sidebar px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-sidebar-ring hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+        :aria-label="compactSidebar ? 'Cari halaman' : 'Buka pencarian halaman'"
+        :title="compactSidebar ? 'Cari halaman' : undefined"
         @click="openSearch"
     >
-        <Search class="size-4" />
-        <span class="hidden sm:inline">Cari halaman</span>
+        <Search class="size-4 shrink-0" aria-hidden="true" />
+        <span v-if="!compactSidebar" class="hidden sm:inline">Cari</span>
         <kbd
-            class="hidden rounded border border-border/70 bg-muted/60 px-1.5 py-0.5 font-mono text-xs leading-none text-muted-foreground sm:inline"
+            class="ml-auto hidden rounded-md border border-sidebar-border bg-sidebar-accent/70 px-1.5 py-1 font-mono text-[0.7rem] leading-none text-sidebar-foreground/80 sm:inline"
             >⌘ K</kbd
         >
     </button>

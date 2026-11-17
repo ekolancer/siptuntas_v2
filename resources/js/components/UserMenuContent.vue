@@ -11,6 +11,8 @@ import UserInfo from '@/components/UserInfo.vue';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import type { User } from '@/types';
+import { computed } from 'vue';
+import { useAccess } from '@/composables/useAccess';
 
 type Props = {
     user: User;
@@ -22,6 +24,11 @@ const handleLogout = () => {
 };
 
 withDefaults(defineProps<Props>(), { readOnly: false });
+const { can } = useAccess();
+const canManageAppSettings = computed(() => [
+    'settings.site.manage', 'settings.theme.manage', 'settings.smtp.manage',
+    'security_policy.manage', 'log_retention.manage', 'monitoring.manage',
+].some((permission) => can(permission)));
 </script>
 
 <template>
@@ -39,6 +46,13 @@ withDefaults(defineProps<Props>(), { readOnly: false });
             </Link>
         </DropdownMenuItem>
     </DropdownMenuGroup>
+    <DropdownMenuSeparator v-if="canManageAppSettings" />
+    <DropdownMenuItem v-if="canManageAppSettings" :as-child="true">
+        <Link class="block w-full cursor-pointer" href="/pengaturan/aplikasi" prefetch>
+            <Settings class="mr-2 h-4 w-4" />
+            Pengaturan Aplikasi
+        </Link>
+    </DropdownMenuItem>
     <DropdownMenuSeparator />
     <DropdownMenuItem v-if="!readOnly" :as-child="true">
         <Link

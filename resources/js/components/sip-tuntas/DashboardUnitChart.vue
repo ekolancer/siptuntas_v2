@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-
 const statuses = ['SS', 'BSS', 'BTL'] as const;
 defineProps<{
     rows: {
@@ -11,7 +9,6 @@ defineProps<{
         statuses: Record<(typeof statuses)[number], { count: number }>;
     }[];
     labels: Record<(typeof statuses)[number], string>;
-    filters?: { year: string; source: string };
 }>();
 
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
@@ -30,15 +27,7 @@ const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
         <ul class="unit-chart">
             <li v-for="row in rows" :key="row.unit_id" class="unit-row">
                 <div class="unit-heading">
-                    <Link
-                        href="/dasbor"
-                        :data="{
-                            year: filters?.year,
-                            source: filters?.source,
-                            unit: row.unit_id,
-                        }"
-                        >{{ row.unit }}</Link
-                    >
+                    <span class="unit-name">{{ row.unit }}</span>
                     <strong
                         >{{ number.format(row.completed_percent) }}% SS</strong
                     >
@@ -121,19 +110,10 @@ const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
     gap: 0.625rem;
     font-size: 0.875rem;
 }
-.unit-heading a {
+.unit-name {
     width: fit-content;
-    color: var(--link);
     font-weight: 600;
     overflow-wrap: anywhere;
-    text-underline-offset: 0.2em;
-}
-.unit-heading a:hover {
-    text-decoration: underline;
-}
-.unit-heading a:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 3px;
 }
 .unit-heading strong {
     white-space: nowrap;

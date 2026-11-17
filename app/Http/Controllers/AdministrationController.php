@@ -110,6 +110,13 @@ class AdministrationController extends Controller
             $q->leftJoin('organizational_units as work_unit', 'work_unit.id', '=', 'employees.organizational_unit_id')
                 ->leftJoin('file_assets as photo', 'photo.id', '=', 'employees.photo_asset_id')
                 ->select('employees.*', 'work_unit.name as organizational_unit_name', 'photo.public_id as photo_public_id');
+        } elseif ($resource === 'users') {
+            $q->addSelect([
+                'work_unit_name' => DB::table('employees')
+                    ->join('organizational_units as work_unit', 'work_unit.id', '=', 'employees.organizational_unit_id')
+                    ->whereColumn('employees.id', 'users.employee_id')
+                    ->select('work_unit.name'),
+            ]);
         }
         if (in_array($resource, ['organizations', 'employees', 'users', 'roles'], true) && in_array($request->input('status'), ['active', 'inactive'], true)) {
             $statusTable = $resource === 'organizations' ? 'organizational_units' : $resource;

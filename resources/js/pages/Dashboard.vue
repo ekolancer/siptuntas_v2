@@ -39,7 +39,7 @@ const props = withDefaults(
         unitAgeBuckets?: { name: string; range: string; value: number }[] | null;
         slaSettings?: Record<string, string | number> | null;
         slaAlerts?: { finding_id: number; recommendation_id: number; sla_days_remaining: number; sla_days_overdue: number; sla_status: string }[] | null;
-        picAnalytics?: { unit: string | null; queues: Record<string, number>; sla?: Record<string, number>; items: { finding_id: number; recommendation_id: number; source: string; stage: string; group: string; sla_days?: number; days_remaining?: number; sla_status?: string }[] } | null;
+        picAnalytics?: { unit: string | null; queues: Record<string, number>; sla?: Record<string, number>; items: { finding_id: number; recommendation_id: number; report_number: string | null; source: string; stage: string; group: string; sla_days?: number; days_remaining?: number; sla_status?: string }[] } | null;
     }>(),
     { accessPending: false },
 );
@@ -106,14 +106,10 @@ function apply(reset = false) {
 </script>
 
 <style scoped>
-.dashboard-sla-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.875rem; }
-.dashboard-sla-summary-item { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--card); }
-.dashboard-sla-summary-item strong { font-variant-numeric: tabular-nums; }
 .dashboard-sla-alerts { margin-top: 0.875rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--card); }
 .dashboard-sla-alerts h2 { margin-bottom: 0.5rem; font-size: 1rem; font-weight: 650; }
 .dashboard-sla-alerts ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem 1rem; }
 .dashboard-sla-alerts li { display: flex; justify-content: space-between; gap: 0.75rem; }
-@media (max-width: 48rem) { .dashboard-sla-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 
 <template>
@@ -207,24 +203,24 @@ function apply(reset = false) {
             </p>
             <dl class="dashboard-summary" :class="{ 'dashboard-summary-unit': isAuditedUnit }" aria-label="Ringkasan sesuai filter">
                 <div>
-                    <dt>{{ isAuditedUnit ? 'Temuan' : 'Total temuan' }}</dt>
+                    <dt>Total Temuan</dt>
                     <dd>{{ analytics.totals.findings }}</dd>
                     <small>Dalam cakupan terpilih</small>
                 </div>
                 <div>
-                    <dt>Total saran</dt>
+                    <dt>Total Saran</dt>
                     <dd>{{ total }}</dd>
                     <small>Keuangan dan nonkeuangan</small>
                 </div>
                 <div v-if="!isAuditedUnit">
-                    <dt>Nilai saran</dt>
+                    <dt>Total Nilai Acuan Saran</dt>
                     <dd class="dashboard-summary-money">
                         {{ money(analytics.totals.amount) }}
                     </dd>
                     <small>Nilai acuan berlaku</small>
                 </div>
                 <div class="dashboard-summary-completed">
-                    <dt>{{ isAuditedUnit ? 'Saran selesai (SS)' : 'Saran sesuai (SS)' }}</dt>
+                    <dt>Persentase Saran Berstatus SS</dt>
                     <dd>
                         {{ percentage(analytics.totals.statuses.SS.count)
                         }}<span>%</span>
@@ -235,12 +231,13 @@ function apply(reset = false) {
                     >
                 </div>
                 <div v-if="isEselon2">
-                    <dt>Nilai acuan keuangan</dt>
+                    <dt>Total Nilai Acuan Saran</dt>
                     <dd class="dashboard-summary-money">{{ money(analytics.totals.amount) }}</dd>
                 </div>
                 <div v-if="isEselon1">
-                    <dt>Belum selesai</dt>
+                    <dt>Saran Belum Selesai</dt>
                     <dd>{{ total - analytics.totals.statuses.SS.count }}</dd>
+                    <small>Jumlah saran yang belum selesai</small>
                 </div>
             </dl>
             <DashboardEselonOverview
@@ -256,12 +253,12 @@ function apply(reset = false) {
             />
             <div v-if="scope === 'global'" class="dashboard-charts" :aria-busy="busy">
                 <DashboardStatusWidget
-                    title="Persentase saran per status"
+                    title="Distribusi Saran Per Status"
                     mode="count"
                     :items="statuses.map((s) => analytics!.totals.statuses[s])"
                 />
                 <DashboardStatusWidget
-                    title="Nilai saran per status"
+                    title="Nilai Acuan Saran Per Status"
                     mode="amount"
                     :items="statuses.map((s) => analytics!.totals.statuses[s])"
                 />
@@ -274,14 +271,8 @@ function apply(reset = false) {
                 :counts="statuses.map((status) => analytics!.totals.statuses[status].count)"
                 :aria-busy="busy"
             />
-            <section v-if="isEselon2 && picAnalytics?.sla" class="dashboard-sla-summary" aria-label="Ringkasan SLA PIC">
-                <div v-for="(count, key) in picAnalytics.sla" :key="key" class="dashboard-sla-summary-item">
-                    <span>{{ ({ normal: 'Normal', urgent: 'Segera', critical: 'Kritis', overdue: 'Lewat SLA', paused: 'Dijeda' } as Record<string, string>)[key] ?? key }}</span>
-                    <strong>{{ count }}</strong>
-                </div>
-            </section>
-            <section v-if="isEselon1 && slaAlerts?.length" class="dashboard-sla-alerts" aria-label="Saran membutuhkan perhatian">
-                <h2>Perlu perhatian · Kritis dan Lewat SLA</h2>
+            <section v-if="isEselon1 && slaAlerts?.length" class="dashboard-sla-alerts" aria-label="Saran Kritis Dan Lewat Tenggat">
+                <h2>Saran Kritis Dan Lewat Tenggat</h2>
                 <ul>
                     <li v-for="item in slaAlerts" :key="item.recommendation_id">
                         <Link :href="`/temuan/${item.finding_id}`">S-{{ String(item.recommendation_id).padStart(3, '0') }}</Link>
@@ -291,37 +282,31 @@ function apply(reset = false) {
             </section>
             <section v-if="scope === 'global' && globalAnalytics" class="dashboard-global-overview">
                 <div class="dashboard-global-grid">
-                    <section class="dashboard-chart-panel">
+                    <section class="dashboard-chart-panel dashboard-queue-panel">
                         <header>
-                            <h2>Antrean saran per tahap</h2>
+                            <h2>Antrean Saran Per Tahap</h2>
                         </header>
                         <DashboardQueueChart :values="globalAnalytics.queues" :labels="stageLabels" />
                     </section>
-                    <section class="dashboard-chart-panel">
-                        <header><h2>Kelompok saran berdasarkan hari</h2></header>
-                <p>Hari kerja PIC, dimulai sejak saran dibuat; jeda saat menunggu pemeriksaan.</p>
+                    <section class="dashboard-chart-panel dashboard-age-panel">
+                        <header><h2>Distribusi Saran Menurut Sisa Waktu</h2></header>
+                        <p>Penyelesaian saran dihitung berdasarkan hari kalender</p>
                         <DashboardAgeChart :values="globalAnalytics.ageBuckets" />
                     </section>
                     <section class="dashboard-chart-panel dashboard-comparison">
-                        <header><h2>{{ filters?.unit ? 'Perbandingan unit terpilih' : 'Daftar unit kerja berdasarkan Status' }}</h2></header>
+                        <header><h2>{{ filters?.unit ? 'Status Saran Pada Unit Terpilih' : 'Status Saran Per Unit Kerja' }}</h2></header>
                         <DashboardUnitChart :rows="sortedGlobalUnits" :labels="labels" :filters="filters" />
                     </section>
                 </div>
-                <section v-if="globalAnalytics.sla" class="dashboard-sla-summary" aria-label="Ringkasan SLA PIC">
-                    <div v-for="(count, key) in globalAnalytics.sla" :key="key" class="dashboard-sla-summary-item">
-                        <span>{{ ({ normal: 'Normal', urgent: 'Segera', critical: 'Kritis', overdue: 'Lewat SLA', paused: 'Dijeda' } as Record<string, string>)[key] ?? key }}</span>
-                        <strong>{{ count }}</strong>
-                    </div>
-                </section>
-                <section v-if="globalAnalytics.slaAlerts?.length" class="dashboard-sla-alerts" aria-label="Saran membutuhkan perhatian">
-                    <h2>Kritis dan Lewat SLA</h2>
+                <section v-if="globalAnalytics.slaAlerts?.length" class="dashboard-sla-alerts" aria-label="Saran Kritis Dan Lewat Tenggat">
+                    <h2>Saran Kritis Dan Lewat Tenggat</h2>
                     <ul><li v-for="item in globalAnalytics.slaAlerts" :key="item.recommendation_id"><Link :href="`/temuan/${item.finding_id}`">S-{{ String(item.recommendation_id).padStart(3, '0') }}</Link><span>{{ item.sla_status }} · {{ item.sla_days_overdue > 0 ? `Terlambat ${item.sla_days_overdue} hari` : item.sla_days_remaining === 0 ? 'Tenggat hari ini' : `Sisa ${item.sla_days_remaining} hari` }}</span></li></ul>
                 </section>
             </section>
             <section v-if="!isAuditedUnit" class="dashboard-panel dashboard-recap">
                 <header>
                     <div>
-                        <h2>Daftar nilai saran per statu per tahun</h2>
+                        <h2>Rekap Temuan Dan Saran Per Tahun Audit</h2>
                     </div>
                 </header>
                 <div
@@ -337,12 +322,12 @@ function apply(reset = false) {
                         </caption>
                         <thead>
                             <tr>
-                                <th rowspan="2" scope="col">No.</th>
-                                <th rowspan="2" scope="col">Tahun audit</th>
-                                <th rowspan="2" scope="col">
+                                <th rowspan="2" scope="col" class="dashboard-table-center dashboard-col-index">No.</th>
+                                <th rowspan="2" scope="col" class="dashboard-table-center dashboard-col-year">Tahun audit</th>
+                                <th rowspan="2" scope="col" class="dashboard-table-center">
                                     Jumlah<br />temuan
                                 </th>
-                                <th rowspan="2" scope="col">
+                                <th rowspan="2" scope="col" class="dashboard-table-center">
                                     Jumlah<br />saran
                                 </th>
                                 <th rowspan="2" scope="col">
@@ -373,12 +358,12 @@ function apply(reset = false) {
                                 v-for="(row, index) in analytics.rows"
                                 :key="row.year ?? 'unknown'"
                             >
-                                <td>{{ index + 1 }}</td>
-                                <th scope="row">
+                                <td class="dashboard-table-center">{{ index + 1 }}</td>
+                                <th scope="row" class="dashboard-table-center dashboard-col-year">
                                     {{ row.year ?? 'Belum diisi' }}
                                 </th>
-                                <td>{{ row.findings }}</td>
-                                <td>{{ row.recommendations }}</td>
+                                <td class="dashboard-table-center">{{ row.findings }}</td>
+                                <td class="dashboard-table-center">{{ row.recommendations }}</td>
                                 <td>
                                     {{
                                         money(row.amount).replace(/^Rp\s*/, '')
@@ -387,7 +372,7 @@ function apply(reset = false) {
                                 <template
                                     v-for="status in statuses"
                                     :key="status"
-                                    ><td>{{ row.statuses[status].count }}</td>
+                                    ><td class="dashboard-table-center">{{ row.statuses[status].count }}</td>
                                     <td>
                                         {{
                                             money(
@@ -407,8 +392,8 @@ function apply(reset = false) {
                         <tfoot>
                             <tr>
                                 <th colspan="2" scope="row">Jumlah</th>
-                                <td>{{ analytics.totals.findings }}</td>
-                                <td>{{ total }}</td>
+                                <td class="dashboard-table-center">{{ analytics.totals.findings }}</td>
+                                <td class="dashboard-table-center">{{ total }}</td>
                                 <td>
                                     {{
                                         money(analytics.totals.amount).replace(
@@ -420,7 +405,7 @@ function apply(reset = false) {
                                 <template
                                     v-for="status in statuses"
                                     :key="status"
-                                    ><td>
+                                    ><td class="dashboard-table-center">
                                         {{
                                             analytics.totals.statuses[status]
                                                 .count
@@ -571,6 +556,14 @@ function apply(reset = false) {
     border-radius: 0.875rem;
     background: var(--card);
 }
+.dashboard-queue-panel,
+.dashboard-age-panel {
+    display: flex;
+    flex-direction: column;
+}
+.dashboard-age-panel > p {
+    margin-bottom: 0.75rem;
+}
 .dashboard-chart-panel header {
     display: flex;
     justify-content: space-between;
@@ -659,7 +652,14 @@ th,
 td {
     padding: 0.5rem 0.625rem;
     border-bottom: 1px solid var(--border);
-    text-align: right;
+    text-align: center;
+}
+.dashboard-recap .dashboard-col-index {
+    width: 3.5rem;
+}
+.dashboard-recap .dashboard-col-year {
+    width: 7.5rem;
+    min-width: 7.5rem;
 }
 thead th {
     background: var(--background);
@@ -675,7 +675,7 @@ thead th span {
     color: var(--muted-foreground);
 }
 tbody th {
-    text-align: left;
+    text-align: center;
     font-weight: 550;
 }
 tbody tr {
@@ -689,7 +689,7 @@ tfoot {
     font-weight: 600;
 }
 tfoot th {
-    text-align: left;
+    text-align: center;
 }
 tfoot td,
 tfoot th {

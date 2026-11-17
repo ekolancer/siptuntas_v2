@@ -92,7 +92,7 @@ class DashboardController extends Controller
             ->leftJoin('finalization_items as fi', function ($join) {
                 $join->on('fi.finalization_batch_id', '=', 'findings.current_finalization_id')
                     ->on('fi.recommendation_id', '=', 'r.id')->on('fi.recommendation_version', '=', 'r.content_version');
-            })->select('ar.audit_year', 'findings.id as finding_id', 'findings.workflow_stage',
+            })->select('ar.audit_year', 'item_report.report_number', 'findings.id as finding_id', 'findings.workflow_stage',
                 'ou.id as unit_id', 'r.id as recommendation_id', 'r.kind', 'r.effective_baseline_amount',
                 'item_report.source', 'fi.final_status')->orderBy('r.id')->get();
         $slaResults = [];
@@ -175,6 +175,7 @@ class DashboardController extends Controller
                     if ($picShown[$picGroup] < 10) {
                         $picShown[$picGroup]++;
                         $picItems[] = ['finding_id' => $item->finding_id, 'recommendation_id' => $item->recommendation_id,
+                            'report_number' => $item->report_number,
                             'source' => $item->source, 'stage' => $item->workflow_stage, 'group' => $picStages[$item->workflow_stage],
                             'sla_days' => $picSlaDetail['days'], 'days_remaining' => $picSlaDetail['days_remaining'],
                             'days_overdue' => max(0, $picSlaDetail['days'] - (int) ($slaSettings['sla.critical_days'] ?? 60)),

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ChevronRight, ChevronsUpDown } from '@lucide/vue';
+import { ChevronsUpDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import DashboardAgeChart from './DashboardAgeChart.vue';
+import DashboardStatusWidget from './DashboardStatusWidget.vue';
 
 const statuses = ['SS', 'BSS', 'BTL'] as const;
 type Status = (typeof statuses)[number];
@@ -28,17 +29,11 @@ const emit = defineEmits<{ selectUnit: [id: number] }>();
 
 const count = new Intl.NumberFormat('id-ID');
 const percent = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
-const names = {
-    SS: 'Sesuai Saran',
-    BSS: 'Belum Sesuai Saran',
-    BTL: 'Belum Ditindaklanjuti',
-};
 const columns = [
-    { key: 'unit', label: 'Unit' },
+    { key: 'unit', label: 'Unit Kerja Eselon 2' },
     { key: 'recommendations', label: 'Total saran' },
     ...statuses.map((status) => ({ key: status, label: status })),
     { key: 'completed_percent', label: '% SS' },
-    { key: 'unfinished', label: 'Belum selesai' },
 ] as const;
 type SortKey = (typeof columns)[number]['key'];
 const sort = ref<{ key: SortKey; descending: boolean } | null>(null);
@@ -79,152 +74,32 @@ const sortedRows = computed(() => {
     });
 });
 
-const ringRadius = 54;
-const circumference = 2 * Math.PI * ringRadius;
-const segments = computed(() => {
-    let offset = 0;
-    return statuses.flatMap((status) => {
-        const value = props.statusCounts[status].count;
-        if (!value || !props.recommendations) return [];
-
-        const fraction = value / props.recommendations;
-        const angle = (offset + fraction / 2) * 2 * Math.PI;
-        const right = Math.sin(angle) >= 0;
-        const segment = {
-            status,
-            value,
-            right,
-            length: fraction * circumference,
-            offset: -offset * circumference,
-            x: 200 + 75 * Math.sin(angle),
-            y: 94 - 75 * Math.cos(angle),
-            elbowX: 200 + 84 * Math.sin(angle),
-            elbowY: 94 - 84 * Math.cos(angle),
-        };
-        offset += fraction;
-        return [segment];
-    });
-});
-const callouts = computed(() =>
-    [false, true].flatMap((right) => {
-        const side = segments.value
-            .filter((segment) => segment.right === right)
-            .sort((a, b) => a.elbowY - b.elbowY);
-        let previousY = -18;
-        return side.map((segment, index) => {
-            const maximumY = 163 - (side.length - index - 1) * 36;
-            const y = Math.min(
-                maximumY,
-                Math.max(25, segment.elbowY, previousY + 36),
-            );
-            previousY = y;
-            return {
-                ...segment,
-                labelY: y,
-                labelX: right ? 385 : 15,
-                bendX: right ? 291 : 109,
-            };
-        });
-    }),
-);
 </script>
 
 <template>
     <div class="eselon-overview" :aria-busy="busy">
         <div class="eselon-charts">
-            <section class="eselon-panel eselon-composition">
-                <h2 class="dashboard-widget-title">Komposisi status</h2>
-                <svg
-                    class="eselon-donut"
-                    viewBox="0 0 400 190"
-                    aria-hidden="true"
-                >
-                    <circle
-                        class="donut-track"
-                        cx="200"
-                        cy="94"
-                        :r="ringRadius"
-                    />
-                    <circle
-                        v-for="segment in segments"
-                        :key="segment.status"
-                        class="donut-segment"
-                        :data-status="segment.status"
-                        cx="200"
-                        cy="94"
-                        :r="ringRadius"
-                        :stroke-dasharray="`${segment.length} ${circumference}`"
-                        :stroke-dashoffset="segment.offset"
-                        transform="rotate(-90 200 94)"
-                    />
-                    <g
-                        v-for="item in callouts"
-                        :key="item.status"
-                        :data-status="item.status"
-                    >
-                        <polyline
-                            :points="`${item.x},${item.y} ${item.elbowX},${item.elbowY} ${item.bendX},${item.labelY} ${item.labelX},${item.labelY}`"
-                        />
-                        <text
-                            class="donut-label"
-                            :x="item.labelX"
-                            :y="item.labelY - 5"
-                            :text-anchor="item.right ? 'end' : 'start'"
-                        >
-                            {{ item.status }}
-                        </text>
-                        <text
-                            class="donut-count"
-                            :x="item.labelX"
-                            :y="item.labelY + 15"
-                            :text-anchor="item.right ? 'end' : 'start'"
-                        >
-                            {{ count.format(item.value) }}
-                        </text>
-                    </g>
-                    <text
-                        class="donut-total"
-                        :style="{
-                            fontSize:
-                                recommendations >= 100000 ? '16px' : undefined,
-                        }"
-                        x="200"
-                        y="94"
-                        text-anchor="middle"
-                        dominant-baseline="central"
-                    >
-                        {{ count.format(recommendations) }}
-                    </text>
-                </svg>
-                <span class="sr-only"
-                    >Total {{ count.format(recommendations) }} saran</span
-                >
-                <ul class="eselon-legend">
-                    <li v-for="status in statuses" :key="status">
-                        <i :data-status="status" aria-hidden="true"></i>
-                        <abbr :title="names[status]">{{ status }}</abbr>
-                        <strong>{{
-                            count.format(statusCounts[status].count)
-                        }}</strong>
-                    </li>
-                </ul>
-            </section>
+            <DashboardStatusWidget
+                title="Distribusi Saran Per Status"
+                mode="count"
+                :items="statuses.map((status) => ({
+                    count: statusCounts[status].count,
+                    amount: '0',
+                }))"
+            />
 
             <section class="eselon-panel">
-                <h2 class="dashboard-widget-title">SLA PIC saran belum selesai</h2>
-                <p class="eselon-chart-description">
-                    Hari kerja PIC sejak saran dibuat, dijeda saat pemeriksaan.
-                </p>
+                <h2 class="dashboard-widget-title">Distribusi Saran Menurut Sisa Waktu</h2>
                 <DashboardAgeChart :values="ages" />
             </section>
         </div>
         <section class="eselon-panel">
-            <h2 class="dashboard-widget-title">Tindak lanjut per unit</h2>
+            <h2 class="dashboard-widget-title">Progres Tindak Lanjut Per Unit Kerja</h2>
             <div
                 class="eselon-table-scroll"
                 tabindex="0"
                 role="region"
-                aria-label="Tindak lanjut per unit"
+                aria-label="Progres Tindak Lanjut Per Unit Kerja"
             >
                 <table>
                     <thead>
@@ -233,6 +108,7 @@ const callouts = computed(() =>
                                 v-for="column in columns"
                                 :key="column.key"
                                 scope="col"
+                                :class="{ 'eselon-table-centered': column.key !== 'unit' }"
                                 :aria-sort="
                                     sort?.key === column.key
                                         ? sort.descending
@@ -257,36 +133,18 @@ const callouts = computed(() =>
                     <tbody>
                         <tr v-for="row in sortedRows" :key="row.unit_id">
                             <th scope="row">
-                                <button
-                                    v-if="
-                                        selectedUnit !==
-                                            String(row.unit_id || parentId) &&
-                                        (row.unit_id || parentId)
-                                    "
-                                    type="button"
-                                    class="eselon-unit"
-                                    :disabled="busy"
-                                    :aria-label="`Filter dasbor untuk ${row.unit}`"
-                                    @click="emit('selectUnit', row.unit_id)"
-                                >
-                                    <ChevronRight
-                                        :size="16"
-                                        aria-hidden="true"
-                                    />{{ row.unit }}
-                                </button>
-                                <span v-else>{{ row.unit }}</span>
+                                <span>{{ row.unit }}</span>
                             </th>
-                            <td>{{ count.format(row.recommendations) }}</td>
-                            <td v-for="status in statuses" :key="status">
+                            <td class="eselon-table-centered">{{ count.format(row.recommendations) }}</td>
+                            <td v-for="status in statuses" :key="status" class="eselon-table-centered">
                                 {{ count.format(row.statuses[status].count) }}
                             </td>
-                            <td>
+                            <td class="eselon-table-centered">
                                 {{ percent.format(row.completed_percent) }}%
                             </td>
-                            <td>{{ count.format(row.unfinished) }}</td>
                         </tr>
                         <tr v-if="!rows.length">
-                            <td colspan="7" class="eselon-empty">
+                            <td :colspan="columns.length" class="eselon-empty">
                                 Belum ada data unit dalam filter ini.
                             </td>
                         </tr>
@@ -317,6 +175,10 @@ const callouts = computed(() =>
     border-radius: 0.875rem;
     background: var(--card);
 }
+.eselon-charts > .eselon-panel {
+    display: flex;
+    flex-direction: column;
+}
 .eselon-panel h2 {
     margin-bottom: 0.875rem;
 }
@@ -324,6 +186,9 @@ const callouts = computed(() =>
     overflow-x: auto;
     border: 1px solid var(--border);
     border-radius: 0.35rem;
+}
+.eselon-table-centered {
+    text-align: center;
 }
 table {
     width: 100%;
@@ -333,6 +198,10 @@ table {
 th,
 td {
     border-bottom: 1px solid var(--border-subtle);
+}
+thead th:not(:first-child) button {
+    justify-content: center;
+    width: 100%;
 }
 thead {
     background: var(--muted);
@@ -372,98 +241,9 @@ tbody tr:last-child > * {
 tbody tr:hover {
     background: var(--surface-subtle);
 }
-.eselon-unit {
-    display: flex;
-    min-height: 2.75rem;
-    align-items: center;
-    gap: 0.375rem;
-    color: var(--link);
-    text-align: start;
-    cursor: pointer;
-}
-.eselon-unit svg {
-    flex: none;
-}
-.eselon-unit:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-}
 .eselon-empty {
     color: var(--muted-foreground);
     padding-block: 1rem;
-}
-.eselon-donut {
-    display: block;
-    width: 100%;
-    max-width: 29rem;
-    margin-inline: auto;
-}
-.eselon-donut circle {
-    fill: none;
-    stroke-width: 42;
-}
-.donut-track {
-    stroke: var(--muted);
-}
-.eselon-donut [data-status='SS'] {
-    color: var(--chart-status-ss);
-}
-.eselon-donut [data-status='BSS'] {
-    color: var(--chart-status-bss);
-}
-.eselon-donut [data-status='BTL'] {
-    color: var(--chart-status-btl);
-}
-.donut-segment,
-.eselon-donut polyline {
-    stroke: currentColor;
-}
-.eselon-donut polyline {
-    fill: none;
-    stroke-width: 1.15;
-    stroke-linejoin: round;
-}
-.donut-label {
-    fill: var(--muted-foreground);
-    font-size: 15px;
-}
-.donut-count {
-    fill: var(--foreground);
-    font-size: 15px;
-    font-weight: 650;
-}
-.donut-total {
-    fill: var(--foreground);
-    font-size: 25px;
-    font-weight: 700;
-    letter-spacing: -0.035em;
-}
-.eselon-legend [data-status='SS'] {
-    background: var(--chart-status-ss);
-}
-.eselon-legend [data-status='BSS'] {
-    background: var(--chart-status-bss);
-}
-.eselon-legend [data-status='BTL'] {
-    background: var(--chart-status-btl);
-}
-.eselon-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem 1rem;
-    justify-content: center;
-    margin-top: 0.875rem;
-    font-size: 0.8125rem;
-}
-.eselon-legend li {
-    display: flex;
-    gap: 0.35rem;
-    align-items: center;
-}
-.eselon-legend i {
-    width: 0.625rem;
-    height: 0.625rem;
-    border-radius: 0.15rem;
 }
 .eselon-chart-description {
     margin-top: -0.5rem;
