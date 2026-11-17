@@ -363,14 +363,14 @@ h2 {
     white-space: nowrap;
 }
 .pic-sla-status[data-status='Kritis'] {
-    border-color: color-mix(in srgb, var(--palette-warning) 32%, var(--border));
-    background: color-mix(in srgb, var(--palette-warning) 10%, var(--card));
-    color: var(--palette-warning);
+    border-color: color-mix(in srgb, var(--warning) 32%, var(--border));
+    background: color-mix(in srgb, var(--warning) 10%, var(--card));
+    color: var(--warning);
 }
 .pic-sla-status[data-status='Lewat SLA'] {
-    border-color: color-mix(in srgb, var(--palette-danger) 32%, var(--border));
-    background: color-mix(in srgb, var(--palette-danger) 10%, var(--card));
-    color: var(--palette-danger);
+    border-color: color-mix(in srgb, var(--destructive) 32%, var(--border));
+    background: color-mix(in srgb, var(--destructive) 10%, var(--card));
+    color: var(--destructive);
 }
 table {
     width: 100%;

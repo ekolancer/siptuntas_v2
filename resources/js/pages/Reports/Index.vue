@@ -39,12 +39,15 @@ const { can } = useAccess();
 const sourceScope = computed(() => props.filters.source ?? '');
 const exporting = ref(false);
 const exportError = ref('');
+const activeExportId = ref<string>();
 let exportTimer: ReturnType<typeof setTimeout> | undefined;
-const exportRequest = new AbortController();
+let exportRequest: AbortController | undefined;
+let exportDeadline: ReturnType<typeof setTimeout> | undefined;
 onUnmounted(() => {
     clearTimeout(exportTimer);
+    clearTimeout(exportDeadline);
     clearTimeout(filterTimer);
-    exportRequest.abort();
+    exportRequest?.abort();
 });
 function downloadExport(id: string) {
     const link = document.createElement('a');
@@ -55,32 +58,60 @@ function downloadExport(id: string) {
     link.remove();
     exporting.value = false;
 }
-async function pollExport(id: string) {
+function stopExport() {
+    clearTimeout(exportTimer);
+    clearTimeout(exportDeadline);
+    exporting.value = false;
+}
+
+function startExportCheck() {
+    const request = new AbortController();
+    exportRequest = request;
+    exporting.value = true;
+    exportError.value = '';
+    exportDeadline = setTimeout(() => {
+        request.abort();
+        stopExport();
+        exportError.value = activeExportId.value
+            ? 'Ekspor masih diproses. Periksa status ekspor ini kembali.'
+            : 'Status permintaan belum diketahui. Periksa daftar ekspor sebelum mengajukan ulang.';
+    }, 120000);
+    return request.signal;
+}
+
+async function pollExport(id: string, signal: AbortSignal) {
     try {
         const response = await fetch(`/ekspor/${id}`, {
             headers: { Accept: 'application/json' },
-            signal: exportRequest.signal,
+            signal,
         });
         if (!response.ok) throw new Error('status');
         const job = await response.json();
+        if (signal.aborted) return;
         if (job.status === 'completed') {
+            activeExportId.value = undefined;
+            stopExport();
             downloadExport(id);
         } else if (job.status === 'failed') {
-            throw new Error('failed');
+            activeExportId.value = undefined;
+            stopExport();
+            exportError.value = 'Ekspor gagal. Ajukan ekspor baru untuk mencoba kembali.';
         } else {
-            exportTimer = setTimeout(() => void pollExport(id), 1500);
+            exportTimer = setTimeout(() => void pollExport(id, signal), 1500);
         }
     } catch {
-        if (exportRequest.signal.aborted) return;
-        exporting.value = false;
-        exportError.value =
-            'Ekspor belum berhasil diunduh. Silakan coba kembali.';
+        if (signal.aborted) return;
+        stopExport();
+        exportError.value = 'Status ekspor belum dapat diperiksa. Coba periksa ekspor ini kembali.';
     }
 }
 async function queueExport() {
     if (exporting.value) return;
-    exporting.value = true;
-    exportError.value = '';
+    if (activeExportId.value) {
+        await checkExistingExport();
+        return;
+    }
+    const signal = startExportCheck();
     try {
         const token =
             document.cookie
@@ -95,17 +126,23 @@ async function queueExport() {
                 'X-XSRF-TOKEN': decodeURIComponent(token),
             },
             body: JSON.stringify({ source: source.value, q: q.value }),
-            signal: exportRequest.signal,
+            signal,
         });
         if (!response.ok) throw new Error('queue');
         const job = await response.json();
-        await pollExport(job.public_id);
+        if (signal.aborted) return;
+        activeExportId.value = job.public_id;
+        await pollExport(job.public_id, signal);
     } catch {
-        if (exportRequest.signal.aborted) return;
-        exporting.value = false;
+        if (signal.aborted) return;
+        stopExport();
         exportError.value =
-            'Ekspor tidak dapat dimulai. Muat ulang halaman dan coba kembali.';
+            'Status permintaan belum dapat dipastikan. Periksa daftar ekspor sebelum mengajukan ulang.';
     }
+}
+async function checkExistingExport() {
+    if (!activeExportId.value || exporting.value) return;
+    await pollExport(activeExportId.value, startExportCheck());
 }
 const q = ref(props.filters.q ?? '');
 const source = ref(props.filters.source ?? '');
@@ -208,6 +245,7 @@ function submit() {
         </dl>
         <p v-if="exportError" class="sip-tuntas-notice danger" role="alert">
             {{ exportError }}
+            <button v-if="activeExportId" type="button" class="ml-2 underline" :disabled="exporting" @click="checkExistingExport">Periksa ekspor yang sama</button>
         </p>
         <p v-if="exporting" class="sip-tuntas-muted mb-4" role="status">
             Ekspor diproses di latar belakang dan akan terunduh otomatis. Tetap

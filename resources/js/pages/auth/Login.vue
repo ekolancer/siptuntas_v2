@@ -49,6 +49,8 @@ defineProps<{
                     <AtSign :size="17" aria-hidden="true" />
                     <Input
                         id="email"
+                        :aria-invalid="errors.email ? true : undefined"
+                        :aria-describedby="errors.email ? 'login-email-error' : undefined"
                         type="text"
                         name="email"
                         required
@@ -58,7 +60,7 @@ defineProps<{
                         class="login-input"
                     />
                 </div>
-                <InputError :message="errors.email" class="login-form-error" />
+                <InputError id="login-email-error" :message="errors.email" class="login-form-error" />
             </div>
 
             <div class="login-field">
@@ -76,6 +78,8 @@ defineProps<{
                     <KeyRound :size="17" aria-hidden="true" />
                     <PasswordInput
                         id="password"
+                        :aria-invalid="errors.password ? true : undefined"
+                        :aria-describedby="errors.password ? 'login-password-error' : undefined"
                         name="password"
                         required
                         autocomplete="current-password"
@@ -84,6 +88,7 @@ defineProps<{
                     />
                 </div>
                 <InputError
+                    id="login-password-error"
                     :message="errors.password"
                     class="login-form-error"
                 />

@@ -22,7 +22,6 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AdministrationController extends Controller
 {
@@ -475,13 +474,15 @@ class AdministrationController extends Controller
         }
     }
 
-    private function protectManagers(string $kind, int $id): void
+    private function protectManagers(string $kind, int $id, string $field = 'is_active'): void
     {
         $managerRoleIds = DB::table('role_permissions as rp')->join('permissions as p', 'p.id', '=', 'rp.permission_id')->whereIn('p.code', ['roles.manage', 'access_assignments.manage'])->groupBy('rp.role_id')->havingRaw('COUNT(DISTINCT p.code) = 2')->pluck('rp.role_id');
         $managers = DB::table('users as u')->join('user_access_assignments as a', 'a.user_id', '=', 'u.id')->join('roles as r', 'r.id', '=', 'a.role_id')->where('u.is_active', true)->where('r.is_active', true)->whereNull('a.revoked_at')->where('a.valid_from', '<=', now())->where('a.scope_type', 'global')->whereIn('a.role_id', $managerRoleIds)->select('u.id', 'a.role_id')->lockForUpdate()->get();
         $others = $managers->filter(fn ($m) => $kind === 'role' ? (int) $m->role_id !== $id : (int) $m->id !== $id);
         if ($managers->contains(fn ($m) => $kind === 'role' ? (int) $m->role_id === $id : (int) $m->id === $id)) {
-            abort_if($others->isEmpty(), 422, 'Pengelola akses aktif terakhir harus dipertahankan.');
+            if ($others->isEmpty()) {
+                throw ValidationException::withMessages([$field => 'Pengelola akses aktif terakhir harus dipertahankan.']);
+            }
         }
     }
 
@@ -503,14 +504,7 @@ class AdministrationController extends Controller
                     throw ValidationException::withMessages(['reason' => 'Anda tidak dapat menghapus akun sendiri.']);
                 }
                 if (in_array($resource, ['users', 'roles'], true)) {
-                    try {
-                        $this->protectManagers($resource === 'users' ? 'user' : 'role', $id);
-                    } catch (HttpException $error) {
-                        if ($error->getStatusCode() !== 422) {
-                            throw $error;
-                        }
-                        throw ValidationException::withMessages(['reason' => $error->getMessage()]);
-                    }
+                    $this->protectManagers($resource === 'users' ? 'user' : 'role', $id, 'reason');
                 }
                 foreach (Schema::getTables() as $definition) {
                     $related = $definition['name'];
@@ -588,7 +582,7 @@ class AdministrationController extends Controller
             abort_unless(DB::table('roles')->where('id', $id)->lockForUpdate()->first() !== null, 404);
             $codes = DB::table('permissions')->whereIn('id', $v['permissions'])->pluck('code')->all();
             if (! in_array('roles.manage', $codes, true) || ! in_array('access_assignments.manage', $codes, true)) {
-                $this->protectManagers('role', $id);
+                $this->protectManagers('role', $id, 'permissions');
             }
             DB::table('role_permissions')->where('role_id', $id)->delete();
             foreach ($v['permissions'] as $p) {
@@ -609,7 +603,7 @@ class AdministrationController extends Controller
         $v['reason'] ??= 'Perubahan kewenangan atau keamanan akun.';
         DB::transaction(function () use ($v, $user) {
             abort_unless(DB::table('users')->where('id', $user)->lockForUpdate()->first() !== null, 404);
-            $this->protectManagers('user', $user);
+            $this->protectManagers('user', $user, 'role_id');
             abort_unless(DB::table('roles')->where('id', $v['role_id'])->where('is_active', true)->exists(), 422);
             $unit = empty($v['scope_unit_id']) ? null : DB::table('organizational_units')->where('id', $v['scope_unit_id'])->where('is_active', true)->first();
             if ($v['scope_type'] === 'global') {

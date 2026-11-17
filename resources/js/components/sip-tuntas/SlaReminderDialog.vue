@@ -186,7 +186,6 @@ const message = computed(() =>
 /* ---------- Hero ---------- */
 .sla-hero {
     --sla-danger: color-mix(in srgb, var(--destructive) 55%, var(--inverse-foreground));
-    --sla-tone: var(--brand-accent);
     position: relative;
     isolation: isolate;
     display: flex;
@@ -221,7 +220,7 @@ const message = computed(() =>
     width: 22rem;
     height: 22rem;
     border-radius: 50%;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--sla-tone) 55%, transparent), transparent);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--sla-tone, var(--brand-accent)) 55%, transparent), transparent);
 }
 
 .sla-badge {
@@ -243,7 +242,7 @@ const message = computed(() =>
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
-    background: var(--sla-tone);
+    background: var(--sla-tone, var(--brand-accent));
 }
 .sla-sample {
     padding-left: 0.5rem;
@@ -258,10 +257,10 @@ const message = computed(() =>
     width: 3.5rem;
     height: 3.5rem;
     margin-top: 1.5rem;
-    border: 1px solid color-mix(in srgb, var(--sla-tone) 45%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sla-tone, var(--brand-accent)) 45%, transparent);
     border-radius: 1rem;
-    background: color-mix(in srgb, var(--sla-tone) 16%, transparent);
-    color: var(--sla-tone);
+    background: color-mix(in srgb, var(--sla-tone, var(--brand-accent)) 16%, transparent);
+    color: var(--sla-tone, var(--brand-accent));
 }
 .sla-icon { width: 1.75rem; height: 1.75rem; }
 
@@ -313,12 +312,12 @@ const message = computed(() =>
     margin-top: 1.25rem;
     padding: 0.625rem 0.875rem;
     border-radius: 0.75rem;
-    background: color-mix(in srgb, var(--sla-tone) 14%, transparent);
+    background: color-mix(in srgb, var(--sla-tone, var(--brand-accent)) 14%, transparent);
     color: var(--inverse-foreground);
     font-size: 0.8125rem;
     line-height: 1.4;
 }
-.sla-next-icon { width: 1rem; height: 1rem; flex-shrink: 0; color: var(--sla-tone); }
+.sla-next-icon { width: 1rem; height: 1rem; flex-shrink: 0; color: var(--sla-tone, var(--brand-accent)); }
 
 /* ---------- Detail ---------- */
 .sla-detail {

@@ -88,6 +88,7 @@ export function initializeFlashToast(): void {
         toast.loading('Sedang memproses', { id: pending, description: 'Perubahan Anda sedang disimpan.' });
     });
     router.on('success', (event) => {
+        if (event.detail.page.component === 'Error') return;
         const flash = event.detail.page.props.flash as Record<string, unknown> | undefined;
         let shown = settled;
         for (const type of ['success', 'error', 'warning', 'info'] as const) {
@@ -102,7 +103,7 @@ export function initializeFlashToast(): void {
         if (window.location.pathname === '/login') return;
         show('error', 'Perubahan belum dapat disimpan.', { type: 'error', message: 'Perubahan belum dapat disimpan.', title: 'Perubahan belum tersimpan', description: 'Periksa pesan pada formulir, lalu coba lagi.' });
     });
-    router.on('networkError', () => show('error', 'Tidak dapat terhubung ke server.', { type: 'error', message: 'Tidak dapat terhubung ke server.', title: 'Koneksi terputus', description: 'Periksa koneksi internet Anda, lalu coba lagi.' }));
+    router.on('networkError', () => show('error', 'Tidak dapat terhubung ke server.', { type: 'error', message: 'Tidak dapat terhubung ke server.', title: 'Koneksi terputus', description: pending ? 'Hasil tindakan belum dapat dipastikan. Periksa data sebelum mencoba lagi.' : 'Periksa koneksi internet Anda, lalu coba lagi.' }));
     router.on('finish', (event) => {
         active.delete(key(event.detail.visit));
         if (pending && !settled) toast.dismiss(pending);

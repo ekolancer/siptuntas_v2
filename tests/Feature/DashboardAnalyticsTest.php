@@ -203,7 +203,7 @@ class DashboardAnalyticsTest extends TestCase
         $this->put('/pengaturan/aplikasi', ['settings' => $settings])->assertRedirect()->assertSessionHasNoErrors();
         $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->where('globalAnalytics.ageBuckets.0.name', 'Pantau')
-            ->where('globalAnalytics.ageBuckets.0.range', '1–31 hari')
+            ->where('globalAnalytics.ageBuckets.0.range', '60 – 29 hari')
             ->where('globalAnalytics.ageBuckets.0.value', 3)
             ->where('globalAnalytics.ageBuckets.1.value', 1));
     }

@@ -1,0 +1,176 @@
+/* Loaded directly so the error page can render independently of the app bundle. */
+.sip-error-body {
+    margin: 0;
+}
+
+.sip-error {
+    --error-paper: #f9f7f2;
+    --error-ink: #11243a;
+    --error-muted: #47586a;
+    --error-line: #dadfdc;
+    --error-panel: #10263d;
+    --error-metal: #efc995;
+    box-sizing: border-box;
+    min-block-size: 100svh;
+    display: grid;
+    align-items: center;
+    padding: clamp(1rem, 5vw, 5rem);
+    color-scheme: light;
+    background: var(--error-paper);
+    color: var(--error-ink);
+    font: 1rem/1.6 'Geist', 'Inter', system-ui, sans-serif;
+}
+
+.sip-error *, .sip-error *::before, .sip-error *::after {
+    box-sizing: inherit;
+}
+
+.sip-error__frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    width: min(100%, 76rem);
+    min-block-size: 35rem;
+    margin-inline: auto;
+    border: 1px solid var(--error-line);
+    border-radius: 1.75rem;
+    overflow: hidden;
+}
+
+.sip-error__content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: clamp(1.5rem, 4.5vw, 4.5rem);
+}
+
+.sip-error__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .75rem;
+    font-size: .9375rem;
+    font-weight: 700;
+    letter-spacing: .055em;
+}
+
+.sip-error__brand img {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    object-fit: contain;
+}
+
+.sip-error__message {
+    margin-block: auto;
+    padding-block: clamp(2.5rem, 6vw, 5rem);
+}
+
+.sip-error h1 {
+    margin: 0;
+    max-inline-size: 16ch;
+    font-size: clamp(2.25rem, 4vw, 4.25rem);
+    font-weight: 630;
+    letter-spacing: -.05em;
+    line-height: 1.04;
+    text-wrap: balance;
+}
+
+.sip-error__description {
+    max-inline-size: 38ch;
+    margin: 1.25rem 0 0;
+    color: var(--error-muted);
+    font-size: clamp(1rem, 1.4vw, 1.125rem);
+}
+
+.sip-error__reference {
+    display: grid;
+    gap: .125rem;
+    margin: 1.5rem 0 0;
+    padding-inline-start: .875rem;
+    border-inline-start: 2px solid var(--error-line);
+    color: var(--error-muted);
+    font-size: .8125rem;
+}
+
+.sip-error__reference code {
+    color: var(--error-ink);
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.sip-error__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem;
+    min-block-size: 3.25rem;
+    padding: .75rem 1.125rem;
+    border-radius: .625rem;
+    background: var(--error-ink);
+    color: var(--error-paper);
+    font-size: .9375rem;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.sip-error__action:hover {
+    background: var(--error-muted);
+}
+
+.sip-error__action:focus-visible {
+    outline: 2px solid var(--error-ink);
+    outline-offset: 4px;
+}
+
+.sip-error__plate {
+    position: relative;
+    isolation: isolate;
+    min-inline-size: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 35% 20%, #244663, var(--error-panel) 64%);
+    color: var(--error-metal);
+    container-type: inline-size;
+}
+
+.sip-error__plate::before {
+    position: absolute;
+    z-index: -1;
+    inset: -30%;
+    background: repeating-radial-gradient(circle at 51% 50%, transparent 0 23px, #efc99526 24px, transparent 25px 43px);
+    mask-image: linear-gradient(142deg, #000, transparent 76%);
+    content: '';
+}
+
+.sip-error__code {
+    display: grid;
+    place-items: center;
+    inline-size: 74%;
+    aspect-ratio: 1;
+    border: 1px solid #efc99566;
+    border-radius: 50%;
+    background: var(--error-panel);
+    box-shadow: 0 0 0 .625rem #10263d99, 0 0 0 .6875rem #efc99533;
+    font-size: clamp(3.5rem, 25cqi, 9.25rem);
+    font-weight: 350;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: -.065em;
+    padding-inline-end: .065em;
+}
+
+@media (max-width: 44rem) {
+    .sip-error__frame {
+        grid-template-columns: minmax(0, 1fr);
+        min-block-size: auto;
+        border-radius: 1.25rem;
+    }
+
+    .sip-error__plate {
+        grid-row: 1;
+        min-block-size: 11rem;
+    }
+
+    .sip-error__code {
+        inline-size: min(8rem, 65%);
+        font-size: 3.5rem;
+    }
+}

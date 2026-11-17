@@ -73,7 +73,7 @@ class AdministrationTest extends TestCase
     public function test_last_effective_access_manager_cannot_be_disabled_after_renaming(): void
     {
         $actor = $this->actor(['users.manage', 'users.view', 'roles.manage', 'access_assignments.manage'], 'Renamed role');
-        $this->actingAs($actor)->put('/administrasi/pengguna/'.$actor->id, ['employee_id' => $actor->employee_id, 'name' => $actor->name, 'email' => $actor->email, 'username' => 'manager', 'is_active' => false, 'reason' => 'Attempt to deactivate manager'])->assertStatus(422);
+        $this->actingAs($actor)->putJson('/administrasi/users/'.$actor->id, ['employee_id' => $actor->employee_id, 'name' => $actor->name, 'email' => $actor->email, 'username' => 'manager', 'is_active' => false, 'reason' => 'Attempt to deactivate manager'])->assertUnprocessable()->assertJsonValidationErrors('is_active');
         $this->assertDatabaseHas('users', ['id' => $actor->id, 'is_active' => true]);
     }
 

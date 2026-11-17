@@ -10,12 +10,14 @@ type Item = { id: string; data: { title?: string; message?: string; url?: string
 const items = ref<Item[]>([]);
 const unread = ref(0);
 const busy = ref(false);
+const error = ref('');
 const count = computed(() => unread.value > 99 ? '99+' : unread.value);
 async function refresh() {
     try {
         const response = await fetch('/notifikasi', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
-        if (response.ok) { const data = await response.json(); items.value = data.items; unread.value = data.unread; }
-    } catch { /* Notification center remains available on the next polling cycle. */ }
+        if (response.ok) { const data = await response.json(); items.value = data.items; unread.value = data.unread; error.value = ''; }
+        else error.value = 'Notifikasi tidak dapat dimuat. Coba lagi.';
+    } catch { error.value = 'Koneksi bermasalah. Notifikasi belum dapat dimuat.'; }
 }
 async function markRead(id: string) {
     if (readOnly.value) return;
@@ -24,6 +26,8 @@ async function markRead(id: string) {
     try {
         const response = await fetch(`/notifikasi/${id}/dibaca`, { method: 'PATCH', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name=csrf-token]')?.content ?? '' } });
         if (response.ok) await refresh();
+        else error.value = 'Status notifikasi belum berubah. Coba lagi.';
+    } catch { error.value = 'Koneksi terputus. Muat ulang notifikasi untuk memeriksa statusnya.';
     } finally { busy.value = false; }
 }
 async function markAllRead() {
@@ -33,6 +37,8 @@ async function markAllRead() {
     try {
         const response = await fetch('/notifikasi/baca-semua', { method: 'PATCH', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name=csrf-token]')?.content ?? '' } });
         if (response.ok) await refresh();
+        else error.value = 'Notifikasi belum dapat ditandai sudah dibaca. Coba lagi.';
+    } catch { error.value = 'Koneksi terputus. Muat ulang notifikasi untuk memeriksa statusnya.';
     } finally { busy.value = false; }
 }
 let timer: ReturnType<typeof setInterval>;
@@ -45,12 +51,13 @@ onUnmounted(() => clearInterval(timer));
             <Bell class="size-5" /><span v-if="unread" class="absolute -right-1 -top-1 min-w-5 rounded-full bg-destructive px-1 text-center text-xs text-destructive-foreground">{{ count }}</span>
         </Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-[min(24rem,calc(100vw-2rem))] p-0">
+            <p v-if="error" role="alert" class="px-4 py-3 text-sm text-destructive">{{ error }} <button class="underline" @click="refresh">Coba lagi</button></p>
             <header class="flex items-center justify-between border-b px-4 py-3"><strong>Notifikasi</strong><Button v-if="unread && !readOnly" variant="ghost" size="sm" :disabled="busy" @click="markAllRead"><CheckCheck class="mr-1 size-4" /> Tandai dibaca</Button></header>
             <ul v-if="items.length" class="max-h-96 divide-y overflow-y-auto"><li v-for="item in items" :key="item.id" class="p-3" :class="{ 'bg-muted/50': !item.read_at }">
                 <a v-if="item.data.url && !readOnly" :href="item.data.url" class="block" @click="!item.read_at && markRead(item.id)"><strong class="block text-sm">{{ item.data.title ?? 'Pemberitahuan' }}</strong><span class="text-sm text-muted-foreground">{{ item.data.message }}</span></a>
                 <div v-else class="block text-left"><strong class="block text-sm">{{ item.data.title ?? 'Pemberitahuan' }}</strong><span class="text-sm text-muted-foreground">{{ item.data.message }}</span></div>
             </li></ul>
-            <p v-else class="p-6 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p>
+            <p v-else-if="!error" class="p-6 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p>
         </DropdownMenuContent>
     </DropdownMenu>
 </template>
