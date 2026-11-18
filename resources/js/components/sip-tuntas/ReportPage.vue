@@ -12,6 +12,7 @@ defineProps<{
     errors?: Record<string, string>;
     hideContext?: boolean;
     headerSurface?: boolean;
+    footerActions?: boolean;
 }>();
 
 const loading = ref(false);
@@ -38,7 +39,10 @@ onUnmounted(() => {
             </div>
             <div
                 class="report-title-row"
-                :class="{ 'page-heading-card': headerSurface }"
+                :class="{
+                    'page-heading-card': headerSurface,
+                    'report-title-row--footer-actions': footerActions,
+                }"
                 :style="hideContext && !headerSurface ? { paddingTop: 0 } : undefined"
             >
                 <div class="report-title-block">

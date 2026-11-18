@@ -4,7 +4,8 @@ import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FileUpload from '@/components/sip-tuntas/FileUpload.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { Link, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ClipboardPen, ListPlus, LockKeyhole, X } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
@@ -72,6 +73,12 @@ const props = defineProps<{
     units: Unit[];
 }>();
 const { can } = useAccess();
+const historicalNote = computed(() => {
+    const historical = props.report.historical_import;
+    return historical?.source_metadata.find(
+        (item) => item.source_report_id === historical.source_report_id,
+    )?.note;
+});
 const stageNames: Record<string, string> = {
     awaiting_evidence: 'Menunggu bukti PIC',
     awaiting_verification: 'Menunggu Verifikator',
@@ -137,6 +144,7 @@ function submitAction() {
     <ReportPage
         :title="report.title"
         header-surface
+        footer-actions
         :reference="
             report.source +
             ' / ' +
@@ -154,6 +162,7 @@ function submitAction() {
         ><template #actions>
             <PermanentDeleteButton
                 v-if="can('reports.delete') && covers_report"
+                icon-only
                 :url="'/laporan/' + report.public_id"
                 :title="report.title"
                 :version="report.lock_version"
@@ -165,23 +174,30 @@ function submitAction() {
                     covers_report &&
                     report.lifecycle_status === 'open'
                 "
-                class="sip-tuntas-button secondary"
+                type="button"
+                class="sip-tuntas-button secondary report-action-icon"
+                aria-label="Koreksi laporan"
+                title="Koreksi laporan"
                 :aria-expanded="showCorrection"
                 aria-controls="report-correction"
                 @click="showCorrection = !showCorrection"
             >
-                Koreksi laporan</button
+                <ClipboardPen :size="18" aria-hidden="true" /></button
             ><button
                 v-if="
                     can('reports.close') &&
                     covers_report &&
                     report.lifecycle_status === 'open'
                 "
-                class="sip-tuntas-button"
+                type="button"
+                class="sip-tuntas-button report-action-icon"
+                aria-label="Tutup laporan"
+                title="Tutup laporan"
+                aria-haspopup="dialog"
                 :disabled="!eligible"
                 @click="openAction('close')"
             >
-                Tutup laporan</button
+                <LockKeyhole :size="18" aria-hidden="true" /></button
             ><button
                 v-if="
                     can('reports.reopen') &&
@@ -336,13 +352,15 @@ function submitAction() {
                             : 'Terbuka'
                     "
                 />
-            <p v-if="report.historical_import" class="sip-tuntas-notice mt-3">Data laporan historis · cutoff {{ report.historical_import.cutoff_date }}. {{ report.historical_import.source_metadata.find((item) => item.source_report_id === report.historical_import?.source_report_id)?.note || '' }}</p>
             </div>
             <p v-if="!covers_report" class="sip-tuntas-muted mb-4">
                 Rincian dan nilai terbatas pada cakupan penugasan Anda.
                 Penutupan memerlukan cakupan seluruh laporan.
             </p>
-            <dl class="report-identity-data">
+            <dl
+                class="report-identity-data"
+                :class="{ 'report-identity-data--historical': report.historical_import }"
+            >
                 <div>
                     <dt>Sumber</dt>
                     <dd>
@@ -365,7 +383,18 @@ function submitAction() {
                     <dt>Penerbit</dt>
                     <dd>{{ report.issuer || 'Belum dicatat' }}</dd>
                 </div>
+                <div v-if="report.historical_import">
+                    <dt>Tgl CutOff</dt>
+                    <dd>
+                        <time class="report-source-mark" :datetime="report.historical_import.cutoff_date">
+                            {{ report.historical_import.cutoff_date }}
+                        </time>
+                    </dd>
+                </div>
             </dl>
+            <p v-if="historicalNote" class="sip-tuntas-muted mt-3">
+                {{ historicalNote }}
+            </p>
         </section>
         <section
             v-if="showCorrection"
@@ -448,12 +477,16 @@ function submitAction() {
                         can('findings.create') &&
                         report.lifecycle_status === 'open'
                     "
-                    class="sip-tuntas-button"
+                    type="button"
+                    class="sip-tuntas-button report-action-icon"
+                    :aria-label="showNew ? 'Tutup formulir' : 'Tambah temuan'"
+                    :title="showNew ? 'Tutup formulir' : 'Tambah temuan'"
                     :aria-expanded="showNew"
                     aria-controls="report-new-finding"
                     @click="showNew = !showNew"
                 >
-                    {{ showNew ? 'Tutup formulir' : 'Tambah temuan' }}
+                    <X v-if="showNew" :size="18" aria-hidden="true" />
+                    <ListPlus v-else :size="18" aria-hidden="true" />
                 </button>
             </div>
             <form
@@ -688,9 +721,6 @@ function submitAction() {
 .report-panel-heading h2 {
     margin-bottom: 0.375rem;
 }
-.report-identity {
-    border-top: 0;
-}
 .report-identity-data {
     display: grid;
     grid-template-columns:
@@ -699,6 +729,16 @@ function submitAction() {
     border-top: 1px solid var(--border-subtle);
     padding-top: 1rem;
     gap: 1rem;
+}
+.report-identity-data--historical {
+    grid-template-columns:
+        minmax(5rem, 0.6fr) minmax(0, 1.4fr) minmax(0, 1fr)
+        minmax(0, 1.2fr) minmax(6rem, 1fr);
+}
+.report-followup .sip-tuntas-badge[data-status='BTL'] {
+    color: var(--destructive-foreground);
+    background: var(--destructive-surface);
+    border-color: var(--destructive-border);
 }
 .report-identity-data > div {
     min-width: 0;
@@ -719,7 +759,8 @@ function submitAction() {
     align-items: center;
     min-height: 2rem;
     padding: 0.25rem 0.625rem;
-    border-left: 3px solid var(--primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--layout-control-radius);
     background: var(--muted);
     color: var(--link);
     font-size: 0.8125rem;

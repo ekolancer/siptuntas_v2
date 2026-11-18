@@ -101,11 +101,38 @@
 .report-page-actions {
     max-width: 100%;
 }
+.report-context + .report-title-row--footer-actions {
+    margin-top: 1rem;
+}
+.report-title-row--footer-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+}
+.report-title-row--footer-actions .report-title-block h1,
+.report-title-row--footer-actions .report-description {
+    max-width: none;
+    text-wrap: wrap;
+    overflow-wrap: anywhere;
+}
+.report-title-row--footer-actions .report-page-actions {
+    justify-content: flex-end;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 0.75rem;
+}
+.report-title-row--footer-actions .report-page-actions:empty {
+    display: none;
+}
 .report-workspace .sip-tuntas-button {
     min-height: var(--layout-control-height);
     border-radius: var(--layout-control-radius);
     font-size: var(--type-body);
     padding-inline: 0.75rem;
+}
+.report-workspace .sip-tuntas-button.report-action-icon {
+    inline-size: var(--layout-control-height);
+    flex: none;
+    padding-inline: 0;
 }
 .report-workspace .sip-tuntas-section {
     padding: var(--layout-section-padding);

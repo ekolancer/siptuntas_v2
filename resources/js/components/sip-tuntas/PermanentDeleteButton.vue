@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import { Trash2 } from '@lucide/vue';
 import ModalDialog from './ModalDialog.vue';
 const props = defineProps<{
     url: string;
     title: string;
     impact: string;
     version: number;
+    iconOnly?: boolean;
 }>();
 const dialog = ref<InstanceType<typeof ModalDialog>>();
 const form = useForm({
@@ -28,8 +30,17 @@ function submit() {
 }
 </script>
 <template>
-    <button type="button" class="sip-tuntas-button danger" @click="open">
-        Hapus permanen
+    <button
+        type="button"
+        class="sip-tuntas-button danger"
+        :class="{ 'report-action-icon': iconOnly }"
+        :aria-label="iconOnly ? 'Hapus permanen' : undefined"
+        :title="iconOnly ? 'Hapus permanen' : undefined"
+        aria-haspopup="dialog"
+        @click="open"
+    >
+        <Trash2 v-if="iconOnly" :size="18" aria-hidden="true" />
+        <template v-else>Hapus permanen</template>
     </button>
     <ModalDialog ref="dialog" :title="'Hapus ' + title" show-close>
         <form @submit.prevent="submit">
