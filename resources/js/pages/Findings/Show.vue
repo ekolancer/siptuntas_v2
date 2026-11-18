@@ -28,7 +28,9 @@ const props = defineProps<{
     review: Review | null;
     finalization: Finalization | null;
     history: Record<string, Record<string, unknown>[]>;
+    historicalImport: { source_report_id: string; source_finding_id: string; source_recommendation_id: string; source_status: string; cutoff_date: string; followup_amount: string | null; evidence_link: string | null; source_note: string | null; imported_at: string; recommendations: Record<number, { source_report_id: string; source_finding_id: string; source_recommendation_id: string; source_status: string; cutoff_date: string; followup_amount: string | null; evidence_link: string | null; source_note: string | null; imported_at: string }> } | null;
     units: Unit[];
+    historicallyComplete: boolean;
 }>();
 const { can } = useAccess();
 const active = ref('overview');
@@ -60,6 +62,21 @@ function unit(id: number) {
 }
 function final(id: number) {
     return props.finalization?.items.find((r) => r.recommendation_id === id);
+}
+function historical(id: number) {
+    return props.historicalImport?.recommendations[id];
+}
+function historicalStatus(id: number) {
+    const snapshot = historical(id);
+    return snapshot?.source_status === props.finding.business_status ? snapshot.source_status : undefined;
+}
+function finalStatus(id: number) {
+    return final(id)?.final_status ?? historicalStatus(id);
+}
+function finalStatusLabel(id: number) {
+    return final(id)?.final_status ?? (historicalStatus(id) === 'SS'
+        ? `Selesai berdasarkan data historis per ${historical(id)?.cutoff_date}`
+        : historicalStatus(id) ?? 'Belum disetujui');
 }
 function submitCorrection() {
     correction.lock_version = props.finding.lock_version;
@@ -127,6 +144,14 @@ const sectionNames: Record<string, string> = {
             </button></template
         >
         <FindingTimeline :finding="finding" :history="history" />
+        <section v-if="historicalImport" class="sip-tuntas-notice mb-4" aria-label="Data impor historis">
+            <strong>Data impor historis · {{ historicalImport.source_status }} per {{ historicalImport.cutoff_date }}</strong>
+            <p class="mt-1">ID sumber: laporan {{ historicalImport.source_report_id }}, temuan {{ historicalImport.source_finding_id }}, saran {{ historicalImport.source_recommendation_id }}.</p>
+            <p v-if="historicalImport.followup_amount" class="mt-1">Nilai tindak lanjut pada cutoff: {{ money(historicalImport.followup_amount) }}</p>
+            <a v-if="historicalImport.evidence_link" class="mt-1 inline-block underline" :href="historicalImport.evidence_link" target="_blank" rel="noopener noreferrer">Buka tautan bukti dari file sumber</a>
+            <p v-if="historicalImport.source_note" class="mt-1">Catatan sumber: {{ historicalImport.source_note }}</p>
+            <p class="mt-1">Status dari file lama; tidak mewakili penilaian atau validasi baru di SIP-TUNTAS.</p>
+        </section>
         <section
             class="sip-tuntas-section finding-identity"
             aria-labelledby="finding-identity-title"
@@ -169,7 +194,7 @@ const sectionNames: Record<string, string> = {
                             aria-hidden="true"
                         ></span
                         >{{
-                            stageNames[finding.workflow_stage ?? ''] ??
+                            historicallyComplete ? 'Selesai berdasarkan data historis' : stageNames[finding.workflow_stage ?? ''] ??
                             (finalization
                                 ? 'Selesai'
                                 : review
@@ -362,9 +387,9 @@ const sectionNames: Record<string, string> = {
                             >
                         </p>
                         <StatusBadge
-                            :status="final(rec.id)?.final_status ?? 'pending'"
+                            :status="finalStatus(rec.id) ?? 'pending'"
                             :label="
-                                final(rec.id)?.final_status ?? 'Belum disetujui'
+                                finalStatusLabel(rec.id)
                             "
                         />
                     </div>
@@ -385,6 +410,7 @@ const sectionNames: Record<string, string> = {
                         <div>
                             <dt>Status waktu</dt>
                             <dd v-if="rec.sla.finished">Selesai{{ rec.sla.finished_at ? ` · ${dateTime(rec.sla.finished_at)}` : '' }}</dd>
+                            <dd v-else-if="rec.sla.historical">Lewat SLA sejak cutoff</dd>
                             <dd v-else-if="rec.sla.paused">SLA dijeda · {{ rec.sla.days_remaining > 0 ? `Sisa ${rec.sla.days_remaining} hari` : rec.sla.days_remaining === 0 ? 'Tenggat hari ini' : `Terlambat ${rec.sla.days_overdue} hari` }}</dd>
                             <dd v-else-if="rec.sla.days_overdue > 0">Terlambat {{ rec.sla.days_overdue }} hari</dd>
                             <dd v-else-if="rec.sla.days_remaining === 0">Tenggat hari ini</dd>
@@ -404,14 +430,16 @@ const sectionNames: Record<string, string> = {
                             </dd>
                         </div>
                         <div>
-                            <dt>Nilai diakui final</dt>
+                            <dt>{{ historical(rec.id) && !final(rec.id) ? 'Nilai tindak lanjut per cutoff' : 'Nilai diakui final' }}</dt>
                             <dd>
                                 {{
-                                    finalization
+                                    final(rec.id)
                                         ? money(
                                               final(rec.id)?.recognized_amount,
                                           )
-                                        : 'Belum disetujui'
+                                        : historical(rec.id)
+                                          ? (historical(rec.id)?.followup_amount ? money(historical(rec.id)?.followup_amount) : 'Nominal historis tidak tercatat')
+                                          : 'Belum disetujui'
                                 }}
                             </dd>
                         </div>
@@ -421,9 +449,11 @@ const sectionNames: Record<string, string> = {
                                 {{
                                     rec.kind === 'nonfinancial'
                                         ? 'Tidak berlaku'
-                                        : finalization
+                                        : final(rec.id)
                                           ? money(rec.remaining_amount)
-                                          : 'Belum disetujui'
+                                          : historical(rec.id)
+                                            ? (historicalStatus(rec.id) === 'SS' ? 'Selesai pada cutoff' : 'Menunggu nilai yang diakui')
+                                            : 'Belum disetujui'
                                 }}
                             </dd>
                         </div>
@@ -494,6 +524,7 @@ const sectionNames: Record<string, string> = {
             <section
                 v-if="
                     can('evidence.submit') &&
+                    !historicallyComplete &&
                     ['awaiting_evidence', 'pic_revision'].includes(
                         finding.workflow_stage ?? 'awaiting_evidence',
                     ) &&

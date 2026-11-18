@@ -74,6 +74,24 @@ class FindingController extends Controller
         $user = $request->user();
         $this->access->authorize($user, 'findings.view', $finding);
         $finding->load(['report', 'recommendations']);
+        $historicalImport = DB::table('historical_import_recommendations as hir')
+            ->join('historical_import_batches as hib', 'hib.id', '=', 'hir.batch_id')
+            ->where('hir.finding_id', $finding->id)
+            ->orderBy('hir.id')
+            ->get(['hir.recommendation_id', 'hir.source_report_id', 'hir.source_finding_id', 'hir.source_recommendation_id', 'hir.source_status', 'hir.cutoff_date', 'hir.followup_amount', 'hir.evidence_link', 'hir.source_note', 'hib.imported_at'])
+            ->keyBy('recommendation_id');
+        $historicalImportPayload = $historicalImport->isEmpty() ? null : [
+            'source_report_id' => $historicalImport->first()->source_report_id,
+            'source_finding_id' => $historicalImport->first()->source_finding_id,
+            'source_recommendation_id' => $historicalImport->first()->source_recommendation_id,
+            'source_status' => $historicalImport->first()->source_status,
+            'cutoff_date' => $historicalImport->first()->cutoff_date,
+            'followup_amount' => $historicalImport->first()->followup_amount,
+            'evidence_link' => $historicalImport->first()->evidence_link,
+            'source_note' => $historicalImport->first()->source_note,
+            'imported_at' => $historicalImport->first()->imported_at,
+            'recommendations' => $historicalImport->all(),
+        ];
         $canEvidence = $this->access->permissionAllowed($user, 'evidence.view');
         $canReview = $this->access->permissionAllowed($user, 'reviews.view');
         $canFinal = $this->access->permissionAllowed($user, 'finalizations.view');
@@ -86,23 +104,33 @@ class FindingController extends Controller
         $financialSummary = ['recognized' => '0.00', 'remaining' => '0.00', 'unfinalized' => 0];
         foreach ($finding->recommendations as $recommendation) {
             $item = $finalization?->items->firstWhere('recommendation_id', $recommendation->id);
+            $historical = $historicalImport->get($recommendation->id);
+            $recommendation->setAttribute('historical_status', $historical?->source_status);
+            $recommendation->setAttribute('historical_followup_amount', $historical?->followup_amount);
+            $recommendation->setAttribute('historical_cutoff_date', $historical?->cutoff_date);
             $sla = $slaResults[$recommendation->id] ?? null;
             $thresholds = $sla['thresholds'] ?? $slaSettings;
             $recommendation->setAttribute('sla', $sla ? [
                 'days' => $sla['days'],
-                'category' => RecommendationAgeSla::classify($sla['days'], $thresholds)['name'],
+                'category' => ($sla['historical'] ?? false) && ! $sla['finished'] ? 'Lewat SLA' : (($sla['historical'] ?? false) ? 'Selesai pada cutoff' : RecommendationAgeSla::classify($sla['days'], $thresholds)['name']),
                 'paused' => $sla['paused'],
                 'finished' => $sla['finished'],
                 'days_remaining' => max(0, (int) $thresholds['sla.critical_days'] - $sla['days']),
                 'days_overdue' => max(0, $sla['days'] - (int) $thresholds['sla.critical_days']),
                 'finished_at' => $sla['finished_at'],
+                'historical' => $sla['historical'] ?? false,
+                'cutoff_date' => $sla['cutoff_date'] ?? null,
                 'is_legacy_snapshot' => $sla['finished'] && empty($sla['thresholds']),
             ] : null);
             $remaining = $recommendation->kind === 'financial' && $item ? bcsub(FindingWorkflow::amount($recommendation->effective_baseline_amount), FindingWorkflow::amount($item->recognized_amount), 2) : null;
             $recommendation->setAttribute('remaining_amount', $remaining);
             if ($recommendation->kind === 'financial') {
                 if (! $item) {
-                    $financialSummary['unfinalized']++;
+                    if ($historical?->source_status === 'SS' && $finding->business_status === 'SS') {
+                        $financialSummary['recognized'] = bcadd($financialSummary['recognized'], FindingWorkflow::amount($historical->followup_amount ?? '0'), 2);
+                    } else {
+                        $financialSummary['unfinalized']++;
+                    }
                 } else {
                     $financialSummary['recognized'] = bcadd($financialSummary['recognized'], FindingWorkflow::amount($item->recognized_amount), 2);
                     $financialSummary['remaining'] = bcadd($financialSummary['remaining'], $remaining, 2);
@@ -134,7 +162,7 @@ class FindingController extends Controller
             $version->snapshot = json_decode($version->snapshot, true);
         }
 
-        return Inertia::render('Findings/Show', ['finding' => $finding, 'submission' => $submission, 'review' => $review, 'finalization' => $finalization, 'history' => $history, 'financialSummary' => $canFinal ? $financialSummary : null, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+        return Inertia::render('Findings/Show', ['finding' => $finding, 'submission' => $submission, 'review' => $review, 'finalization' => $finalization, 'history' => $history, 'financialSummary' => $canFinal ? $financialSummary : null, 'historicalImport' => $historicalImportPayload, 'historicallyComplete' => $this->workflow->isHistoricallyComplete($finding), 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
     }
 
     public function correct(Request $request, Finding $finding): RedirectResponse

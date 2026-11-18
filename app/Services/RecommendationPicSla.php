@@ -23,7 +23,7 @@ class RecommendationPicSla
         }
         $today ??= CarbonImmutable::now('Asia/Jakarta')->startOfDay();
         $recs = DB::table('recommendations as r')->join('findings as f', 'f.id', '=', 'r.finding_id')
-            ->whereIn('r.id', $ids)->get(['r.id', 'r.created_at', 'r.finding_id', 'f.current_finalization_id'])->keyBy('id');
+            ->whereIn('r.id', $ids)->get(['r.id', 'r.created_at', 'r.finding_id', 'f.current_finalization_id', 'f.business_status'])->keyBy('id');
         $events = DB::table('submission_items as si')->join('evidence_submissions as es', 'es.id', '=', 'si.submission_id')
             ->whereIn('si.recommendation_id', $ids)->where('es.status', 'submitted')
             ->get(['si.recommendation_id as recommendation_id', 'es.submitted_at as at', DB::raw("'submitted' as action")]);
@@ -47,7 +47,22 @@ class RecommendationPicSla
         $grouped = $events->groupBy('recommendation_id');
         $results = [];
         $currentSettings = app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
+        $historical = DB::table('historical_import_recommendations')->whereIn('recommendation_id', $ids)->get()->keyBy('recommendation_id');
         foreach ($recs as $rec) {
+            $imported = $historical->get($rec->id);
+            if ($imported && ($rec->business_status !== 'SS' || ! $rec->current_finalization_id)) {
+                $today = $today->setTimezone('Asia/Jakarta')->startOfDay();
+                $cutoff = CarbonImmutable::parse($imported->cutoff_date, 'Asia/Jakarta')->startOfDay();
+                $dayCount = $rec->business_status === 'SS' ? 0 : (int) max(1, $cutoff->diffInDays($today));
+                $results[$rec->id] = [
+                    'days' => $dayCount, 'paused' => false, 'finished' => $rec->business_status === 'SS',
+                    'running' => $rec->business_status !== 'SS', 'days_remaining' => 0,
+                    'finished_at' => $rec->business_status === 'SS' ? $imported->cutoff_date : null,
+                    'thresholds' => $currentSettings, 'historical' => true, 'cutoff_date' => $imported->cutoff_date,
+                ];
+
+                continue;
+            }
             $start = CarbonImmutable::parse($rec->created_at)->setTimezone('Asia/Jakarta')->startOfDay();
             $days = [];
             $running = true;

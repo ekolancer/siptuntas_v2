@@ -9,6 +9,7 @@ export type Recommendation = {
         days_overdue: number;
         finished_at: string | null;
         is_legacy_snapshot: boolean;
+        historical?: boolean;
     } | null;
     id: number;
     content: string;

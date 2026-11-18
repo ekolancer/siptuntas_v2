@@ -6,6 +6,7 @@ use App\Http\Controllers\EvidenceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FindingController;
 use App\Http\Controllers\ImpersonationController;
+use App\Http\Controllers\HistoricalFindingImportController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ReportController;
@@ -28,6 +29,8 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/dashboard', '/dasbor');
     Route::get('/dasbor', DashboardController::class)->name('dashboard');
     Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');
+    Route::post('/laporan/impor-historis/pratinjau', [HistoricalFindingImportController::class, 'preview'])->middleware('throttle:10,1')->name('reports.historical_import.preview');
+    Route::post('/laporan/impor-historis', [HistoricalFindingImportController::class, 'commit'])->middleware('throttle:3,1')->name('reports.historical_import.commit');
     Route::post('/laporan', [ReportController::class, 'store'])->name('reports.store');
     Route::get('/laporan/{report}', [ReportController::class, 'show'])->name('reports.show');
     Route::post('/laporan/{report}/temuan', [FindingController::class, 'store'])->name('findings.store');

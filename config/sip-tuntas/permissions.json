@@ -31,6 +31,7 @@
         "reports": [
             "view",
             "create",
+            "historical_import",
             "update",
             "correct",
             "archive",
@@ -155,6 +156,7 @@
                 "finalizations.view",
                 "dashboards.view",
                 "reports.create",
+                "reports.historical_import",
                 "reports.update",
                 "reports.correct",
                 "reports.export",

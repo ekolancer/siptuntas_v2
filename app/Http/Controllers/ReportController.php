@@ -124,15 +124,53 @@ class ReportController extends Controller
         abort_unless($visible->isNotEmpty() || ($covers && $this->access->assignment($request->user())?->scope_type === 'global'), 404);
         $report->setRelation('findings', $visible);
         $payload = $report->toArray();
+        $historicalBatch = DB::table('historical_import_recommendations as hir')
+            ->join('historical_import_batches as hib', 'hib.id', '=', 'hir.batch_id')
+            ->where('hir.audit_report_id', $report->id)
+            ->first(['hib.cutoff_date', 'hib.imported_at', 'hib.source_metadata', 'hir.source_report_id']);
+        $payload['historical_import'] = $historicalBatch ? [
+            'cutoff_date' => $historicalBatch->cutoff_date,
+            'imported_at' => $historicalBatch->imported_at,
+            'source_report_id' => $historicalBatch->source_report_id,
+            'source_metadata' => json_decode($historicalBatch->source_metadata, true),
+        ] : null;
+        $payload['findings'] = array_map(function (array $finding) use ($visible) {
+            $model = $visible->find($finding['id']);
+            $finding['historically_complete'] = $this->workflow->isHistoricallyComplete($model);
+
+            return $finding;
+        }, $payload['findings']);
         $payload['lifecycle_events'] = $covers ? DB::table('report_lifecycle_events')->where('audit_report_id', $report->id)->orderByDesc('id')->get() : [];
         $payload['sla_days'] = $covers ? app(ReportSla::class)->days($report) : null;
 
         $financialSummary = ['recognized' => '0.00', 'remaining' => '0.00', 'unfinalized' => 0];
+        $visibleIds = $visible->pluck('id');
+        $historicalByFinding = DB::table('historical_import_recommendations')
+            ->whereIn('finding_id', $visibleIds)
+            ->get()
+            ->groupBy('finding_id');
         if ($this->access->permissionAllowed($request->user(), 'finalizations.view')) {
             foreach ($visible as $finding) {
+                $historical = ($historicalByFinding->get($finding->id) ?? collect())->keyBy('recommendation_id');
+                $hasOpenHistoricalRecommendation = $historical->contains(fn ($item) => $item->source_status !== 'SS' || $finding->business_status !== 'SS');
                 if (! $finding->current_finalization_id) {
+                    if (! $historical->isEmpty()) {
+                        if ($hasOpenHistoricalRecommendation) {
+                            $financialSummary['unfinalized']++;
+                        }
+                        foreach ($finding->recommendations as $recommendation) {
+                            $snapshot = $historical->get($recommendation->id);
+                            if ($recommendation->kind !== 'financial' || ! $snapshot) {
+                                continue;
+                            }
+                            $amount = FindingWorkflow::amount($snapshot->followup_amount ?? '0');
+                            if ($snapshot->source_status === 'SS' && $finding->business_status === 'SS') {
+                                $financialSummary['recognized'] = bcadd($financialSummary['recognized'], $amount, 2);
+                            }
+                        }
+                        continue;
+                    }
                     $financialSummary['unfinalized']++;
-
                     continue;
                 }
                 $items = DB::table('finalization_items as fi')->join('recommendations as r', 'r.id', '=', 'fi.recommendation_id')->where('fi.finalization_batch_id', $finding->current_finalization_id)->where('r.kind', 'financial')->select('fi.recognized_amount', 'r.effective_baseline_amount')->get();
@@ -146,6 +184,7 @@ class ReportController extends Controller
         }
 
         $allComplete = $covers && $visible->isNotEmpty() && $visible->every(fn (Finding $f) => $this->workflow->isComplete($f));
+        $historicalClosure = $allComplete && $visible->every(fn (Finding $f) => $this->workflow->isHistoricallyComplete($f));
         $statement = $covers ? $this->statements->current($report) : null;
         $statementHistory = $covers && $this->access->permissionAllowed($request->user(), 'reports.statement_view')
             ? DB::table('completion_statements as s')->join('file_assets as a', 'a.id', '=', 's.file_asset_id')->where('s.audit_report_id', $report->id)->orderByDesc('s.id')->get(['s.id', 's.public_id', 's.uploaded_at', 's.uploaded_by', 's.invalidated_at', 'a.original_name'])->map(function ($item) use ($statement) {
@@ -156,8 +195,8 @@ class ReportController extends Controller
 
         return Inertia::render('Reports/Show', [
             'report' => $payload, 'financialSummary' => $financialSummary, 'covers_report' => $covers,
-            'eligible' => $covers ? ($report->lifecycle_status === 'open' && $allComplete && $statement !== null) : null,
-            'all_complete' => $allComplete, 'statement_current' => $statement !== null, 'statements' => $statementHistory,
+            'eligible' => $covers ? ($report->lifecycle_status === 'open' && $allComplete && ($historicalClosure || $statement !== null)) : null,
+            'all_complete' => $allComplete, 'historical_closure' => $historicalClosure, 'statement_current' => $statement !== null, 'statements' => $statementHistory,
             'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get(),
         ]);
     }

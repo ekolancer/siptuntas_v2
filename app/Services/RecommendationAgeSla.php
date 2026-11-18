@@ -21,6 +21,7 @@ class RecommendationAgeSla
             $end = (int) $settings["sla.{$category}_days"];
             $remainingStart = max(0, (int) $settings['sla.critical_days'] - $end);
             $buckets[] = [
+                'key' => $category,
                 'name' => $settings["sla.{$category}_name"],
                 'range' => "{$remainingEnd} – {$remainingStart} hari",
                 'end' => $end,
@@ -28,7 +29,7 @@ class RecommendationAgeSla
             ];
             $remainingEnd = max(0, $remainingStart - 1);
         }
-        $buckets[] = ['name' => 'Lewat SLA', 'range' => 'Terlambat 1+ hari', 'end' => null, 'value' => 0];
+        $buckets[] = ['key' => 'overdue', 'name' => 'Lewat SLA', 'range' => 'Terlambat 1+ hari', 'end' => null, 'value' => 0];
 
         return $buckets;
     }

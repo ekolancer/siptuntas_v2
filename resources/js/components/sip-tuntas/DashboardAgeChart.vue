@@ -17,7 +17,7 @@ const maximum = computed(() =>
 <template>
     <div class="age-chart">
         <div class="age-summary">
-            <span>Total Saran</span>
+            <span>Total Saran Belum Selesai</span>
             <strong>{{ number.format(total) }}</strong>
         </div>
 

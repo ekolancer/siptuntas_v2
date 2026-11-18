@@ -64,7 +64,7 @@ class CompletionStatementService
                 }
                 $findings = $report->findings()->whereNull('archived_at')->orderBy('id')->lockForUpdate()->get();
                 if ($findings->isEmpty() || ! $findings->every(fn (Finding $finding) => app(FindingWorkflow::class)->isComplete($finding))) {
-                    throw ValidationException::withMessages(['statement' => 'Seluruh temuan harus memiliki SS yang disetujui Admin dan masih berlaku.']);
+                    throw ValidationException::withMessages(['statement' => 'Seluruh temuan harus selesai dengan status SS yang berlaku.']);
                 }
                 $path = $file->store('completion-statements', 'local');
                 if (! $path) {

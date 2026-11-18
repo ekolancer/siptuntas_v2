@@ -1,0 +1,124 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Services\HistoricalFindingWorkbook;
+use App\Services\RecommendationPicSla;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
+use Tests\TestCase;
+
+class HistoricalFindingImportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $actor;
+
+    private int $unit;
+
+    private int $inspectorate;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->unit = DB::table('organizational_units')->insertGetId(['code' => 'UNIT-X', 'name' => 'Unit Uji', 'organization_level' => 'eselon2', 'classification' => 'general', 'is_active' => true]);
+        $this->inspectorate = DB::table('organizational_units')->insertGetId(['code' => 'INS-X', 'name' => 'Inspektorat Uji', 'organization_level' => 'eselon2', 'classification' => 'inspectorate', 'is_active' => true]);
+        $this->actor = User::factory()->create(['is_active' => true])->fresh();
+        $role = DB::table('roles')->insertGetId(['code' => 'historical', 'name' => 'Petugas impor', 'is_active' => true, 'lock_version' => 0]);
+        foreach (['reports.view', 'findings.view', 'reports.historical_import', 'finalizations.view', 'dashboards.view'] as $code) {
+            DB::table('permissions')->insertOrIgnore(['code' => $code, 'module' => 'reports', 'description' => $code, 'resource_kind' => 'reports']);
+            DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => DB::table('permissions')->where('code', $code)->value('id')]);
+        }
+        DB::table('user_access_assignments')->insert(['user_id' => $this->actor->id, 'role_id' => $role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Test']);
+        $this->actingAs($this->actor);
+    }
+
+    private function workbook(array $statuses = ['SS', 'BSS', 'BTL']): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'historic-').'.xlsx';
+        $writer = new Writer;
+        $writer->openToFile($path);
+        $writer->getCurrentSheet()->setName('Laporan');
+        $writer->addRow(Row::fromValues(['SIP-TUNTAS | Laporan']));
+        $writer->addRow(Row::fromValues(['ID laporan sumber *', 'Sumber audit *', 'Nomor laporan', 'Tanggal laporan *', 'Tahun audit *', 'Judul laporan *', 'Penerbit', 'Tautan LHP', 'Tautan penugasan', 'Status laporan asal *', 'Catatan']));
+        $statusLaporan = count(array_diff($statuses, ['SS'])) ? 'Terbuka' : 'Ditutup';
+        $writer->addRow(Row::fromValues(['R-001', 'BPK', 'LHP-001', '2021-06-10', 2020, 'Laporan Uji', 'BPK', '', '', $statusLaporan, '']));
+        $writer->addNewSheetAndMakeItCurrent()->setName('Temuan dan Saran');
+        $writer->addRow(Row::fromValues(['ID laporan sumber *', 'ID temuan asal *', 'ID saran sumber *', 'Kode unit diperiksa *', 'Kode inspektorat *', 'Judul temuan *', 'Uraian temuan', 'Isi saran *', 'Jenis saran *', 'Nilai acuan (Rp)', 'Status per cutoff *', 'Nilai tindak lanjut (Rp)', 'Tautan bukti', 'Catatan']));
+        foreach ($statuses as $index => $status) {
+            $writer->addRow(Row::fromValues(['R-001', 'F-00'.($index + 1), 'S-00'.($index + 1), 'UNIT-X', 'INS-X', 'Temuan '.($index + 1), 'Uraian', 'Saran '.($index + 1), 'Keuangan', '1000000', $status, $status === 'SS' ? '1000000' : ($status === 'BSS' ? '250000' : '0'), '', '']));
+        }
+        $writer->close();
+
+        return $path;
+    }
+
+    public function test_preview_accepts_template_header_markers_and_reports_row_level_status_errors(): void
+    {
+        $path = $this->workbook();
+        $result = app(HistoricalFindingWorkbook::class)->preview($path, '2026-11-16');
+        $this->assertSame(3, $result['summary']['recommendations']);
+        $this->assertSame([], $result['issues']);
+        $this->assertSame(0, DB::table('audit_reports')->count());
+        unlink($path);
+    }
+
+    public function test_import_creates_historical_statuses_and_repeat_is_blocked(): void
+    {
+        $path = $this->workbook();
+        $file = new UploadedFile($path, 'history.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+        $preview = $this->postJson('/laporan/impor-historis/pratinjau', ['file' => $file, 'cutoff_date' => '2026-11-16'])->assertOk()->json();
+        $this->postJson('/laporan/impor-historis', ['file' => new UploadedFile($path, 'history.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true), 'cutoff_date' => '2026-11-16', 'digest' => $preview['digest'], 'confirm' => 1])->assertOk()->assertJsonPath('findings', 3);
+        $this->assertSame(['SS', 'BSS', 'BTL'], DB::table('findings')->orderBy('id')->pluck('business_status')->all());
+        $this->assertSame('open', DB::table('audit_reports')->value('lifecycle_status'));
+        $report = DB::table('audit_reports')->value('public_id');
+        $this->get('/laporan/'.$report)->assertInertia(fn ($page) => $page
+            ->where('financialSummary.recognized', '1000000.00')
+            ->where('financialSummary.remaining', '0.00')
+            ->where('financialSummary.unfinalized', 2)
+            ->where('all_complete', false));
+        $this->get('/dasbor')->assertInertia(fn ($page) => $page
+            ->where('analytics.totals.statuses.SS.count', 1)
+            ->where('analytics.totals.statuses.BSS.count', 1)
+            ->where('analytics.totals.statuses.BTL.count', 1)
+            ->where('analytics.totals.statuses.BSS.amount', '1000000.00')
+            ->where('globalAnalytics.queues.awaiting_evidence', 2)
+            ->where('globalAnalytics.ageBuckets.0.value', 0)
+            ->where('globalAnalytics.ageBuckets.3.value', 2));
+        $recommendations = DB::table('historical_import_recommendations')->get();
+        $sla = app(RecommendationPicSla::class)->evaluateMany($recommendations->map(fn ($row) => (object) ['recommendation_id' => $row->recommendation_id])->all(), now()->parse('2026-11-18')->toImmutable());
+        $ss = $recommendations->firstWhere('source_status', 'SS');
+        $bss = $recommendations->firstWhere('source_status', 'BSS');
+        $this->assertTrue($sla[$ss->recommendation_id]['finished']);
+        $this->assertSame(0, $sla[$ss->recommendation_id]['days']);
+        $this->assertSame(2, $sla[$bss->recommendation_id]['days']);
+        $atCutoff = app(RecommendationPicSla::class)->evaluateMany([(object) ['recommendation_id' => $bss->recommendation_id]], now()->parse('2026-11-16')->toImmutable());
+        $this->assertSame(1, $atCutoff[$bss->recommendation_id]['days']);
+        $this->postJson('/laporan/impor-historis/pratinjau', ['file' => new UploadedFile($path, 'history.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true), 'cutoff_date' => '2026-11-16'])->assertOk()->assertJsonPath('importable', false)->assertJsonPath('issues.0.column', 'Berkas');
+        unlink($path);
+    }
+
+    public function test_report_closes_when_all_source_recommendations_are_ss(): void
+    {
+        $path = $this->workbook(['SS']);
+        $file = new UploadedFile($path, 'closed.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+        $preview = $this->postJson('/laporan/impor-historis/pratinjau', ['file' => $file, 'cutoff_date' => '2026-11-16'])->assertOk()->json();
+        $this->postJson('/laporan/impor-historis', ['file' => new UploadedFile($path, 'closed.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true), 'cutoff_date' => '2026-11-16', 'digest' => $preview['digest'], 'confirm' => 1])->assertOk();
+        $this->assertSame('closed', DB::table('audit_reports')->value('lifecycle_status'));
+        $this->assertDatabaseHas('report_lifecycle_events', ['to_status' => 'closed']);
+        unlink($path);
+    }
+
+    public function test_historical_import_requires_its_own_permission(): void
+    {
+        DB::table('role_permissions')->where('role_id', DB::table('user_access_assignments')->where('user_id', $this->actor->id)->value('role_id'))->where('permission_id', DB::table('permissions')->where('code', 'reports.historical_import')->value('id'))->delete();
+        $path = $this->workbook();
+        $this->postJson('/laporan/impor-historis/pratinjau', ['file' => new UploadedFile($path, 'history.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true), 'cutoff_date' => '2026-11-16'])->assertForbidden();
+        unlink($path);
+    }
+}

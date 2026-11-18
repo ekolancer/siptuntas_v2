@@ -309,6 +309,9 @@ class FindingWorkflow
     public function submitEvidence(User $user, Finding $finding, array $data, array $attachments): Finding
     {
         return $this->mutate($user, $finding, $data, 'evidence.submit', function (Finding $f) use ($user, $data, $attachments) {
+            if ($this->isHistoricallyComplete($f)) {
+                $this->problem('Temuan ini sudah selesai berdasarkan data historis.');
+            }
             [$recommendations] = $this->completeItems($f, $data['items']);
             if (! $attachments) {
                 $this->problem('Sertakan setidaknya satu berkas atau tautan bukti.', 'links');
@@ -524,8 +527,23 @@ class FindingWorkflow
         });
     }
 
+    public function isHistoricallyComplete(Finding $finding): bool
+    {
+        return $finding->business_status === 'SS'
+            && ! $finding->current_finalization_id
+            && DB::table('historical_import_recommendations')
+                ->where('finding_id', $finding->id)
+                ->where('source_status', 'SS')
+                ->whereIn('recommendation_id', $finding->recommendations()->select('id'))
+                ->exists();
+    }
+
     public function isComplete(Finding $finding): bool
     {
+        if ($this->isHistoricallyComplete($finding)) {
+            return true;
+        }
+
         if ($finding->business_status !== 'SS' || ! $finding->current_submission_id || ! $finding->current_review_id || ! $finding->current_finalization_id) {
             return false;
         }
@@ -580,11 +598,11 @@ class FindingWorkflow
                 $this->problem('Pilih temuan terdampak yang sah.', 'affected_finding_ids');
             }
             if (! $reopen && ! $findings->every(fn (Finding $f) => $this->isComplete($f))) {
-                $this->problem('Seluruh temuan harus mempunyai final SS yang berlaku.');
+                $this->problem('Seluruh temuan harus selesai dengan status SS yang berlaku.');
             }
             if ($reopen) {
                 app(CompletionStatementService::class)->invalidate($report);
-            } else {
+            } elseif (! $findings->every(fn (Finding $f) => $this->isHistoricallyComplete($f))) {
                 app(CompletionStatementService::class)->assertCurrent($report);
             }
             $eventId = DB::table('report_lifecycle_events')->insertGetId(['audit_report_id' => $report->id, 'action' => $reopen ? 'reopened' : 'closed', 'from_status' => $report->lifecycle_status, 'to_status' => $reopen ? 'open' : 'closed', 'actor_id' => $user->id, 'reason' => $reason, 'report_version' => $report->lock_version, 'request_id' => request()->attributes->get('request_id') ?? (string) Str::uuid(), 'created_at' => now()]);

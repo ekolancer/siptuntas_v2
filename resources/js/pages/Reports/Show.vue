@@ -20,6 +20,7 @@ type Finding = {
     id: number;
     title: string;
     business_status: string;
+    historically_complete: boolean;
     workflow_stage?: string;
     effective_baseline_amount: string | null;
     audited_unit?: { name: string };
@@ -48,6 +49,7 @@ const props = defineProps<{
         report_number?: string;
         issuer?: string;
         lifecycle_status: string;
+        historical_import: { cutoff_date: string; imported_at: string; source_report_id: string; source_metadata: { source_report_id: string; note: string }[] } | null;
         sla_days?: number | null;
         lock_version: number;
         findings: Finding[];
@@ -57,6 +59,7 @@ const props = defineProps<{
     eligible: boolean | null;
     all_complete: boolean;
     statement_current: boolean;
+    historical_closure: boolean;
     statements: {
         public_id: string;
         id: number;
@@ -204,7 +207,9 @@ function submitAction() {
                 {{
                     statement_current
                         ? 'Surat yang berlaku tersedia.'
-                        : 'Belum ada surat yang berlaku untuk penutupan ini.'
+                        : historical_closure
+                          ? 'Seluruh temuan selesai berdasarkan data historis. Surat Pernyataan Tuntas tidak diperlukan.'
+                          : 'Belum ada surat yang berlaku untuk penutupan ini.'
                 }}
             </p>
             <ul
@@ -235,7 +240,7 @@ function submitAction() {
                 v-if="
                     can('reports.statement_upload') &&
                     report.lifecycle_status === 'open' &&
-                    all_complete
+                    all_complete && !historical_closure
                 "
                 class="mt-4"
                 @submit.prevent="uploadStatement"
@@ -331,6 +336,7 @@ function submitAction() {
                             : 'Terbuka'
                     "
                 />
+            <p v-if="report.historical_import" class="sip-tuntas-notice mt-3">Data laporan historis · cutoff {{ report.historical_import.cutoff_date }}. {{ report.historical_import.source_metadata.find((item) => item.source_report_id === report.historical_import?.source_report_id)?.note || '' }}</p>
             </div>
             <p v-if="!covers_report" class="sip-tuntas-muted mb-4">
                 Rincian dan nilai terbatas pada cakupan penugasan Anda.
@@ -502,14 +508,16 @@ function submitAction() {
                                     rekomendasi<span v-if="item.workflow_stage">
                                         ·
                                         {{
-                                            stageNames[item.workflow_stage] ??
+                                            item.historically_complete ? 'Selesai berdasarkan data historis' : stageNames[item.workflow_stage] ??
                                             item.workflow_stage
                                         }}</span
                                     >
                                 </p>
                             </div>
                         </div>
-                        <StatusBadge :status="item.business_status" />
+                        <StatusBadge
+                            :status="item.business_status"
+                        />
                     </div>
                     <dl class="report-record-details">
                         <div>

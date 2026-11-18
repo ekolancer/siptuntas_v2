@@ -8,6 +8,7 @@ import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
 import Pagination from '@/components/sip-tuntas/Pagination.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
+import HistoricalFindingImport from '@/components/sip-tuntas/HistoricalFindingImport.vue';
 import { RotateCcw } from '@lucide/vue';
 import type {
     FindingInput,
@@ -247,6 +248,7 @@ function submit() {
             {{ exportError }}
             <button v-if="activeExportId" type="button" class="ml-2 underline" :disabled="exporting" @click="checkExistingExport">Periksa ekspor yang sama</button>
         </p>
+        <HistoricalFindingImport v-if="can('reports.historical_import')" />
         <p v-if="exporting" class="sip-tuntas-muted mb-4" role="status">
             Ekspor diproses di latar belakang dan akan terunduh otomatis. Tetap
             buka halaman ini.

@@ -92,16 +92,21 @@ class DashboardController extends Controller
             ->leftJoin('finalization_items as fi', function ($join) {
                 $join->on('fi.finalization_batch_id', '=', 'findings.current_finalization_id')
                     ->on('fi.recommendation_id', '=', 'r.id')->on('fi.recommendation_version', '=', 'r.content_version');
-            })->select('ar.audit_year', 'item_report.report_number', 'findings.id as finding_id', 'findings.workflow_stage',
+            })->select('ar.audit_year', 'item_report.report_number', 'findings.id as finding_id', 'findings.workflow_stage', 'findings.business_status',
                 'ou.id as unit_id', 'r.id as recommendation_id', 'r.kind', 'r.effective_baseline_amount',
-                'item_report.source', 'fi.final_status')->orderBy('r.id')->get();
+                'item_report.source', 'fi.final_status')
+            ->selectRaw('EXISTS (SELECT 1 FROM historical_import_recommendations hir WHERE hir.recommendation_id = r.id) as is_historical')
+            ->orderBy('r.id')->get();
+        foreach ($itemRows as $item) {
+            $item->effective_status = $item->final_status ?? ($item->is_historical ? $item->business_status : 'BTL');
+        }
         $slaResults = [];
         if ($tracksAge || $scope === 'audited_eselon2') {
-            $slaResults = app(RecommendationPicSla::class)->evaluateMany($itemRows->filter(fn ($row) => $row->final_status !== 'SS')->all());
+            $slaResults = app(RecommendationPicSla::class)->evaluateMany($itemRows->filter(fn ($row) => $row->effective_status !== 'SS')->all());
         }
         foreach ($itemRows as $item) {
             $key = $item->audit_year ?? 'unknown';
-            $status = in_array($item->final_status, ['SS', 'BSS'], true) ? $item->final_status : 'BTL';
+            $status = $item->effective_status;
             $amount = $item->kind === 'financial' ? FindingWorkflow::amount($item->effective_baseline_amount) : '0.00';
             $rows[$key]['recommendations']++;
             $rows[$key]['amount'] = bcadd($rows[$key]['amount'], $amount, 2);
@@ -149,21 +154,22 @@ class DashboardController extends Controller
                 if ($tracksAge || $scope === 'audited_eselon2') {
                     $sla = $slaResults[$item->recommendation_id] ?? ['days' => 0, 'paused' => false, 'running' => false, 'finished' => false, 'days_remaining' => 60];
                     $ageDays = $sla['days'];
+                    $ageCategory = ($sla['historical'] ?? false) ? 'overdue' : RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['key'];
                     if ($tracksAge) {
                         foreach ($slaBuckets as $index => $bucket) {
-                            if ($bucket['end'] === null || $ageDays <= $bucket['end']) {
-                        $slaBuckets[$index]['value']++;
+                            if ($bucket['key'] === $ageCategory) {
+                                $slaBuckets[$index]['value']++;
                                 break;
                             }
                         }
                     }
                     if ($tracksAge) {
-                        $slaCounts[$sla['paused'] ? 'paused' : RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['key']]++;
+                        $slaCounts[$sla['paused'] ? 'paused' : $ageCategory]++;
                     }
-                    if ($tracksAge && in_array(RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['key'], ['critical', 'overdue'], true)) {
+                    if ($tracksAge && in_array($ageCategory, ['critical', 'overdue'], true)) {
                         $urgentItems[] = ['finding_id' => $item->finding_id, 'recommendation_id' => $item->recommendation_id,
                             'sla_days_remaining' => $sla['days_remaining'], 'sla_days_overdue' => max(0, $ageDays - (int) (($sla['thresholds'] ?? $slaSettings)['sla.critical_days'] ?? 60)),
-                            'sla_status' => RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['name']];
+                            'sla_status' => ($sla['historical'] ?? false) ? 'Lewat SLA sejak cutoff' : RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['name']];
                     }
                     if ($scope === 'audited_eselon2') {
                         $picSla[$sla['paused'] ? 'paused' : RecommendationAgeSla::classify($ageDays, $slaSettings)['key']]++;
@@ -289,9 +295,13 @@ class DashboardController extends Controller
                 $picHasItem = $stage === 'pic_revision' && in_array($item->recommendation_id, array_map('intval', $returnedIds ?: []), true);
             }
             $age = $sla[$item->recommendation_id] ?? null;
-            if (! $picHasItem || ! $age || $age['paused'] || $age['finished']) continue;
-            $category = RecommendationAgeSla::classify($age['days'], $settings)['key'];
-            if (! in_array($category, ['critical', 'overdue'], true)) continue;
+            if (! $picHasItem || ! $age || $age['paused'] || $age['finished']) {
+                continue;
+            }
+            $category = ($age['historical'] ?? false) ? 'overdue' : RecommendationAgeSla::classify($age['days'], $settings)['key'];
+            if (! in_array($category, ['critical', 'overdue'], true)) {
+                continue;
+            }
             $unit = $units->get($item->unit_id);
             $eselon1 = $unit?->organization_level === 'eselon1' ? $unit : $units->get($unit?->parent_id);
             $eselon2 = $unit?->organization_level === 'eselon2' ? $unit : null;
