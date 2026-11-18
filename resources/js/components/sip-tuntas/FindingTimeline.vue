@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
+    Check,
     ClipboardCheck,
     FileCheck,
-    History,
-    Plus,
-    RotateCcw,
+    FileText,
+    Flag,
     Upload,
-    Users,
 } from '@lucide/vue';
 import StatusBadge from './StatusBadge.vue';
 import type { Finding } from './domain';
@@ -21,35 +20,79 @@ const props = defineProps<{
         current_finalization_id?: number | null;
     };
     history: Record<string, EventRecord[]>;
+    historicallyComplete: boolean;
 }>();
+const steps = [
+    { id: 'recorded', label: 'Temuan dicatat', icon: FileText },
+    { id: 'evidence', label: 'Pengajuan bukti', icon: Upload },
+    { id: 'verification', label: 'Verifikasi', icon: ClipboardCheck },
+    { id: 'validation', label: 'Validasi', icon: FileCheck },
+    { id: 'complete', label: 'Selesai', icon: Flag },
+] as const;
+type Step = (typeof steps)[number]['id'];
+
+const workflow: Record<string, { step: Step; label: string; revision?: boolean }> = {
+    awaiting_evidence: { step: 'evidence', label: 'Menunggu bukti dari PIC' },
+    pic_revision: { step: 'evidence', label: 'Menunggu perbaikan bukti dari PIC', revision: true },
+    awaiting_verification: { step: 'verification', label: 'Menunggu penilaian Verifikator' },
+    verifier_revision: { step: 'verification', label: 'Menunggu perbaikan penilaian Verifikator', revision: true },
+    awaiting_validation: { step: 'validation', label: 'Menunggu validasi Admin' },
+    completed: { step: 'complete', label: 'Tindak lanjut selesai' },
+};
+const current = computed(() => props.historicallyComplete
+    ? { step: 'complete' as const, label: 'Selesai berdasarkan data historis', revision: false }
+    : workflow[props.finding.workflow_stage ?? '']
+        ?? { step: 'recorded' as const, label: 'Status workflow belum tersedia', revision: false },
+);
+const currentIndex = computed(() => steps.findIndex(({ id }) => id === current.value.step));
+const selected = ref<Step>(current.value.step);
+watch(current, ({ step }) => { selected.value = step; });
+
+function stepState(index: number) {
+    if (index === currentIndex.value) {
+        return current.value.revision ? 'revision' : current.value.step === 'complete' ? 'complete' : 'current';
+    }
+    if (props.historicallyComplete && index > 0) return 'skipped';
+    return index < currentIndex.value ? 'done' : 'pending';
+}
+
+const stateLabels = {
+    done: 'Sudah dilalui',
+    current: 'Sedang diproses',
+    revision: 'Perlu perbaikan',
+    complete: 'Selesai',
+    skipped: 'Dilewati melalui impor',
+    pending: 'Tahap berikutnya',
+};
+
 const kinds = {
     versions: {
         title: 'Substansi temuan dicatat',
-        icon: Plus,
+        step: 'recorded',
     },
     submissions: {
         title: 'Bukti diajukan',
-        icon: Upload,
+        step: 'evidence',
     },
     reviews: {
         title: 'Penilaian Verifikator',
-        icon: ClipboardCheck,
+        step: 'verification',
     },
     finalizations: {
         title: 'Persetujuan Admin',
-        icon: FileCheck,
+        step: 'validation',
     },
     returns: {
         title: 'Dikembalikan untuk perbaikan',
-        icon: RotateCcw,
+        step: 'evidence',
     },
     invalidations: {
         title: 'Penilaian dibatalkan',
-        icon: History,
+        step: 'validation',
     },
     assignments: {
         title: 'Penanggung jawab dialihkan',
-        icon: Users,
+        step: 'recorded',
     },
 };
 function text(value: unknown) {
@@ -85,7 +128,11 @@ const events = computed(() =>
                 return {
                     ...info,
                     kind,
+                    step: kind === 'returns' && event.destination === 'verifier'
+                        ? 'verification'
+                        : info.step,
                     event,
+                    statuses: statuses(event),
                     key: `${kind}-${text(event.id)}`,
                     timestamp,
                     current:
@@ -113,64 +160,72 @@ function statuses(event: EventRecord) {
         ),
     ];
 }
+const selectedStep = computed(() => steps.find(({ id }) => id === selected.value)!);
+const selectedEvents = computed(() =>
+    events.value.filter((entry) =>
+        selected.value === 'complete'
+            ? !props.historicallyComplete && entry.kind === 'finalizations' && entry.current
+            : entry.step === selected.value,
+    ),
+);
 </script>
 
 <template>
-    <section
-        class="sip-tuntas-section finding-timeline finding-timeline-compact"
-        aria-labelledby="finding-timeline-title"
-    >
-        <h2 id="finding-timeline-title" class="sr-only">Alur tindak lanjut</h2>
-        <ol
-            v-if="events.length"
-            class="finding-timeline-list"
-            aria-label="Alur tindak lanjut, dari peristiwa terlama ke terbaru"
-        >
+    <section class="sip-tuntas-section finding-timeline" aria-labelledby="finding-timeline-title">
+        <div class="finding-stepper-heading">
+            <h2 id="finding-timeline-title">Alur tindak lanjut</h2>
+            <p role="status" :data-revision="current.revision">{{ current.label }}</p>
+        </div>
+        <ol class="finding-stepper">
             <li
-                v-for="entry in events"
-                :key="entry.key"
-                class="finding-timeline-event"
-                :data-current="entry.current"
+                v-for="(step, index) in steps"
+                :key="step.id"
+                :data-state="stepState(index)"
             >
-                <span class="finding-timeline-node"
-                    ><component :is="entry.icon" :size="16" aria-hidden="true"
-                /></span>
-                <article class="finding-timeline-card">
-                    <h3 class="finding-timeline-title">
-                        {{
-                            entry.kind === 'versions' &&
-                            Number(entry.event.version) > 1
-                                ? 'Substansi temuan dikoreksi'
-                                : entry.title
-                        }}
-                    </h3>
-                    <p class="finding-timeline-actor">
-                        {{
-                            text(entry.event.actor_name) ||
-                            'Akun tidak tersedia'
-                        }}
-                    </p>
-                    <time
-                        class="sip-tuntas-muted"
-                        :datetime="entry.timestamp || undefined"
-                        >{{ dateTime(entry.timestamp) }}</time
-                    >
-                    <span
-                        v-if="statuses(entry.event).length"
-                        class="sip-tuntas-actions"
-                        ><StatusBadge
-                            v-for="status in statuses(entry.event)"
-                            :key="status"
-                            :status="status"
-                    /></span>
-                    <span v-if="entry.current" class="finding-timeline-current"
-                        >Masih berlaku</span
-                    >
-                </article>
+                <button
+                    type="button"
+                    class="finding-stepper-button"
+                    :aria-current="step.id === current.step ? 'step' : undefined"
+                    :aria-pressed="step.id === selected"
+                    aria-controls="finding-step-detail"
+                    @click="selected = step.id"
+                >
+                    <span class="finding-stepper-icon" aria-hidden="true">
+                        <Check v-if="stepState(index) === 'done' || stepState(index) === 'complete'" :size="17" />
+                        <component :is="step.icon" v-else :size="17" />
+                    </span>
+                    <span class="finding-stepper-label">
+                        <strong>{{ step.label }}</strong>
+                        <small>{{ stateLabels[stepState(index)] }}</small>
+                    </span>
+                </button>
             </li>
         </ol>
-        <p v-else class="report-empty">
-            Belum ada peristiwa yang dapat ditampilkan dalam cakupan akses Anda.
-        </p>
+        <div id="finding-step-detail" class="finding-step-detail" aria-labelledby="finding-step-detail-title">
+            <Transition name="finding-step-detail" mode="out-in">
+                <div :key="selected">
+                    <h3 id="finding-step-detail-title">{{ selectedStep.label }}</h3>
+                    <ul v-if="selectedEvents.length">
+                        <li v-for="entry in selectedEvents" :key="entry.key">
+                            <strong>{{
+                                entry.kind === 'versions' && Number(entry.event.version) > 1
+                                    ? 'Substansi temuan dikoreksi' : entry.title
+                            }}</strong>
+                            <span class="sip-tuntas-muted">{{ text(entry.event.actor_name) || 'Akun tidak tersedia' }}</span>
+                            <time v-if="entry.timestamp" class="sip-tuntas-muted" :datetime="entry.timestamp">{{ dateTime(entry.timestamp) }}</time>
+                            <StatusBadge v-for="status in entry.statuses" :key="status" :status="status" />
+                            <span v-if="entry.current" class="finding-step-event-current">Masih berlaku</span>
+                        </li>
+                    </ul>
+                    <p v-else class="sip-tuntas-muted">{{
+                        selected === current.step
+                            ? current.label
+                            : historicallyComplete && selected !== 'recorded'
+                              ? 'Tahap ini dilewati karena temuan selesai berdasarkan data historis.'
+                              : 'Belum ada aktivitas yang dapat ditampilkan pada tahap ini.'
+                    }}</p>
+                </div>
+            </Transition>
+        </div>
     </section>
 </template>
