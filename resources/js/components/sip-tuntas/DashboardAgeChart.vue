@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDashboardMotion } from '@/directives/dashboardMotion';
 import { computed } from 'vue';
 
 const props = defineProps<{
@@ -18,7 +19,7 @@ const maximum = computed(() =>
     <div class="age-chart">
         <div class="age-summary">
             <span>Total Saran Belum Selesai</span>
-            <strong>{{ number.format(total) }}</strong>
+            <strong v-dashboard-motion="total">{{ number.format(total) }}</strong>
         </div>
 
         <ul
@@ -35,7 +36,7 @@ const maximum = computed(() =>
                             class="age-measure"
                             :style="{ blockSize: `${(bucket.value / maximum) * 100}%` }"
                         >
-                            <span class="age-bar" aria-hidden="true"></span>
+                            <span v-if="bucket.value" v-dashboard-motion:vertical="bucket.value / maximum" class="age-bar" aria-hidden="true"></span>
                             <strong class="age-value">{{ number.format(bucket.value) }}</strong>
                         </div>
                     </div>

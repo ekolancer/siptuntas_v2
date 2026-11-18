@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDashboardMotion } from '@/directives/dashboardMotion';
 import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { ChevronRight } from '@lucide/vue';
@@ -92,7 +93,7 @@ const ring = computed(() =>
                             @click="active = active === stage ? null : stage"
                         >
                             <span>{{ label }}</span>
-                            <strong>{{
+                            <strong v-dashboard-motion="queues[stage]">{{
                                 number.format(queues[stage] ?? 0)
                             }}</strong>
                             <ChevronRight :size="16" aria-hidden="true" />
@@ -104,6 +105,7 @@ const ring = computed(() =>
                 <h2 class="dashboard-widget-title">Distribusi Saran Per Status</h2>
                 <div class="pic-status">
                     <div
+                        v-dashboard-motion:ring="ring"
                         class="pic-ring"
                         :style="{ background: ring }"
                         aria-hidden="true"
@@ -123,6 +125,7 @@ const ring = computed(() =>
                         >
                     </div>
                     <dl
+                        v-dashboard-motion="counts.join(',')"
                         class="pic-legend"
                         :aria-label="`Total ${number.format(total)} saran`"
                     >
@@ -169,7 +172,7 @@ const ring = computed(() =>
                             <th scope="col" class="pic-table-centered">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody v-dashboard-motion="shown">
                         <tr v-for="item in shown" :key="item.recommendation_id">
                             <th scope="row">
                                 {{ item.report_number || 'Belum bernomor' }}
@@ -241,6 +244,18 @@ h2 {
     border-radius: 0.5rem;
     text-align: start;
     cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+.pic-queues button svg {
+    transition: rotate 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pic-queues button[aria-pressed='true'] svg {
+    rotate: 90deg;
+}
+@media (prefers-reduced-motion: reduce) {
+    .pic-queues button svg {
+        transition: none;
+    }
 }
 .pic-queues button:hover,
 .pic-queues button[aria-pressed='true'] {

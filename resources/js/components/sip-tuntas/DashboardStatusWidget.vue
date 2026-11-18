@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDashboardMotion } from '@/directives/dashboardMotion';
 import { computed, ref } from 'vue';
 import DashboardChart from './DashboardChart.vue';
 import { money } from '@/composables/useAccess';
@@ -48,7 +49,7 @@ const compactMoney = (value: number) =>
                     :active-index="active"
                 />
                 <div v-else class="status-ring-empty" aria-hidden="true"></div>
-                <div class="status-center" aria-hidden="true">
+                <div v-dashboard-motion="total" class="status-center" aria-hidden="true">
                     <strong>{{
                         mode === 'amount' ? compactMoney(total) : total
                     }}</strong

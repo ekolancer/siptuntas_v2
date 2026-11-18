@@ -67,7 +67,10 @@ function render() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            animation: motion?.matches ? false : { duration: 650 },
+            animation: motion?.matches ? false : { duration: 420, easing: 'easeOutQuart' },
+            transitions: {
+                active: { animation: { duration: motion?.matches ? 0 : 160 } },
+            },
             ...(props.kind === 'doughnut'
                 ? { cutout: '78%' }
                 : {
@@ -124,6 +127,9 @@ function render() {
         },
     });
     probe.remove();
+    if (props.activeIndex != null) {
+        chart.setActiveElements([{ datasetIndex: 0, index: props.activeIndex }]);
+    }
 }
 onMounted(() => {
     motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -135,7 +141,16 @@ onMounted(() => {
     });
     render();
 });
-watch(() => [props.values, props.labels], render, { deep: true });
+watch(
+    () => JSON.stringify([props.values, props.labels]),
+    () => {
+        if (!chart) return;
+
+        chart.data.labels = [...props.labels];
+        chart.data.datasets[0].data = [...props.values];
+        chart.update(motion?.matches ? 'none' : 'default');
+    },
+);
 watch(
     () => props.activeIndex,
     (index) => {

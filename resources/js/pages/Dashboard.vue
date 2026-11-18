@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { vDashboardMotion } from '@/directives/dashboardMotion';
 import { computed, ref, watch } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
@@ -10,7 +11,7 @@ import DashboardQueueChart from '@/components/sip-tuntas/DashboardQueueChart.vue
 import DashboardAgeChart from '@/components/sip-tuntas/DashboardAgeChart.vue';
 import DashboardEselonOverview from '@/components/sip-tuntas/DashboardEselonOverview.vue';
 import DashboardUnitChart from '@/components/sip-tuntas/DashboardUnitChart.vue';
-import { money, useAccess } from '@/composables/useAccess';
+import { money } from '@/composables/useAccess';
 
 type Status = 'SS' | 'BSS' | 'BTL';
 type Recap = {
@@ -34,21 +35,20 @@ const props = withDefaults(
             sources: string[];
             units: { id: number; name: string }[];
         };
-        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: { name: string; range: string; value: number }[]; sla?: Record<string, number>; slaAlerts?: { finding_id: number; recommendation_id: number; sla_days_remaining: number; sla_days_overdue: number; sla_status: string }[] } | null;
+        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: { name: string; range: string; value: number }[]; sla?: Record<string, number> } | null;
         unitAnalytics?: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[] | null;
         unitAgeBuckets?: { name: string; range: string; value: number }[] | null;
         slaSettings?: Record<string, string | number> | null;
-        slaAlerts?: { finding_id: number; recommendation_id: number; sla_days_remaining: number; sla_days_overdue: number; sla_status: string }[] | null;
         picAnalytics?: { unit: string | null; queues: Record<string, number>; sla?: Record<string, number>; items: { finding_id: number; recommendation_id: number; report_number: string | null; source: string; stage: string; group: string; sla_days?: number; days_remaining?: number; sla_status?: string }[] } | null;
     }>(),
     { accessPending: false },
 );
-const { can } = useAccess();
-const selection = ref({ year: '', source: '', unit: '', ...props.filters });
+const emptyFilters = { year: '', source: '', unit: '' };
+const selection = ref({ ...emptyFilters, ...props.filters });
 watch(
     () => props.filters,
     (value) => {
-        selection.value = { year: '', source: '', unit: '', ...value };
+        selection.value = { ...emptyFilters, ...value };
     },
 );
 const busy = ref(false);
@@ -78,16 +78,21 @@ const percentage = (count: number) =>
 const isEselon1 = computed(() => props.scope === 'audited_eselon1');
 const isEselon2 = computed(() => props.scope === 'audited_eselon2');
 const isAuditedUnit = computed(() => isEselon1.value || isEselon2.value);
-function selectUnit(id: number) {
-    const unit = id || props.eselon1Unit?.id;
-    if (!unit) return;
+const hasFilters = computed(() => Object.values(selection.value).some(Boolean));
+const allOption = 'all';
 
-    selection.value = { year: '', source: '', ...props.filters, unit: String(unit) };
+function changeFilter(field: keyof typeof emptyFilters, value: string) {
+    selection.value[field] = value === allOption ? '' : value;
     apply();
 }
-function apply(reset = false) {
+
+function resetFilters() {
+    selection.value = { ...emptyFilters };
+    apply();
+}
+
+function apply() {
     filterError.value = '';
-    if (reset) selection.value = { year: '', source: '', unit: '' };
     router.get('/dasbor', isEselon2.value ? { ...selection.value, unit: '' } : selection.value, {
         preserveState: true,
         preserveScroll: true,
@@ -98,6 +103,7 @@ function apply(reset = false) {
             busy.value = false;
         },
         onError: () => {
+            selection.value = { ...emptyFilters, ...props.filters };
             filterError.value =
                 'Filter tidak dapat diterapkan. Periksa pilihan Anda lalu coba kembali.';
         },
@@ -106,10 +112,6 @@ function apply(reset = false) {
 </script>
 
 <style scoped>
-.dashboard-sla-alerts { margin-top: 0.875rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--card); }
-.dashboard-sla-alerts h2 { margin-bottom: 0.5rem; font-size: 1rem; font-weight: 650; }
-.dashboard-sla-alerts ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem 1rem; }
-.dashboard-sla-alerts li { display: flex; justify-content: space-between; gap: 0.75rem; }
 </style>
 
 <template>
@@ -118,14 +120,6 @@ function apply(reset = false) {
         :description="isEselon1 ? `Ringkasan hasil pemeriksaan dan tindak lanjut untuk ${eselon1Unit?.name ?? 'unit Anda'}.` : isEselon2 ? `Pemantauan tindak lanjut hasil pemeriksaan untuk ${picAnalytics?.unit ?? 'unit Anda'}.` : 'Ringkasan hasil pemeriksaan, rekomendasi, dan progres tindak lanjut.'"
         hide-context
     >
-        <template #actions>
-            <ActionButton
-                v-if="can('reports.view')"
-                as-child
-                variant="secondary"
-                ><Link href="/laporan">Daftar laporan</Link></ActionButton
-            >
-        </template>
         <section v-if="accessPending" class="dashboard-panel dashboard-empty">
             <h2>Penugasan akses belum tersedia</h2>
             <p>
@@ -134,94 +128,90 @@ function apply(reset = false) {
             </p>
         </section>
         <template v-else-if="analytics && filterOptions">
-            <form
+            <div
                 class="dashboard-filters dashboard-panel"
                 :class="{ 'dashboard-eselon-filters': isAuditedUnit, 'dashboard-pic-filters': isEselon2 }"
-                @submit.prevent="apply()"
+                role="group"
+                aria-label="Filter dashboard"
                 :aria-busy="busy"
             >
-                <div>
-                    <label for="dashboard-year">Tahun audit</label
-                    ><FormSelect id="dashboard-year" v-model="selection.year"
-                        ><option value="">Semua tahun</option>
-                        <option
-                            v-for="year in filterOptions.years"
-                            :key="year"
-                            :value="String(year)"
-                        >
+                <div class="dashboard-filter-field">
+                    <label for="dashboard-year">Tahun audit</label>
+                    <FormSelect
+                        id="dashboard-year"
+                        :model-value="selection.year || allOption"
+                        :disabled="busy"
+                        @update:model-value="changeFilter('year', $event)"
+                    >
+                        <option :value="allOption">Semua tahun</option>
+                        <option v-for="year in filterOptions.years" :key="year" :value="String(year)">
                             {{ year }}
-                        </option></FormSelect
-                    >
+                        </option>
+                    </FormSelect>
                 </div>
-                <div>
-                    <label for="dashboard-source">Sumber</label
-                    ><FormSelect
+                <div class="dashboard-filter-field">
+                    <label for="dashboard-source">Sumber</label>
+                    <FormSelect
                         id="dashboard-source"
-                        v-model="selection.source"
-                        ><option value="">Semua sumber</option>
-                        <option
-                            v-for="source in filterOptions.sources"
-                            :key="source"
-                            :value="source"
-                        >
+                        :model-value="selection.source || allOption"
+                        :disabled="busy"
+                        @update:model-value="changeFilter('source', $event)"
+                    >
+                        <option :value="allOption">Semua sumber</option>
+                        <option v-for="source in filterOptions.sources" :key="source" :value="source">
                             {{ source }}
-                        </option></FormSelect
-                    >
+                        </option>
+                    </FormSelect>
                 </div>
-                <div v-if="!isEselon2">
-                    <label for="dashboard-unit">Unit diperiksa</label
-                    ><FormSelect id="dashboard-unit" v-model="selection.unit"
-                        ><option value="">Semua unit dalam cakupan</option>
-                        <option
-                            v-for="unit in filterOptions.units"
-                            :key="unit.id"
-                            :value="String(unit.id)"
-                        >
-                            {{ isEselon1 && unit.id === eselon1Unit?.id ? 'Langsung pada Eselon 1' : unit.name }}
-                        </option></FormSelect
-                    >
-                </div>
-                <div class="dashboard-filter-actions">
-                    <ActionButton
-                        type="submit"
-                        variant="primary"
+                <div v-if="!isEselon2" class="dashboard-filter-field dashboard-filter-unit">
+                    <label for="dashboard-unit">Unit Eselon 1</label>
+                    <FormSelect
+                        id="dashboard-unit"
+                        :model-value="filterOptions.units.some((unit) => String(unit.id) === selection.unit) ? selection.unit : allOption"
                         :disabled="busy"
-                        >{{ busy ? 'Memuat…' : 'Terapkan' }}</ActionButton
-                    ><ActionButton
-                        type="button"
-                        variant="secondary"
-                        :disabled="busy"
-                        @click="apply(true)"
-                        >Reset</ActionButton
+                        @update:model-value="changeFilter('unit', $event)"
                     >
+                        <option :value="allOption">Semua unit dalam cakupan</option>
+                        <option v-for="unit in filterOptions.units" :key="unit.id" :value="String(unit.id)">
+                            {{ unit.name }}
+                        </option>
+                    </FormSelect>
                 </div>
-            </form>
+                <ActionButton
+                    class="dashboard-filter-reset"
+                    type="button"
+                    variant="secondary"
+                    :disabled="busy || !hasFilters"
+                    @click="resetFilters"
+                >
+                    Reset filter
+                </ActionButton>
+            </div>
+            <p class="sr-only" role="status">{{ busy ? 'Memperbarui dashboard…' : '' }}</p>
             <p v-if="filterError" class="sip-tuntas-notice danger" role="alert">
                 {{ filterError }}
-            </p>
-            <p v-if="!isEselon1 || busy" class="dashboard-scope" role="status">
             </p>
             <dl class="dashboard-summary" :class="{ 'dashboard-summary-unit': isAuditedUnit }" aria-label="Ringkasan sesuai filter">
                 <div>
                     <dt>Total Temuan</dt>
-                    <dd>{{ analytics.totals.findings }}</dd>
+                    <dd v-dashboard-motion="analytics.totals.findings">{{ analytics.totals.findings }}</dd>
                     <small>Dalam cakupan terpilih</small>
                 </div>
                 <div>
                     <dt>Total Saran</dt>
-                    <dd>{{ total }}</dd>
+                    <dd v-dashboard-motion="total">{{ total }}</dd>
                     <small>Keuangan dan nonkeuangan</small>
                 </div>
                 <div v-if="!isAuditedUnit">
                     <dt>Total Nilai Acuan Saran</dt>
-                    <dd class="dashboard-summary-money">
+                    <dd v-dashboard-motion="analytics.totals.amount" class="dashboard-summary-money">
                         {{ money(analytics.totals.amount) }}
                     </dd>
                     <small>Nilai acuan berlaku</small>
                 </div>
                 <div class="dashboard-summary-completed">
                     <dt>Persentase Saran Berstatus SS</dt>
-                    <dd>
+                    <dd v-dashboard-motion="percentage(analytics.totals.statuses.SS.count)">
                         {{ percentage(analytics.totals.statuses.SS.count)
                         }}<span>%</span>
                     </dd>
@@ -232,11 +222,11 @@ function apply(reset = false) {
                 </div>
                 <div v-if="isEselon2">
                     <dt>Total Nilai Acuan Saran</dt>
-                    <dd class="dashboard-summary-money">{{ money(analytics.totals.amount) }}</dd>
+                    <dd v-dashboard-motion="analytics.totals.amount" class="dashboard-summary-money">{{ money(analytics.totals.amount) }}</dd>
                 </div>
                 <div v-if="isEselon1">
                     <dt>Saran Belum Selesai</dt>
-                    <dd>{{ total - analytics.totals.statuses.SS.count }}</dd>
+                    <dd v-dashboard-motion="total - analytics.totals.statuses.SS.count">{{ total - analytics.totals.statuses.SS.count }}</dd>
                     <small>Jumlah saran yang belum selesai</small>
                 </div>
             </dl>
@@ -249,7 +239,6 @@ function apply(reset = false) {
                 :busy="busy"
                 :selected-unit="filters?.unit ?? ''"
                 :parent-id="eselon1Unit?.id"
-                @select-unit="selectUnit"
             />
             <div v-if="scope === 'global'" class="dashboard-charts" :aria-busy="busy">
                 <DashboardStatusWidget
@@ -271,15 +260,6 @@ function apply(reset = false) {
                 :counts="statuses.map((status) => analytics!.totals.statuses[status].count)"
                 :aria-busy="busy"
             />
-            <section v-if="isEselon1 && slaAlerts?.length" class="dashboard-sla-alerts" aria-label="Saran Kritis Dan Lewat Tenggat">
-                <h2>Saran Kritis Dan Lewat Tenggat</h2>
-                <ul>
-                    <li v-for="item in slaAlerts" :key="item.recommendation_id">
-                        <Link :href="`/temuan/${item.finding_id}`">S-{{ String(item.recommendation_id).padStart(3, '0') }}</Link>
-                        <span>{{ item.sla_status }} · {{ item.sla_days_overdue > 0 ? `Terlambat ${item.sla_days_overdue} hari` : item.sla_days_remaining === 0 ? 'Tenggat hari ini' : `Sisa ${item.sla_days_remaining} hari` }}</span>
-                    </li>
-                </ul>
-            </section>
             <section v-if="scope === 'global' && globalAnalytics" class="dashboard-global-overview">
                 <div class="dashboard-global-grid">
                     <section class="dashboard-chart-panel dashboard-queue-panel">
@@ -298,10 +278,6 @@ function apply(reset = false) {
                         <DashboardUnitChart :rows="sortedGlobalUnits" :labels="labels" :filters="filters" />
                     </section>
                 </div>
-                <section v-if="globalAnalytics.slaAlerts?.length" class="dashboard-sla-alerts" aria-label="Saran Kritis Dan Lewat Tenggat">
-                    <h2>Saran Kritis Dan Lewat Tenggat</h2>
-                    <ul><li v-for="item in globalAnalytics.slaAlerts" :key="item.recommendation_id"><Link :href="`/temuan/${item.finding_id}`">S-{{ String(item.recommendation_id).padStart(3, '0') }}</Link><span>{{ item.sla_status }} · {{ item.sla_days_overdue > 0 ? `Terlambat ${item.sla_days_overdue} hari` : item.sla_days_remaining === 0 ? 'Tenggat hari ini' : `Sisa ${item.sla_days_remaining} hari` }}</span></li></ul>
-                </section>
             </section>
             <section v-if="!isAuditedUnit" class="dashboard-panel dashboard-recap">
                 <header>
@@ -353,7 +329,7 @@ function apply(reset = false) {
                                 >
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody v-dashboard-motion="analytics.rows">
                             <tr
                                 v-for="(row, index) in analytics.rows"
                                 :key="row.year ?? 'unknown'"
@@ -389,7 +365,7 @@ function apply(reset = false) {
                                 </td>
                             </tr>
                         </tbody>
-                        <tfoot>
+                        <tfoot v-dashboard-motion="analytics.totals">
                             <tr>
                                 <th colspan="2" scope="row">Jumlah</th>
                                 <td class="dashboard-table-center">{{ analytics.totals.findings }}</td>
@@ -446,46 +422,42 @@ function apply(reset = false) {
 }
 .dashboard-filters {
     display: grid;
-    grid-template-columns:
-        minmax(13rem, 1fr) minmax(13rem, 1fr) minmax(16rem, 1.5fr)
-        auto;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.625rem 0.875rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) auto;
+    align-items: end;
+    gap: 0.75rem;
+    padding: 0.875rem;
+    margin-bottom: 1rem;
 }
-.dashboard-filters > div:not(.dashboard-filter-actions) {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
+.dashboard-filter-field {
+    display: grid;
+    gap: 0.375rem;
     min-width: 0;
 }
 .dashboard-filters label {
-    flex-shrink: 0;
     font-size: 0.75rem;
-    color: var(--muted-foreground);
+    font-weight: 600;
+    color: var(--foreground);
 }
 .dashboard-filters :deep([role='combobox']) {
     width: 100%;
     min-width: 0;
     min-height: var(--layout-control-height);
-    border-color: transparent;
+    border-color: var(--border);
     background: var(--background);
     box-shadow: none;
     font-size: 0.8125rem;
 }
-.dashboard-filter-actions {
-    display: flex;
-    gap: 0.5rem;
+.dashboard-filters :deep([role='combobox']:not(:disabled):hover),
+.dashboard-filters :deep([role='combobox'][data-state='open']) {
+    border-color: var(--primary);
 }
-.dashboard-filter-actions :deep(button) {
+.dashboard-filters :deep([role='combobox']:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+.dashboard-filter-reset {
     min-height: var(--layout-control-height);
-    padding-inline: 0.75rem;
-    font-size: 0.8125rem;
-}
-.dashboard-scope {
-    font-size: 0.75rem;
-    color: var(--muted-foreground);
-    margin: 0.625rem 0 1.25rem;
+    white-space: nowrap;
 }
 .dashboard-summary {
     display: grid;
@@ -606,11 +578,7 @@ function apply(reset = false) {
     margin-top: 0.25rem;
     font-size: 1rem;
 }
-.dashboard-eselon-filters { margin-bottom: 1rem; }
-.dashboard-pic-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
-@media (max-width: 42rem) {
-    .dashboard-pic-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.dashboard-pic-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
 .dashboard-panel header {
     display: flex;
     justify-content: space-between;
@@ -708,19 +676,6 @@ tfoot th {
     color: var(--muted-foreground);
 }
 @media (max-width: 75rem) {
-    .dashboard-filters {
-        grid-template-columns: 1fr 1fr;
-    }
-    .dashboard-filters > div:not(.dashboard-filter-actions) {
-        display: block;
-    }
-    .dashboard-filters label {
-        display: block;
-        margin-bottom: 0.375rem;
-    }
-    .dashboard-filter-actions {
-        align-self: end;
-    }
     .dashboard-charts {
         grid-template-columns: 1fr;
     }
@@ -730,17 +685,14 @@ tfoot th {
         padding: 1rem;
     }
     .dashboard-filters {
-        grid-template-columns: 1fr 1fr;
-        gap: 0.75rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .dashboard-filters > div:nth-child(3) {
+    .dashboard-filter-unit,
+    .dashboard-filter-reset {
         grid-column: 1 / -1;
     }
-    .dashboard-filter-actions {
-        grid-column: 1 / -1;
-    }
-    .dashboard-filter-actions > * {
-        flex: 1;
+    .dashboard-filter-reset {
+        justify-self: end;
     }
     .dashboard-summary,
     .dashboard-summary-unit {

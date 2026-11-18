@@ -123,8 +123,16 @@ class DashboardAnalyticsTest extends TestCase
     {
         $report = $this->createReport();
         $other = $this->createReport();
+        $parent = DB::table('organizational_units')->insertGetId([
+            'code' => 'U-P', 'name' => 'Unit Induk', 'organization_level' => 'eselon1',
+            'classification' => 'general', 'is_active' => true,
+        ]);
+        DB::table('organizational_units')->where('id', $this->unit)->update(['parent_id' => $parent]);
         DB::table('findings')->where('audit_report_id', $other->id)->update(['audited_unit_id' => $this->otherUnit]);
         DB::table('audit_reports')->where('id', $other->id)->update(['audit_year' => 2024, 'source' => 'APIP']);
+        $this->get('/dasbor?unit='.$parent)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('analytics.totals.findings', 1)
+            ->where('filterOptions.units', [['id' => $parent, 'name' => 'Unit Induk']]));
         DB::table('user_access_assignments')->where('user_id', $this->actor->id)
             ->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->unit]);
         $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page

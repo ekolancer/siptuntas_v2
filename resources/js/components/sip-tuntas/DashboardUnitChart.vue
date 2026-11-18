@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDashboardMotion } from '@/directives/dashboardMotion';
 const statuses = ['SS', 'BSS', 'BTL'] as const;
 defineProps<{
     rows: {
@@ -32,7 +33,7 @@ const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
                         >{{ number.format(row.completed_percent) }}% SS</strong
                     >
                 </div>
-                <div class="unit-stack" aria-hidden="true">
+                <div v-dashboard-motion:horizontal="statuses.map((status) => row.statuses[status].count).join(',')" class="unit-stack" aria-hidden="true">
                     <span
                         v-for="status in statuses"
                         :key="status"

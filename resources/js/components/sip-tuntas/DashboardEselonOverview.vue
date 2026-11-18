@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDashboardMotion } from '@/directives/dashboardMotion';
 import { ChevronsUpDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import DashboardAgeChart from './DashboardAgeChart.vue';
@@ -130,7 +131,7 @@ const sortedRows = computed(() => {
                             </th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody v-dashboard-motion="sortedRows">
                         <tr v-for="row in sortedRows" :key="row.unit_id">
                             <th scope="row">
                                 <span>{{ row.unit }}</span>

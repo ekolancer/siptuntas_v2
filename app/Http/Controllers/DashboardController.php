@@ -37,8 +37,9 @@ class DashboardController extends Controller
             ->when($filters['year'] ?? null, fn ($q, $year) => $q->where('ar.audit_year', $year))
             ->when($filters['source'] ?? null, fn ($q, $source) => $q->where('ar.source', $source))
             ->when($filters['unit'] ?? null, function ($q, $unit) use ($scope) {
-                if ($scope === 'global') {
-                    $unitIds = DB::table('organizational_units')->where('id', $unit)->orWhere('parent_id', $unit)->pluck('id');
+                if ($scope !== 'audited_eselon2') {
+                    $unitIds = DB::table('organizational_units')->select('id')->where('id', $unit)
+                        ->orWhere(fn ($children) => $children->where('parent_id', $unit)->where('organization_level', 'eselon2'));
                     $q->whereIn('findings.audited_unit_id', $unitIds);
                 } else {
                     $q->where('findings.audited_unit_id', $unit);
@@ -49,7 +50,7 @@ class DashboardController extends Controller
         $optionBase->when($scope === 'audited_eselon1', fn ($q) => $q->whereIn('findings.audited_unit_id', DB::table('organizational_units')
             ->select('id')->where('id', $assignment->scope_unit_id)->orWhere('parent_id', $assignment->scope_unit_id)));
         $options = (clone $optionBase)->join('organizational_units as ou', 'ou.id', '=', 'findings.audited_unit_id')
-            ->select('ar.audit_year', 'ar.source', 'ou.id as unit_id', 'ou.name as unit_name')->distinct()->get();
+            ->select('ar.audit_year', 'ar.source', 'ou.id as unit_id')->distinct()->get();
         $empty = fn () => ['findings' => 0, 'recommendations' => 0, 'amount' => '0.00',
             'statuses' => array_fill_keys(['SS', 'BSS', 'BTL'], ['count' => 0, 'amount' => '0.00'])];
         $rows = [];
@@ -60,6 +61,17 @@ class DashboardController extends Controller
         }
 
         $units = DB::table('organizational_units')->get(['id', 'name', 'parent_id', 'organization_level'])->keyBy('id');
+        $filterUnits = $options->pluck('unit_id')->unique()
+            ->map(function ($id) use ($units, $scope) {
+                $unit = $units->get($id);
+
+                return $scope === 'audited_eselon2' || $unit?->organization_level === 'eselon1'
+                    ? $unit
+                    : $units->get($unit?->parent_id);
+            })
+            ->filter(fn ($unit) => $unit && ($scope === 'audited_eselon2' || $unit->organization_level === 'eselon1'))
+            ->unique('id')->sortBy('name')->values()
+            ->map(fn ($unit) => ['id' => $unit->id, 'name' => $unit->name]);
         $scopedFindingIds = (clone $base)->select('findings.id')->pluck('findings.id');
         $latestReturns = DB::table('finding_returns')->whereIn('finding_id', $scopedFindingIds)
             ->orderByDesc('id')->get(['finding_id', 'destination', 'recommendation_ids'])
@@ -70,7 +82,6 @@ class DashboardController extends Controller
         $directEselon1Rows = [];
         $queues = ['awaiting_evidence' => 0, 'pic_revision' => 0, 'awaiting_verification' => 0, 'awaiting_validation' => 0, 'verifier_revision' => 0];
         $picItems = [];
-        $urgentItems = [];
         $picSla = array_fill_keys(['normal', 'urgent', 'critical', 'overdue', 'paused'], 0);
         $slaCounts = array_fill_keys(['normal', 'urgent', 'critical', 'overdue', 'paused'], 0);
         $slaSettings = app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
@@ -166,11 +177,6 @@ class DashboardController extends Controller
                     if ($tracksAge) {
                         $slaCounts[$sla['paused'] ? 'paused' : $ageCategory]++;
                     }
-                    if ($tracksAge && in_array($ageCategory, ['critical', 'overdue'], true)) {
-                        $urgentItems[] = ['finding_id' => $item->finding_id, 'recommendation_id' => $item->recommendation_id,
-                            'sla_days_remaining' => $sla['days_remaining'], 'sla_days_overdue' => max(0, $ageDays - (int) (($sla['thresholds'] ?? $slaSettings)['sla.critical_days'] ?? 60)),
-                            'sla_status' => ($sla['historical'] ?? false) ? 'Lewat SLA sejak cutoff' : RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['name']];
-                    }
                     if ($scope === 'audited_eselon2') {
                         $picSla[$sla['paused'] ? 'paused' : RecommendationAgeSla::classify($ageDays, $slaSettings)['key']]++;
                     }
@@ -247,10 +253,9 @@ class DashboardController extends Controller
                 'id' => $assignment->scope_unit_id,
                 'name' => $units->get($assignment->scope_unit_id)?->name,
             ] : null,
-            'globalAnalytics' => $scope === 'global' ? ['units' => $unitRows, 'queues' => $queues, 'ageBuckets' => $slaBuckets, 'sla' => $slaCounts, 'slaAlerts' => $urgentItems] : null,
+            'globalAnalytics' => $scope === 'global' ? ['units' => $unitRows, 'queues' => $queues, 'ageBuckets' => $slaBuckets, 'sla' => $slaCounts] : null,
             'unitAnalytics' => $scope === 'audited_eselon1' ? $unitRows : null,
             'unitAgeBuckets' => $scope === 'audited_eselon1' ? $slaBuckets : null,
-            'slaAlerts' => $tracksAge ? $urgentItems : null,
             'slaSettings' => $tracksAge || $scope === 'audited_eselon2' ? array_intersect_key($slaSettings, RecommendationAgeSla::DEFAULTS) : null,
             'picAnalytics' => $scope === 'audited_eselon2' ? [
                 'unit' => $units->get($assignment->scope_unit_id)?->name,
@@ -262,7 +267,7 @@ class DashboardController extends Controller
             'filterOptions' => [
                 'years' => $options->pluck('audit_year')->filter()->unique()->sortDesc()->values(),
                 'sources' => $options->pluck('source')->unique()->sort()->values(),
-                'units' => $options->unique('unit_id')->sortBy('unit_name')->map(fn ($item) => ['id' => $item->unit_id, 'name' => $item->unit_name])->values(),
+                'units' => $filterUnits,
             ],
         ]);
     }

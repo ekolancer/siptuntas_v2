@@ -9,7 +9,7 @@ import Pagination from '@/components/sip-tuntas/Pagination.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
 import HistoricalFindingImport from '@/components/sip-tuntas/HistoricalFindingImport.vue';
-import { RotateCcw } from '@lucide/vue';
+import { ClipboardPlus, CloudDownload, CloudUpload, LoaderCircle, RotateCcw } from '@lucide/vue';
 import type {
     FindingInput,
     Unit,
@@ -179,6 +179,7 @@ function resetFilters() {
     applyFilters();
 }
 watch([q, unit, status], scheduleFilters);
+const historicalImport = ref<InstanceType<typeof HistoricalFindingImport>>();
 const createDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const blankFinding = (): FindingInput => ({
     title: '',
@@ -248,7 +249,7 @@ function submit() {
             {{ exportError }}
             <button v-if="activeExportId" type="button" class="ml-2 underline" :disabled="exporting" @click="checkExistingExport">Periksa ekspor yang sama</button>
         </p>
-        <HistoricalFindingImport v-if="can('reports.historical_import')" />
+        <HistoricalFindingImport v-if="can('reports.historical_import')" ref="historicalImport" />
         <p v-if="exporting" class="sip-tuntas-muted mb-4" role="status">
             Ekspor diproses di latar belakang dan akan terunduh otomatis. Tetap
             buka halaman ini.
@@ -403,18 +404,38 @@ function submit() {
                 <div class="sip-tuntas-actions report-register-actions">
                     <button
                         v-if="can('reports.create') && can('findings.create')"
-                        class="sip-tuntas-button"
+                        type="button"
+                        class="sip-tuntas-button report-action-icon"
                         aria-haspopup="dialog"
+                        aria-label="Catat laporan"
+                        title="Catat laporan"
                         @click="createDialog?.showModal()"
                     >
-                        Catat laporan</button
-                    ><button
+                        <ClipboardPlus :size="18" aria-hidden="true" />
+                    </button>
+                    <button
                         v-if="can('reports.export')"
-                        class="sip-tuntas-button secondary"
+                        type="button"
+                        class="sip-tuntas-button secondary report-action-icon"
+                        aria-label="Ekspor CSV"
+                        title="Ekspor CSV"
                         :disabled="exporting"
+                        :aria-busy="exporting"
                         @click="queueExport"
                     >
-                        {{ exporting ? 'Menyiapkan unduhan…' : 'Ekspor CSV' }}
+                        <LoaderCircle v-if="exporting" :size="18" class="motion-safe:animate-spin" aria-hidden="true" />
+                        <CloudDownload v-else :size="18" aria-hidden="true" />
+                    </button>
+                    <button
+                        v-if="can('reports.historical_import')"
+                        type="button"
+                        class="sip-tuntas-button secondary report-action-icon report-import-trigger"
+                        aria-haspopup="dialog"
+                        aria-label="Impor data temuan"
+                        title="Impor data temuan"
+                        @click="historicalImport?.showModal()"
+                    >
+                        <CloudUpload :size="18" aria-hidden="true" />
                     </button>
                 </div>
             </div>
@@ -541,6 +562,15 @@ function submit() {
 </template>
 
 <style scoped>
+.report-register-actions .report-action-icon {
+    inline-size: var(--layout-control-height);
+    padding-inline: 0;
+}
+.report-workspace .report-register-actions .report-import-trigger:not(:disabled):hover {
+    background: var(--card);
+    border-color: var(--input);
+}
+
 .report-register-summary {
     gap: var(--layout-section-gap);
     border: 0;
