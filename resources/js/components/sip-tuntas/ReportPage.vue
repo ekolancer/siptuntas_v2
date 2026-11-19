@@ -13,6 +13,7 @@ defineProps<{
     hideContext?: boolean;
     headerSurface?: boolean;
     footerActions?: boolean;
+    hideReference?: boolean;
 }>();
 
 const loading = ref(false);
@@ -33,7 +34,7 @@ onUnmounted(() => {
                     <span aria-hidden="true">←</span> {{ backLabel }}
                 </Link>
                 <span v-else>Pengawasan dan tindak lanjut</span>
-                <span class="report-reference">{{
+                <span v-if="!hideReference" class="report-reference">{{
                     reference || 'APIP / BPK / BPKP'
                 }}</span>
             </div>

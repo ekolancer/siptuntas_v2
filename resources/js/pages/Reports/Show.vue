@@ -4,7 +4,7 @@ import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FileUpload from '@/components/sip-tuntas/FileUpload.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { Link, useForm } from '@inertiajs/vue3';
-import { ClipboardPen, ListPlus, LockKeyhole, X } from '@lucide/vue';
+import { ClipboardPen, ListPlus, LockKeyhole, LockKeyholeOpen, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
@@ -13,7 +13,7 @@ import type {
     FindingInput,
     Unit,
 } from '@/components/sip-tuntas/FindingFields.vue';
-import { useAccess, money, dateTime } from '@/composables/useAccess';
+import { useAccess, money } from '@/composables/useAccess';
 type Finding = {
     public_id: string;
     audited_unit_id: number;
@@ -34,6 +34,7 @@ type Event = {
     reason: string;
     created_at: string;
     actor_id?: number;
+    actor_name?: string | null;
 };
 const props = defineProps<{
     financialSummary?: {
@@ -51,7 +52,6 @@ const props = defineProps<{
         issuer?: string;
         lifecycle_status: string;
         historical_import: { cutoff_date: string; imported_at: string; source_report_id: string; source_metadata: { source_report_id: string; note: string }[] } | null;
-        sla_days?: number | null;
         lock_version: number;
         findings: Finding[];
         lifecycle_events?: Event[];
@@ -73,6 +73,28 @@ const props = defineProps<{
     units: Unit[];
 }>();
 const { can } = useAccess();
+const dateFormatter = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+});
+const timeFormatter = new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Asia/Jakarta',
+});
+function reportDate(value: string, withTime = false) {
+    // Database timestamps without an offset are stored in UTC.
+    const normalized = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(value)
+        ? value.replace(' ', 'T') + 'Z'
+        : value;
+    const date = new Date(normalized);
+    if (Number.isNaN(date.getTime())) return 'Belum tersedia';
+    const formatted = dateFormatter.format(date);
+    return withTime ? `${formatted} · ${timeFormatter.format(date).replace(':', '.')} WIB` : formatted;
+}
 const historicalNote = computed(() => {
     const historical = props.report.historical_import;
     return historical?.source_metadata.find(
@@ -145,14 +167,10 @@ function submitAction() {
         :title="report.title"
         header-surface
         footer-actions
-        :reference="
-            report.source +
-            ' / ' +
-            (report.report_number || 'Nomor belum dicatat')
-        "
+        hide-reference
         back-href="/laporan"
         back-label="Register laporan"
-        :description="`${report.source} · ${report.report_number || 'Nomor belum dicatat'} · ${report.report_date.slice(0, 10)}`"
+        :description="`${report.source} · ${report.report_number || 'Nomor belum dicatat'} · ${reportDate(report.report_date)}`"
         :errors="{
             ...finding.errors,
             ...lifecycle.errors,
@@ -243,7 +261,7 @@ function submitAction() {
                         >{{ letter.original_name }}</a
                     >
                     <p class="sip-tuntas-muted">
-                        {{ dateTime(letter.uploaded_at) }} ·
+                        {{ reportDate(letter.uploaded_at, true) }} ·
                         {{
                             letter.is_current
                                 ? 'Berlaku'
@@ -308,7 +326,7 @@ function submitAction() {
             <div class="report-panel-heading">
                 <div>
                     <h2 id="report-financial-title">
-                        Rekap keuangan dalam cakupan Anda
+                        Ringkasan Keuangan dalam Cakupan Tugas
                     </h2>
                 </div>
             </div>
@@ -342,7 +360,7 @@ function submitAction() {
         >
             <div class="report-panel-heading">
                 <div>
-                    <h2 id="report-identity-title">Identitas pemeriksaan</h2>
+                    <h2 id="report-identity-title">Informasi Pemeriksaan</h2>
                 </div>
                 <StatusBadge
                     :status="report.lifecycle_status"
@@ -370,24 +388,24 @@ function submitAction() {
                     </dd>
                 </div>
                 <div>
-                    <dt>Nomor laporan</dt>
+                    <dt>Nomor Laporan</dt>
                     <dd>
                         {{ report.report_number || 'Belum dicatat' }}
                     </dd>
                 </div>
                 <div>
-                    <dt>Tanggal laporan</dt>
-                    <dd>{{ report.report_date.slice(0, 10) }}</dd>
+                    <dt>Tanggal Laporan</dt>
+                    <dd><time :datetime="report.report_date">{{ reportDate(report.report_date) }}</time></dd>
                 </div>
                 <div>
                     <dt>Penerbit</dt>
                     <dd>{{ report.issuer || 'Belum dicatat' }}</dd>
                 </div>
                 <div v-if="report.historical_import">
-                    <dt>Tgl CutOff</dt>
+                    <dt>Tanggal CutOff</dt>
                     <dd>
                         <time class="report-source-mark" :datetime="report.historical_import.cutoff_date">
-                            {{ report.historical_import.cutoff_date }}
+                            {{ reportDate(report.historical_import.cutoff_date) }}
                         </time>
                     </dd>
                 </div>
@@ -596,34 +614,41 @@ function submitAction() {
             </div>
         </section>
         <section
-            v-if="covers_report && report.sla_days !== null && report.sla_days !== undefined"
-            class="sip-tuntas-section"
-        >
-            <h2>Durasi SLA laporan</h2>
-            <p>Laporan telah berjalan selama <strong>{{ report.sla_days }} hari</strong>, dihitung dari tanggal dibuat. Waktu berhenti selama laporan ditutup.</p>
-        </section>
-        <section
             v-if="report.lifecycle_events?.length"
-            class="sip-tuntas-section"
+            class="sip-tuntas-section report-lifecycle"
+            aria-labelledby="report-lifecycle-title"
         >
-            <h2>Riwayat penutupan laporan</h2>
-            <ol>
+            <div class="report-lifecycle-heading">
+                <h2 id="report-lifecycle-title">Riwayat penutupan laporan</h2>
+                <span class="sip-tuntas-muted">Terbaru di atas</span>
+            </div>
+            <ol aria-label="Riwayat perubahan status laporan, dari terbaru">
                 <li
                     v-for="event in report.lifecycle_events"
                     :key="event.id"
-                    class="sip-tuntas-item"
+                    class="report-lifecycle-event"
                 >
-                    <strong>{{
-                        event.action === 'closed'
-                            ? 'Ditutup'
-                            : event.action === 'reopened'
-                              ? 'Dibuka kembali'
-                              : event.action
-                    }}</strong>
-                    <p class="sip-tuntas-muted">
-                        {{ dateTime(event.created_at) }}
-                    </p>
-                    <p class="mt-1">{{ event.reason }}</p>
+                    <span class="report-lifecycle-marker" :data-action="event.action" aria-hidden="true">
+                        <LockKeyhole v-if="event.action === 'closed'" :size="16" />
+                        <LockKeyholeOpen v-else :size="16" />
+                    </span>
+                    <div class="report-lifecycle-content">
+                        <div class="report-lifecycle-event-heading">
+                            <h3>{{
+                                event.action === 'closed'
+                                    ? 'Laporan ditutup'
+                                    : event.action === 'reopened'
+                                      ? 'Laporan dibuka kembali'
+                                      : event.action
+                            }}</h3>
+                            <time :datetime="event.created_at">{{ reportDate(event.created_at, true) }}</time>
+                        </div>
+                        <p class="report-lifecycle-actor">Oleh {{ event.actor_name || 'Akun tidak tersedia' }}</p>
+                        <dl class="report-lifecycle-reason">
+                            <dt>Alasan {{ event.action === 'closed' ? 'penutupan' : 'pembukaan kembali' }}</dt>
+                            <dd>{{ event.reason || 'Alasan tidak tersedia.' }}</dd>
+                        </dl>
+                    </div>
                 </li>
             </ol>
         </section>
@@ -717,6 +742,85 @@ function submitAction() {
     justify-content: space-between;
     gap: 0.75rem;
     margin-bottom: 1rem;
+}
+.report-lifecycle-heading,
+.report-lifecycle-event-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+.report-lifecycle-heading {
+    margin-bottom: 0.75rem;
+}
+.report-lifecycle-heading h2 {
+    margin-bottom: 0;
+}
+.report-lifecycle-heading > span,
+.report-lifecycle-event-heading time,
+.report-lifecycle-actor {
+    font-size: var(--type-caption);
+    color: var(--muted-foreground);
+}
+.report-lifecycle-event {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+}
+.report-lifecycle-event:last-child {
+    padding-bottom: 0;
+}
+.report-lifecycle-event:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: calc(1rem - 0.5px);
+    inset-block: 2rem 0;
+    width: 1px;
+    background: var(--border);
+}
+.report-lifecycle-marker {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--border-accent);
+    border-radius: 50%;
+    background: var(--surface-selected);
+    color: var(--link);
+}
+.report-lifecycle-marker[data-action='closed'] {
+    border-color: var(--success-border);
+    background: var(--success-surface);
+    color: var(--success-foreground);
+}
+.report-lifecycle-content {
+    min-width: 0;
+    padding-top: 0.25rem;
+}
+.report-lifecycle-event-heading h3 {
+    margin: 0;
+    font-size: var(--type-body);
+}
+.report-lifecycle-event-heading time {
+    font-variant-numeric: tabular-nums;
+}
+.report-lifecycle-reason {
+    margin-top: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    background: var(--surface-subtle);
+    border-radius: var(--layout-control-radius);
+}
+.report-lifecycle-reason dt {
+    margin-bottom: 0.25rem;
+    color: var(--muted-foreground);
+    font-size: var(--type-caption);
+}
+.report-lifecycle-reason dd {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 .report-panel-heading h2 {
     margin-bottom: 0.375rem;

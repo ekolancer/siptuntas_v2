@@ -54,7 +54,7 @@ class ReportWorkspaceTest extends TestCase
     {
         for ($i = 0; $i < 22; $i++) {
             app(FindingWorkflow::class)->createReport($this->actor, [
-                'source' => $i === 21 ? 'BPK' : 'APIP', 'report_date' => '2026-11-02', 'title' => 'Laporan '.$i,
+                'source' => $i === 21 ? 'BPK' : 'APIP', 'report_date' => '2026-11-02', 'audit_year' => now()->year, 'title' => 'Laporan '.$i,
                 'findings' => [['title' => 'Temuan', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
                     'recommendations' => [['content' => 'Saran pertama', 'kind' => 'nonfinancial']]],
                     ['title' => 'Temuan kedua', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
@@ -70,6 +70,32 @@ class ReportWorkspaceTest extends TestCase
         DB::table('user_access_assignments')->where('user_id', $this->actor->id)->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->inspectorate]);
         $this->get('/laporan')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->where('summary', ['reports' => 0, 'findings' => 0, 'recommendations' => 0, 'open_reports' => 0]));
+    }
+
+    public function test_report_year_filter_and_date_sort_apply_before_pagination(): void
+    {
+        $year = now()->year;
+        foreach (['01-10', '03-20'] as $date) {
+            app(FindingWorkflow::class)->createReport($this->actor, [
+                'source' => 'APIP', 'audit_year' => $year, 'report_date' => $year.'-'.$date, 'title' => 'Audit '.$date,
+                'findings' => [['title' => 'Temuan', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
+                    'recommendations' => [['content' => 'Saran', 'kind' => 'nonfinancial']]]],
+            ]);
+        }
+        app(FindingWorkflow::class)->createReport($this->actor, [
+            'source' => 'APIP', 'audit_year' => $year - 1, 'report_date' => ($year - 1).'-12-01', 'title' => 'Audit tahun lalu',
+            'findings' => [['title' => 'Temuan', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
+                'recommendations' => [['content' => 'Saran', 'kind' => 'nonfinancial']]]],
+        ]);
+        $this->get('/laporan')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('filters.year', (string) $year)->has('reports.data', 2)
+            ->where('reports.data.0.title', 'Audit 03-20'));
+        $this->get('/laporan?date_order=asc')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('reports.data.0.title', 'Audit 01-10'));
+        $this->get('/laporan?year=')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('reports.data', 3)->where('summary.reports', 3));
+        $this->get('/laporan?year='.($year - 1))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('reports.data', 1)->where('reports.data.0.title', 'Audit tahun lalu'));
     }
 
     public function test_background_export_returns_an_id_and_status_is_private_to_its_assignment(): void

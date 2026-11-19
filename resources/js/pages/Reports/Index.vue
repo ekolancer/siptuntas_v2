@@ -9,7 +9,7 @@ import Pagination from '@/components/sip-tuntas/Pagination.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
 import HistoricalFindingImport from '@/components/sip-tuntas/HistoricalFindingImport.vue';
-import { ClipboardPlus, CloudDownload, CloudUpload, LoaderCircle, RotateCcw } from '@lucide/vue';
+import { ArrowDown, ArrowUp, ClipboardPlus, CloudDownload, CloudUpload, LoaderCircle, RotateCcw } from '@lucide/vue';
 import type {
     FindingInput,
     Unit,
@@ -27,7 +27,8 @@ type Report = {
 };
 const props = defineProps<{
     reports: { data: Report[]; links: [] };
-    filters: { source?: string; q?: string; unit?: string; status?: string };
+    filters: { source?: string; q?: string; unit?: string; status?: string; year?: string; date_order?: 'asc' | 'desc' };
+    years: number[];
     units: Unit[];
     summary: {
         reports: number;
@@ -149,6 +150,8 @@ const q = ref(props.filters.q ?? '');
 const source = ref(props.filters.source ?? '');
 const unit = ref(props.filters.unit ?? '');
 const status = ref(props.filters.status ?? '');
+const year = ref(props.filters.year ?? '');
+const dateOrder = ref(props.filters.date_order ?? 'desc');
 let filterTimer: ReturnType<typeof setTimeout> | undefined;
 let filterRequest = 0;
 function applyFilters() {
@@ -158,6 +161,8 @@ function applyFilters() {
         source: source.value,
         unit: unit.value,
         status: status.value,
+        year: year.value,
+        date_order: dateOrder.value,
     }, {
         preserveState: true,
         preserveScroll: true,
@@ -176,9 +181,11 @@ function resetFilters() {
     q.value = '';
     unit.value = '';
     status.value = '';
+    year.value = String(new Date().getFullYear());
+    dateOrder.value = 'desc';
     applyFilters();
 }
-watch([q, unit, status], scheduleFilters);
+watch([q, unit, status, year, dateOrder], scheduleFilters);
 const historicalImport = ref<InstanceType<typeof HistoricalFindingImport>>();
 const createDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const blankFinding = (): FindingInput => ({
@@ -206,6 +213,8 @@ watch(() => props.filters, (filters) => {
     q.value = filters.q ?? '';
     unit.value = filters.unit ?? '';
     status.value = filters.status ?? '';
+    year.value = filters.year ?? '';
+    dateOrder.value = filters.date_order ?? 'desc';
 }, { deep: true });
 function submit() {
     form.post('/laporan', {
@@ -449,6 +458,13 @@ function submit() {
                         placeholder="Judul atau nomor laporan"
                     />
                 </div>
+                <div class="sip-tuntas-field">
+                    <label for="filter-year">Tahun Audit</label>
+                    <FormSelect id="filter-year" v-model="year">
+                        <option value="">Semua tahun</option>
+                        <option v-for="item in years" :key="item" :value="String(item)">{{ item }}</option>
+                    </FormSelect>
+                </div>
                 <div class="sip-tuntas-field report-filter-unit">
                     <label for="filter-unit">Unit Kerja</label>
                     <FormSelect id="filter-unit" v-model="unit">
@@ -502,9 +518,20 @@ function submit() {
                         <tr>
                             <th scope="col">Laporan</th>
                             <th scope="col">Sumber</th>
-                            <th scope="col">Tanggal</th>
+                            <th scope="col" :aria-sort="dateOrder === 'asc' ? 'ascending' : 'descending'">
+                                <button
+                                    type="button"
+                                    class="report-date-sort"
+                                    :title="dateOrder === 'asc' ? 'Urutkan tanggal terbaru dahulu' : 'Urutkan tanggal terlama dahulu'"
+                                    @click="dateOrder = dateOrder === 'asc' ? 'desc' : 'asc'"
+                                >
+                                    Tanggal
+                                    <ArrowUp v-if="dateOrder === 'asc'" :size="14" aria-hidden="true" />
+                                    <ArrowDown v-else :size="14" aria-hidden="true" />
+                                </button>
+                            </th>
                             <th scope="col">Status</th>
-                            <th scope="col">Temuan terlihat</th>
+                            <th scope="col">Total Temuan</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -645,7 +672,7 @@ function submit() {
     margin: 0;
 }
 .report-register-list .report-filter {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1.35fr) minmax(7rem, 0.6fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
     align-items: end;
     gap: 1rem;
     padding: 0.9rem 1rem;
@@ -727,6 +754,8 @@ function submit() {
 .report-register-list .sip-tuntas-table th {
     padding-block: 0.55rem;
     font-weight: 550;
+    vertical-align: middle;
+    line-height: 1.4;
 }
 .report-register-list .sip-tuntas-table td {
     padding-block: 0.625rem;
@@ -761,6 +790,21 @@ function submit() {
     font-size: 1.125rem;
     font-weight: 550;
     font-variant-numeric: tabular-nums;
+}
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(n + 3) {
+    text-align: center;
+}
+.report-date-sort {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 2rem;
+    cursor: pointer;
+}
+.report-date-sort:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
 }
 @media (max-width: 60rem) {
     .report-register-list .report-filter {

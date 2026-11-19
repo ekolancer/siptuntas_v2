@@ -49,7 +49,11 @@ class ReportController extends Controller
             'q' => ['nullable', 'string', 'max:200'],
             'unit' => ['nullable', 'integer', 'exists:organizational_units,id'],
             'status' => ['nullable', Rule::in(['open', 'closed'])],
+            'year' => ['nullable', 'integer', 'between:1900,2200'],
+            'date_order' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
+        $year = $request->has('year') ? ($filter['year'] ?? null) : now()->year;
+        $dateOrder = $filter['date_order'] ?? 'desc';
         $visible = $this->access->findings($request->user());
         $reports = AuditReport::query()->whereNull('archived_at')
             ->where(function ($q) use ($visible, $request) {
@@ -64,6 +68,10 @@ class ReportController extends Controller
             ->when($filter['q'] ?? null, fn ($q, $term) => $q->where(function ($q) use ($term) {
                 $q->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($term).'%'])->orWhereRaw('LOWER(report_number) LIKE ?', ['%'.mb_strtolower($term).'%']);
             }));
+        $years = (clone $reports)->reorder()->whereNotNull('audit_year')->distinct()->pluck('audit_year')
+            ->push(now()->year)->when($year, fn ($years) => $years->push((int) $year))
+            ->unique()->sortDesc()->values();
+        $reports->when($year, fn ($q, $year) => $q->where('audit_year', $year));
         $summaryFindings = (clone $visible)->whereIn('audit_report_id', (clone $reports)->select('audit_reports.id'));
         $summary = [
             'reports' => (clone $reports)->count(),
@@ -72,10 +80,11 @@ class ReportController extends Controller
             'open_reports' => (clone $reports)->where('lifecycle_status', 'open')->count(),
         ];
         $reports = $reports->withCount(['findings' => fn ($q) => $q->whereIn('id', (clone $visible)->select('id'))])
-            ->orderByDesc('report_date')->orderByDesc('id')->paginate(20)->withQueryString();
+            ->orderBy('report_date', $dateOrder)->orderBy('id', $dateOrder)->paginate(20)->withQueryString();
 
         return Inertia::render('Reports/Index', [
-            'reports' => $reports, 'summary' => $summary, 'filters' => ['source' => $filter['source'] ?? '', 'q' => $filter['q'] ?? '', 'unit' => (string) ($filter['unit'] ?? ''), 'status' => $filter['status'] ?? ''],
+            'reports' => $reports, 'summary' => $summary, 'years' => $years,
+            'filters' => ['source' => $filter['source'] ?? '', 'q' => $filter['q'] ?? '', 'unit' => (string) ($filter['unit'] ?? ''), 'status' => $filter['status'] ?? '', 'year' => (string) ($year ?? ''), 'date_order' => $dateOrder],
             'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get(),
         ]);
     }
@@ -140,7 +149,11 @@ class ReportController extends Controller
 
             return $finding;
         }, $payload['findings']);
-        $payload['lifecycle_events'] = $covers ? DB::table('report_lifecycle_events')->where('audit_report_id', $report->id)->orderByDesc('id')->get() : [];
+        $payload['lifecycle_events'] = $covers ? DB::table('report_lifecycle_events as events')
+            ->leftJoin('users as actors', 'actors.id', '=', 'events.actor_id')
+            ->where('events.audit_report_id', $report->id)
+            ->orderByDesc('events.id')
+            ->get(['events.*', 'actors.name as actor_name']) : [];
         $payload['sla_days'] = $covers ? app(ReportSla::class)->days($report) : null;
 
         $financialSummary = ['recognized' => '0.00', 'remaining' => '0.00', 'unfinalized' => 0];
