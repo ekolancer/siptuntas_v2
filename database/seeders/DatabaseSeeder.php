@@ -9,6 +9,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(BnpbOrganizationSeeder::class);
+
         $raw = file_get_contents(config_path('sip-tuntas/permissions.json'));
         if ($raw === false) {
             throw new \RuntimeException('Permission catalog is unavailable.');
