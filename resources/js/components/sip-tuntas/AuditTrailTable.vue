@@ -252,7 +252,6 @@ function clientInfo(row: AuditRecord) {
     <WorkspaceDialog
         ref="dialog"
         class="audit-trail-dialog"
-        compact
         title="Detail aktivitas"
         id-prefix="audit-trail-detail"
         ><template #icon
@@ -291,11 +290,11 @@ function clientInfo(row: AuditRecord) {
                         <tbody>
                             <tr v-for="change in changeEntries(selected)" :key="change.key">
                                 <th scope="row">{{ readableKey(change.key) }}</th>
-                                <td>
+                                <td data-label="Sebelum">
                                     <AuditValue v-if="change.hasBefore" :value="change.before" :field="change.key" />
                                     <span v-else class="audit-unrecorded">{{ String(selected.action).endsWith('.created') ? 'Belum ada nilai' : 'Tidak tersedia di catatan ini' }}</span>
                                 </td>
-                                <td>
+                                <td data-label="Sesudah">
                                     <AuditValue v-if="change.hasAfter" :value="change.after" :field="change.key" />
                                     <span v-else class="audit-unrecorded">{{ String(selected.action).endsWith('.created') ? 'Belum ada nilai' : 'Tidak tersedia di catatan ini' }}</span>
                                 </td>
@@ -549,7 +548,7 @@ function clientInfo(row: AuditRecord) {
 }
 .audit-change-table {
     width: 100%;
-    min-width: 400px;
+    table-layout: fixed;
     border-collapse: collapse;
     text-align: left;
     font-size: 0.75rem;
@@ -568,7 +567,7 @@ function clientInfo(row: AuditRecord) {
     border-bottom: 0;
 }
 .audit-change-table tbody th {
-    width: 28%;
+    width: 20%;
     color: var(--foreground);
     font-weight: 600;
 }
@@ -615,6 +614,15 @@ function clientInfo(row: AuditRecord) {
     background: var(--surface-selected);
     padding: 0.9rem 1.1rem;
 }
+.audit-trail-dialog {
+    width: min(76rem, calc(100vw - 2rem)) !important;
+}
+.audit-change-table thead th:first-child { width: 20%; }
+.audit-change-table :is(th, td) { overflow-wrap: anywhere; }
+.audit-event-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.audit-result { flex-shrink: 0; }
+.audit-detail :deep(.audit-value-list) { gap: 0.4rem; }
+.audit-detail :deep(.audit-value-list > li) { max-width: 100%; }
 .audit-trail-dialog :deep(.workspace-dialog-icon) {
     background: var(--brand-accent);
     color: var(--brand-accent-foreground);
@@ -629,6 +637,16 @@ function clientInfo(row: AuditRecord) {
     margin-bottom: 0.2rem;
 }
 @media (max-width: 767px) {
+    .audit-trail-dialog { width: calc(100vw - 1rem) !important; }
+    .audit-event-heading { flex-wrap: wrap; }
+    .audit-change-table,
+    .audit-change-table tbody,
+    .audit-change-table tr,
+    .audit-change-table :is(th, td) { display: block; width: 100%; }
+    .audit-change-table thead { display: none; }
+    .audit-change-table tbody th { width: 100%; background: var(--surface-selected); }
+    .audit-change-table td::before { content: attr(data-label); display: block; margin-bottom: 0.5rem; color: var(--muted-foreground); font-weight: 650; }
+    .audit-change-table tbody tr + tr { border-top: 1px solid var(--border); }
     .audit-event-facts,
     .audit-client-facts {
         grid-template-columns: minmax(0, 1fr);

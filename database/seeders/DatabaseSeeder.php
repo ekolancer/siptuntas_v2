@@ -17,6 +17,16 @@ class DatabaseSeeder extends Seeder
         }
         $catalog = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
         DB::transaction(function () use ($catalog) {
+            $retiredModules = ['news', 'documents', 'correspondence', 'content', 'trainings'];
+            $retiredPermissionIds = DB::table('permissions')->where(function ($query) use ($retiredModules) {
+                $query->whereIn('module', $retiredModules);
+                foreach ($retiredModules as $module) {
+                    $query->orWhere('code', 'like', $module.'.%');
+                }
+            })->pluck('id');
+            DB::table('role_permissions')->whereIn('permission_id', $retiredPermissionIds)->delete();
+            DB::table('permissions')->whereIn('id', $retiredPermissionIds)->delete();
+
             foreach ($catalog['permissions'] as $module => $actions) {
                 foreach ($actions as $action) {
                     DB::table('permissions')->updateOrInsert(['code' => "$module.$action"], ['module' => explode('.', $module)[0], 'description' => "$action $module", 'resource_kind' => explode('.', $module)[0], 'created_at' => now(), 'updated_at' => now()]);

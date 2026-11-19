@@ -67,21 +67,6 @@
         "dashboards": [
             "view"
         ],
-        "news": [
-            "view",
-            "manage",
-            "publish"
-        ],
-        "documents": [
-            "view",
-            "manage",
-            "publish"
-        ],
-        "correspondence": [
-            "view",
-            "manage",
-            "export"
-        ],
         "audit_logs": [
             "view",
             "export"

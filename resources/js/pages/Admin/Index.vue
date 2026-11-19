@@ -196,10 +196,26 @@ const trainingRecords = computed(() =>
         );
     }),
 );
+const permissionCategories: Record<string, string> = {
+    reports: 'Laporan audit', findings: 'Temuan dan tindak lanjut', evidence: 'Bukti dan pemeriksaan', reviews: 'Bukti dan pemeriksaan', finalizations: 'Bukti dan pemeriksaan',
+    employees: 'Pegawai dan organisasi', organizational_units: 'Pegawai dan organisasi', users: 'Akun dan kewenangan', roles: 'Akun dan kewenangan', access_assignments: 'Akun dan kewenangan', impersonation: 'Akun dan kewenangan',
+    dashboards: 'Ringkasan dan pengawasan', audit_logs: 'Ringkasan dan pengawasan', system_logs: 'Ringkasan dan pengawasan', monitoring: 'Ringkasan dan pengawasan',
+    settings: 'Pengaturan aplikasi', security_policy: 'Pengaturan aplikasi', log_retention: 'Pengaturan aplikasi',
+};
+function permissionCategory(permission: Permission) {
+    return permissionCategories[permission.code.split('.')[0]] ?? 'Kewenangan lainnya';
+}
+function togglePermissionGroup(permissions: Permission[]) {
+    const ids = permissions.map(permission => permission.id);
+    const allSelected = ids.every(id => action.permissions.includes(id));
+    action.permissions = allSelected
+        ? action.permissions.filter(id => !ids.includes(id))
+        : [...new Set([...action.permissions, ...ids])];
+}
 const permissionGroups = computed(() => {
     const groups = new Map<string, Permission[]>();
     for (const permission of props.options?.permissions ?? []) {
-        const moduleName = permission.module || permission.code.split('.')[0] || 'lainnya';
+        const moduleName = permissionCategory(permission);
         const group = groups.get(moduleName) ?? [];
         group.push(permission);
         groups.set(moduleName, group);
@@ -216,8 +232,9 @@ function permissionLabel(permission: Permission) {
     const parts = permission.code.split('.');
     const verb = parts.pop() ?? '';
     const subject = parts.join('.');
-    const verbs: Record<string, string> = { delete: 'Hapus permanen', manage: 'Kelola', view: 'Lihat', export: 'Ekspor', import: 'Impor', create: 'Tambah', update: 'Ubah', archive: 'Arsipkan', download: 'Unduh', submit: 'Ajukan', review: 'Nilai', correct: 'Koreksi', finalize: 'Finalisasi', reassign: 'Alihkan penanggung jawab', close: 'Tutup', reopen: 'Buka kembali', publish: 'Terbitkan', reset_password: 'Atur ulang password', reset_totp: 'Reset autentikasi', statement_upload: 'Unggah surat pernyataan', statement_view: 'Lihat surat pernyataan', test: 'Uji koneksi' };
-    const subjects: Record<string, string> = { 'settings.site': 'identitas situs', 'settings.smtp': 'email SMTP', 'settings.theme': 'tema aplikasi' };
+    const verbs: Record<string, string> = { start: 'Lihat aplikasi sebagai pengguna lain', historical_import: 'Impor laporan audit terdahulu', delete: 'Hapus permanen', manage: 'Kelola', view: 'Lihat', export: 'Ekspor', import: 'Impor', create: 'Tambah', update: 'Ubah', archive: 'Arsipkan', download: 'Unduh', submit: 'Ajukan', review: 'Nilai', correct: 'Koreksi', finalize: 'Finalisasi', reassign: 'Alihkan penanggung jawab', close: 'Tutup', reopen: 'Buka kembali', publish: 'Terbitkan', reset_password: 'Atur ulang password', reset_totp: 'Atur ulang verifikasi dua langkah', statement_upload: 'Unggah surat pernyataan', statement_view: 'Lihat surat pernyataan', test: 'Uji koneksi' };
+    if (verb === 'start' || verb === 'historical_import') return verbs[verb];
+    const subjects: Record<string, string> = { 'settings.site': 'identitas situs', 'settings.smtp': 'pengiriman email', 'settings.theme': 'tema aplikasi' };
     return `${verbs[verb] ?? verb.replaceAll('_', ' ')} ${subjects[subject] ?? (permissionModuleLabels[subject] ?? subject.replaceAll('_', ' ')).toLocaleLowerCase('id-ID')}`;
 }
 const permissionSearch = ref('');
@@ -508,17 +525,18 @@ const detailEntries = computed(() => {
         return rank(left) - rank(right);
     });
 });
+const roleDetailGroups = computed(() => {
+    const ids = Array.isArray(details.value?.permission_ids) ? details.value.permission_ids : [];
+    return permissionGroups.value.map(group => ({
+        ...group,
+        permissions: group.permissions.filter(permission => ids.includes(permission.id)),
+    })).filter(group => group.permissions.length);
+});
 function openDetails(row: Row) {
     const detail = { ...row };
     if (isOrganizationDirectory.value) {
         detail.parent_id = organizationParent(row);
         delete detail.parent_name;
-    }
-    if (isRoleDirectory.value && Array.isArray(row.permission_ids)) {
-        detail.permission_ids = row.permission_ids.map(id => {
-            const permission = (props.options?.permissions ?? []).find(item => String(item.id) === String(id));
-            return permission ? permissionLabel(permission) : `Permission #${String(id)}`;
-        });
     }
     details.value = detail;
     detailDialog.value?.showModal();
@@ -1631,6 +1649,7 @@ function handleRecordAction(key: string, row: Row) {
             ref="actionDialog"
             :id-prefix="`admin-${resource}-action`"
             class="admin-action-dialog"
+            :class="{ 'permission-editor-dialog': activeAction === 'permissions' }"
             show-close
             @close="clearConfirmation"
             :title="
@@ -1671,16 +1690,18 @@ function handleRecordAction(key: string, row: Row) {
                     "
                 >
                     <legend class="sip-tuntas-label">
-                        Kewenangan role
+                        Pilih hak akses untuk peran ini
                     </legend>
-                    <div class="admin-permission-toolbar"><label for="permission-search">Cari permission</label><div class="admin-permission-search"><Search :size="17" aria-hidden="true" /><FormInput id="permission-search" v-model="permissionSearch" type="search" placeholder="Cari tindakan atau modul" @keydown.enter.prevent /></div><p aria-live="polite"><strong>{{ action.permissions.length }}</strong> permission dipilih dari {{ options?.permissions?.length ?? 0 }} tersedia</p></div>
+                    <div class="admin-permission-toolbar"><label for="permission-search">Cari hak akses</label><div class="admin-permission-search"><Search :size="17" aria-hidden="true" /><FormInput id="permission-search" v-model="permissionSearch" type="search" placeholder="Contoh: tambah pegawai, unduh bukti" @keydown.enter.prevent /></div><p aria-live="polite"><strong>{{ action.permissions.length }}</strong> hak akses dipilih dari {{ options?.permissions?.length ?? 0 }} tersedia</p></div>
+                    <div class="admin-permission-grid">
                     <details
                         v-for="group in filteredPermissionGroups"
                         :key="group.name"
                         class="admin-permission-group"
                         open
                     >
-                        <summary><span>{{ permissionModuleLabels[group.name] ?? group.name.replaceAll('_', ' ') }}</span><small>{{ group.permissions.filter(permission => action.permissions.includes(permission.id)).length }}/{{ group.permissions.length }} dipilih</small><ChevronDown :size="17" aria-hidden="true" /></summary>
+                        <summary><span>{{ group.name }}</span><small>{{ group.permissions.filter(permission => action.permissions.includes(permission.id)).length }}/{{ group.permissions.length }} dipilih</small><ChevronDown :size="17" aria-hidden="true" /></summary>
+                        <div class="admin-permission-group-tools"><button type="button" @click="togglePermissionGroup(group.permissions)">{{ group.permissions.every(permission => action.permissions.includes(permission.id)) ? 'Batalkan semua' : 'Pilih semua' }}</button></div>
                         <div class="admin-permission-options">
                         <label
                             v-for="permission in group.permissions"
@@ -1694,15 +1715,13 @@ function handleRecordAction(key: string, row: Row) {
                             />
                             <span
                                 >{{ permissionLabel(permission)
-                                }}<small
-                                    class="sip-tuntas-muted block"
-                                    >{{ permission.code }}</small
-                                ><small v-if="permission.description && permission.description !== `${permission.code.split('.').at(-1)} ${permission.code.split('.').slice(0, -1).join('.')}` && permission.description !== permission.code" class="sip-tuntas-muted block">{{ permission.description }}</small></span
+                                }}</span
                             >
                         </label>
                         </div>
                     </details>
-                    <p v-if="!filteredPermissionGroups.length" class="admin-permission-empty">Tidak ada permission yang cocok. Coba kata kunci lain.</p>
+                    </div>
+                    <p v-if="!filteredPermissionGroups.length" class="admin-permission-empty">Tidak ada hak akses yang cocok. Coba kata kunci lain.</p>
                     <p
                         v-if="action.errors.permissions"
                         id="role-permissions-error"
@@ -1879,7 +1898,7 @@ function handleRecordAction(key: string, row: Row) {
                                       : activeAction === 'password'
                                         ? 'Atur ulang password'
                                         : activeAction === 'totp'
-                                          ? 'Reset autentikasi'
+                                          ? 'Atur ulang verifikasi dua langkah'
                                           : 'Simpan perubahan'
                         }}</ActionButton>
                     </div>
@@ -1890,8 +1909,9 @@ function handleRecordAction(key: string, row: Row) {
             ref="detailDialog"
             :id-prefix="`admin-${resource}-detail`"
             class="admin-detail-dialog"
+            :class="{ 'role-detail-dialog': isRoleDirectory }"
             show-close
-            :compact="resource === 'system_logs' || isUserDirectory || isRoleDirectory"
+            :compact="resource === 'system_logs' || isUserDirectory"
             :title="isUserDirectory ? 'Detail akun pengguna' : isRoleDirectory ? 'Detail role dan permission' : resource === 'system_logs' ? 'Detail log operasional' : `Detail ${title}`"
             :description="isUserDirectory ? 'Identitas dan penugasan akses yang tercatat untuk akun ini.' : undefined"
         >
@@ -1930,7 +1950,7 @@ function handleRecordAction(key: string, row: Row) {
                     </div>
                     <span class="system-log-level is-informational">
                         <span aria-hidden="true"></span>
-                        {{ Array.isArray(details.permission_ids) ? details.permission_ids.length : 0 }} permission
+                        {{ Array.isArray(details.permission_ids) ? details.permission_ids.length : 0 }} hak akses
                     </span>
                 </header>
                 <dl class="system-log-detail-facts">
@@ -1944,13 +1964,17 @@ function handleRecordAction(key: string, row: Row) {
                     </div>
                 </dl>
                 <section class="system-log-detail-message">
-                    <h4>Permission yang dimiliki</h4>
-                    <ul class="record-permission-list">
-                        <li v-for="(permission, index) in Array.isArray(details.permission_ids) ? details.permission_ids : []" :key="index">
-                            <ShieldCheck :size="15" aria-hidden="true" />{{ permission }}
-                        </li>
-                        <li v-if="!Array.isArray(details.permission_ids) || !details.permission_ids.length">Belum ada permission yang ditetapkan.</li>
-                    </ul>
+                    <h4>Hak akses yang dimiliki</h4>
+                    <p class="role-detail-help">Dikelompokkan berdasarkan tugas dalam aplikasi.</p>
+                    <div class="role-detail-grid">
+                        <section v-for="group in roleDetailGroups" :key="group.name" class="role-detail-group">
+                            <header><h5>{{ group.name }}</h5><span>{{ group.permissions.length }} hak akses</span></header>
+                            <ul>
+                                <li v-for="permission in group.permissions" :key="permission.id"><Check :size="15" aria-hidden="true" /><span>{{ permissionLabel(permission) }}</span></li>
+                            </ul>
+                        </section>
+                    </div>
+                    <p v-if="!roleDetailGroups.length">Belum ada hak akses yang ditetapkan.</p>
                 </section>
             </div>
             <template v-if="isUserDirectory && details">
@@ -1976,7 +2000,7 @@ function handleRecordAction(key: string, row: Row) {
                 </div>
                 <footer class="admin-dialog-footer account-detail-footer"><p>Informasi akun dan penugasan yang tercatat.</p><div class="sip-tuntas-actions"><ActionButton variant="secondary" type="button" @click="detailDialog?.close()">Tutup</ActionButton><ActionButton v-if="permissions.assignAccess" variant="secondary" type="button" @click="assignDetailedAccount"><KeyRound :size="16" aria-hidden="true" />Atur akses</ActionButton><ActionButton v-if="permissions.update" type="button" @click="editDetailedAccount"><SquarePen :size="16" aria-hidden="true" />Ubah akun</ActionButton></div></footer>
             </template>
-            <dl v-else class="record-detail-facts">
+            <dl v-else-if="!isRoleDirectory && resource !== 'system_logs'" class="record-detail-facts">
                 <template v-for="[key, value] in detailEntries" :key="key"
                     ><div :class="{ 'record-detail-wide': typeof value === 'object' || ['body', 'description', 'message', 'instructions'].includes(String(key)) }">
                         <dt class="sip-tuntas-label">
@@ -3252,5 +3276,57 @@ function handleRecordAction(key: string, row: Row) {
     .training-register :deep(.sip-tuntas-table tbody tr) {
         transition: none;
     }
+}
+</style>
+
+<style scoped>
+.permission-editor-dialog { width: min(76rem, calc(100vw - 2rem)) !important; }
+.permission-editor-dialog :deep(.workspace-dialog-header h2) { overflow-wrap: anywhere; }
+.permission-editor-dialog :deep(.workspace-dialog-close) { min-width: 44px; min-height: 44px; }
+.permission-editor-dialog :deep(.workspace-dialog-body) { scrollbar-gutter: stable; }
+.permission-editor-dialog .admin-action-form,
+.permission-editor-dialog .admin-permission-editor,
+.admin-permission-grid > * { min-width: 0; }
+.permission-editor-dialog .admin-dialog-footer { bottom: -0.875rem; margin: 1rem -1rem -0.875rem; padding: 0.8rem 1rem; }
+.admin-permission-group > summary > span { min-width: 0; overflow-wrap: anywhere; }
+.admin-permission-group > summary > small,
+.admin-permission-group > summary > svg { flex-shrink: 0; }
+.admin-permission-options .sip-tuntas-check { min-height: 44px; cursor: pointer; }
+.admin-permission-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.admin-permission-group-tools { display: flex; justify-content: flex-end; padding: 0.5rem 1rem 0; }
+.admin-permission-group-tools button { min-height: 44px; color: var(--link); font-size: 0.8rem; padding: 0.5rem 0.65rem; border-radius: 6px; }
+.admin-permission-group-tools button:hover { background: var(--surface-selected); }
+.admin-permission-group-tools button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (max-width: 1023px) { .admin-permission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+    .permission-editor-dialog { width: calc(100vw - 1rem) !important; }
+    .admin-permission-grid { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+    .permission-editor-dialog .admin-action-context { flex-wrap: wrap; padding: 0.8rem; }
+    .permission-editor-dialog .admin-action-context strong { overflow-wrap: anywhere; }
+    .permission-editor-dialog .admin-permission-search :deep(input) { font-size: 1rem; }
+    .permission-editor-dialog .admin-dialog-footer { bottom: -1rem; margin-bottom: -1rem; padding-bottom: max(0.8rem, env(safe-area-inset-bottom)); }
+    .permission-editor-dialog .admin-dialog-footer > .sip-tuntas-actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .permission-editor-dialog .admin-dialog-footer :deep(button) { min-height: 44px; white-space: normal; }
+}
+</style>
+
+<style scoped>
+.role-detail-dialog { width: min(70rem, calc(100vw - 2rem)) !important; }
+.role-detail-dialog .system-log-detail-heading { flex-wrap: wrap; }
+.role-detail-dialog .system-log-detail-heading > div { flex: 1; min-width: 12rem; overflow-wrap: anywhere; }
+.role-detail-help { color: var(--muted-foreground); margin-bottom: 1rem; }
+.role-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.role-detail-group { min-width: 0; }
+.role-detail-group > header { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: baseline; justify-content: space-between; padding-bottom: 0.6rem; border-bottom: 1px solid var(--border); }
+.role-detail-group h5 { font-size: 0.85rem; font-weight: 650; }
+.role-detail-group header > span { font-size: 0.75rem; color: var(--muted-foreground); }
+.role-detail-group li { display: flex; align-items: flex-start; gap: 0.5rem; padding-block: 0.55rem; font-size: 0.8rem; overflow-wrap: anywhere; }
+.role-detail-group li svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--success-foreground); }
+.role-detail-dialog .record-detail-footer { position: static; margin: 1rem 0 0; padding: 0.8rem 0 0; }
+@media (max-width: 1023px) { .role-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+    .role-detail-dialog { width: calc(100vw - 1rem) !important; }
+    .role-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .role-detail-dialog .record-detail-footer :deep(button) { min-height: 44px; }
 }
 </style>
