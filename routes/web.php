@@ -28,6 +28,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('/notifikasi/baca-semua', [NotificationController::class, 'readAll'])->name('notifications.read_all');
     Route::redirect('/dashboard', '/dasbor');
     Route::get('/dasbor', DashboardController::class)->name('dashboard');
+    Route::get('/dasbor/rekapitulasi', \App\Http\Controllers\DashboardRecapController::class)->name('dashboard.recap');
     Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');
     Route::post('/laporan/impor-historis/pratinjau', [HistoricalFindingImportController::class, 'preview'])->middleware('throttle:10,1')->name('reports.historical_import.preview');
     Route::post('/laporan/impor-historis', [HistoricalFindingImportController::class, 'commit'])->middleware('throttle:3,1')->name('reports.historical_import.commit');

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { vDashboardMotion } from '@/directives/dashboardMotion';
 import { computed, ref, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
@@ -22,6 +22,7 @@ type Recap = {
 };
 const props = withDefaults(
     defineProps<{
+        recap?: { asOf: string | null; available: boolean; sourceNote?: string | null; sources?: { global: string; units: string } | null; queuesAvailable?: boolean; agesAvailable?: boolean };
         accessPending?: boolean;
         scope?: string;
         eselon1Unit?: { id: number; name: string | null } | null;
@@ -43,6 +44,13 @@ const props = withDefaults(
     }>(),
     { accessPending: false },
 );
+const recapPending = computed(() => !!props.recap && !props.recap.available);
+const recapPeriod = computed(() => {
+    const years = (props.analytics?.rows ?? []).map((row) => row.year)
+        .filter((year): year is number => year !== null).sort((a, b) => a - b);
+    if (!years.length || recapPending.value) return 'Belum tersedia';
+    return years[0] === years[years.length - 1] ? String(years[0]) : `${years[0]}–${years[years.length - 1]}`;
+});
 const emptyFilters = { year: '', source: '', unit: '' };
 const selection = ref({ ...emptyFilters, ...props.filters });
 watch(
@@ -111,15 +119,46 @@ function apply() {
 }
 </script>
 
-<style scoped>
-</style>
-
 <template>
     <ReportPage
-        :title="scope === 'global' ? 'Dashboard Eksekutif' : 'Dashboard Ringkasan'"
-        :description="isEselon1 ? `Ringkasan hasil pemeriksaan dan tindak lanjut untuk ${eselon1Unit?.name ?? 'unit Anda'}.` : isEselon2 ? `Pemantauan tindak lanjut hasil pemeriksaan untuk ${picAnalytics?.unit ?? 'unit Anda'}.` : 'Ringkasan hasil pemeriksaan, rekomendasi, dan progres tindak lanjut.'"
+        :title="recap ? 'Dashboard Rekapitulasi' : scope === 'global' ? 'Dashboard Eksekutif' : 'Dashboard Ringkasan'"
+        :description="recap ? 'Rekapitulasi global hasil pemeriksaan dan tindak lanjut dari pencatatan manual.' : isEselon1 ? `Ringkasan hasil pemeriksaan dan tindak lanjut untuk ${eselon1Unit?.name ?? 'unit Anda'}.` : isEselon2 ? `Pemantauan tindak lanjut hasil pemeriksaan untuk ${picAnalytics?.unit ?? 'unit Anda'}.` : 'Ringkasan hasil pemeriksaan, rekomendasi, dan progres tindak lanjut.'"
         hide-context
     >
+        <template v-if="recap" #actions>
+            <Link href="/dasbor" class="recap-back">Kembali ke dashboard</Link>
+        </template>
+        <section v-if="recap" class="recap-context" aria-labelledby="recap-context-title">
+            <header class="recap-context-heading">
+                <div>
+                    <h2 id="recap-context-title">Data rekapitulasi manual</h2>
+                    <p>{{ recapPending ? 'Data sedang disiapkan untuk ditampilkan pada dashboard ini.' : 'Hasil pemeriksaan dan tindak lanjut yang dihimpun sebelum penggunaan aplikasi.' }}</p>
+                </div>
+                <span class="recap-data-type">Data statis</span>
+            </header>
+            <dl class="recap-metadata">
+                <div>
+                    <dt>Ringkasan global &amp; tahunan</dt>
+                    <dd>{{ recap.sources?.global ?? 'Sumber belum ditetapkan' }}</dd>
+                </div>
+                <div>
+                    <dt>Grafik per unit kerja</dt>
+                    <dd>{{ recap.sources?.units ?? 'Sumber belum ditetapkan' }}</dd>
+                </div>
+                <div>
+                    <dt>Tahun audit</dt>
+                    <dd>{{ recapPeriod }}</dd>
+                </div>
+                <div>
+                    <dt>Posisi data</dt>
+                    <dd>{{ recap.asOf ?? 'Belum ditetapkan' }}</dd>
+                </div>
+            </dl>
+            <footer class="recap-context-footer">
+                <p>Angka mengikuti dokumen rekapitulasi dan tidak diperbarui otomatis dari aktivitas aplikasi.</p>
+                <p v-if="recap.sourceNote" class="recap-source-note">{{ recap.sourceNote }}</p>
+            </footer>
+        </section>
         <section v-if="accessPending" class="dashboard-panel dashboard-empty">
             <h2>Penugasan akses belum tersedia</h2>
             <p>
@@ -129,6 +168,7 @@ function apply() {
         </section>
         <template v-else-if="analytics && filterOptions">
             <div
+                v-if="!recap"
                 class="dashboard-filters dashboard-panel"
                 :class="{ 'dashboard-eselon-filters': isAuditedUnit, 'dashboard-pic-filters': isEselon2 }"
                 role="group"
@@ -191,31 +231,31 @@ function apply() {
             <p v-if="filterError" class="sip-tuntas-notice danger" role="alert">
                 {{ filterError }}
             </p>
-            <dl class="dashboard-summary" :class="{ 'dashboard-summary-unit': isAuditedUnit }" aria-label="Ringkasan sesuai filter">
+            <dl class="dashboard-summary" :class="{ 'dashboard-summary-unit': isAuditedUnit }" :aria-label="recap ? 'Ringkasan rekapitulasi manual' : 'Ringkasan sesuai filter'">
                 <div>
                     <dt>Total Temuan</dt>
-                    <dd v-dashboard-motion="analytics.totals.findings">{{ analytics.totals.findings }}</dd>
-                    <small>Dalam cakupan terpilih</small>
+                    <dd v-dashboard-motion="analytics.totals.findings">{{ recapPending ? '—' : analytics.totals.findings }}</dd>
+                    <small>{{ recap ? 'Rekapitulasi seluruh unit' : 'Dalam cakupan terpilih' }}</small>
                 </div>
                 <div>
                     <dt>Total Saran</dt>
-                    <dd v-dashboard-motion="total">{{ total }}</dd>
+                    <dd v-dashboard-motion="total">{{ recapPending ? '—' : total }}</dd>
                     <small>Keuangan dan nonkeuangan</small>
                 </div>
                 <div v-if="!isAuditedUnit">
                     <dt>Total Nilai Acuan Saran</dt>
                     <dd v-dashboard-motion="analytics.totals.amount" class="dashboard-summary-money">
-                        {{ money(analytics.totals.amount) }}
+                        {{ recapPending ? '—' : money(analytics.totals.amount) }}
                     </dd>
                     <small>Nilai acuan berlaku</small>
                 </div>
                 <div class="dashboard-summary-completed">
                     <dt>Persentase Saran Berstatus SS</dt>
                     <dd v-dashboard-motion="percentage(analytics.totals.statuses.SS.count)">
-                        {{ percentage(analytics.totals.statuses.SS.count)
-                        }}<span>%</span>
+                        {{ recapPending ? '—' : percentage(analytics.totals.statuses.SS.count) }}<span v-if="!recapPending">%</span>
                     </dd>
-                    <small
+                    <small v-if="recapPending">Data belum tersedia</small>
+                    <small v-else
                         >{{ analytics.totals.statuses.SS.count }} dari
                         {{ total }} saran</small
                     >
@@ -242,15 +282,25 @@ function apply() {
             />
             <div v-if="scope === 'global'" class="dashboard-charts" :aria-busy="busy">
                 <DashboardStatusWidget
+                    v-if="!recapPending"
                     title="Distribusi Saran Per Status"
                     mode="count"
                     :items="statuses.map((s) => analytics!.totals.statuses[s])"
                 />
+                <section v-else class="dashboard-chart-panel">
+                    <header><h2>Distribusi Saran Per Status</h2></header>
+                    <p class="recap-empty">Data belum tersedia</p>
+                </section>
                 <DashboardStatusWidget
+                    v-if="!recapPending"
                     title="Nilai Acuan Saran Per Status"
                     mode="amount"
                     :items="statuses.map((s) => analytics!.totals.statuses[s])"
                 />
+                <section v-else class="dashboard-chart-panel">
+                    <header><h2>Nilai Acuan Saran Per Status</h2></header>
+                    <p class="recap-empty">Data belum tersedia</p>
+                </section>
             </div>
             <DashboardPicOverview
                 v-if="isEselon2 && picAnalytics"
@@ -262,20 +312,21 @@ function apply() {
             />
             <section v-if="scope === 'global' && globalAnalytics" class="dashboard-global-overview">
                 <div class="dashboard-global-grid">
-                    <section class="dashboard-chart-panel dashboard-queue-panel">
+                    <section v-if="!recap" class="dashboard-chart-panel dashboard-queue-panel">
                         <header>
                             <h2>Antrean Saran Per Tahap</h2>
                         </header>
                         <DashboardQueueChart :values="globalAnalytics.queues" :labels="stageLabels" />
                     </section>
-                    <section class="dashboard-chart-panel dashboard-age-panel">
+                    <section v-if="!recap" class="dashboard-chart-panel dashboard-age-panel">
                         <header><h2>Distribusi Saran Menurut Sisa Waktu</h2></header>
                         <p>Penyelesaian saran dihitung berdasarkan hari kalender</p>
                         <DashboardAgeChart :values="globalAnalytics.ageBuckets" />
                     </section>
                     <section class="dashboard-chart-panel dashboard-comparison">
                         <header><h2>{{ filters?.unit ? 'Status Saran Pada Unit Terpilih' : 'Status Saran Per Unit Kerja' }}</h2></header>
-                        <DashboardUnitChart :rows="sortedGlobalUnits" :labels="labels" :filters="filters" />
+                        <p v-if="recapPending" class="recap-empty">Data belum tersedia</p>
+                        <DashboardUnitChart v-else :rows="sortedGlobalUnits" :labels="labels" :filters="filters" />
                     </section>
                 </div>
             </section>
@@ -285,7 +336,9 @@ function apply() {
                         <h2>Rekap Temuan Dan Saran Per Tahun Audit</h2>
                     </div>
                 </header>
+                <p v-if="recapPending" class="recap-empty">Data belum tersedia</p>
                 <div
+                    v-else
                     class="dashboard-table-scroll"
                     tabindex="0"
                     role="region"
@@ -413,6 +466,99 @@ function apply() {
 </template>
 
 <style scoped>
+.recap-context {
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 0.875rem;
+    background: var(--card);
+    overflow: hidden;
+}
+.recap-context-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 1rem;
+    padding: 1.25rem 1.25rem 0;
+}
+.recap-context-heading h2 {
+    font-size: var(--type-section-title);
+    font-weight: 650;
+    line-height: 1.4;
+    letter-spacing: -0.025em;
+}
+.recap-context-heading p {
+    max-width: 70ch;
+    margin-top: 0.375rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.65;
+}
+.recap-data-type {
+    flex-shrink: 0;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    background: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 550;
+    line-height: 1.5;
+}
+.recap-metadata {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    padding: 1.25rem;
+}
+.recap-metadata dt {
+    margin-bottom: 0.375rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+.recap-metadata dd {
+    font-size: 0.8125rem;
+    font-weight: 550;
+    line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.recap-context-footer {
+    border-top: 1px solid var(--border);
+    padding: 0.75rem 1.25rem;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    line-height: 1.7;
+}
+.recap-source-note { margin-top: 0.5rem; }
+@media (max-width: 64rem) {
+    .recap-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 30rem) {
+    .recap-context-heading { flex-wrap: wrap; }
+    .recap-metadata { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+}
+.recap-back {
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    background: var(--card);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+.recap-back:hover { background: var(--muted); }
+.recap-back:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.dashboard-chart-panel > .recap-empty, .recap-empty {
+    display: grid;
+    place-items: center;
+    min-height: 13rem;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+}
+:global(.report-workspace:has(.recap-context) .report-title-block h1) {
+    font-size: clamp(1.65rem, 2.8vw, 2.5rem);
+    font-weight: 700;
+}
 .dashboard-panel {
     border: 1px solid var(--border);
     border-radius: 0.875rem;

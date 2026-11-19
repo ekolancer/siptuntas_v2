@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import SlaReminderDialog from '@/components/sip-tuntas/SlaReminderDialog.vue';
 import { Button } from '@/components/ui/button';
-import { Radio } from '@lucide/vue';
+import { ChartNoAxesCombined, Radio } from '@lucide/vue';
 import { ref } from 'vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem } from '@/types';
@@ -55,6 +55,11 @@ const sampleReminder = {
                 @click="reminderPreview?.showModal()"
             >
                 <Radio class="size-5" aria-hidden="true" />
+            </Button>
+            <Button variant="ghost" size="icon" as-child>
+                <Link href="/dasbor/rekapitulasi" aria-label="Dashboard Rekapitulasi" title="Dashboard Rekapitulasi">
+                    <ChartNoAxesCombined class="size-5" aria-hidden="true" />
+                </Link>
             </Button>
             <NotificationBell />
             <SlaReminderDialog ref="reminderPreview" :summary="sampleReminder" preview />
