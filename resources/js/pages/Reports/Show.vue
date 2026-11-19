@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
 import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton.vue';
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FileUpload from '@/components/sip-tuntas/FileUpload.vue';
@@ -186,37 +187,35 @@ function submitAction() {
                 :version="report.lock_version"
                 impact="Laporan beserta seluruh temuan, saran, bukti, penilaian, validasi, dan surat Pernyataan Tuntas akan dihapus."
             />
-            <button
-                v-if="
+            <ActionTooltip label="Koreksi laporan" v-if="
                     can('reports.correct') &&
                     covers_report &&
                     report.lifecycle_status === 'open'
-                "
+                "><button
                 type="button"
                 class="sip-tuntas-button secondary report-action-icon"
                 aria-label="Koreksi laporan"
-                title="Koreksi laporan"
+
                 :aria-expanded="showCorrection"
                 aria-controls="report-correction"
                 @click="showCorrection = !showCorrection"
             >
                 <ClipboardPen :size="18" aria-hidden="true" /></button
-            ><button
-                v-if="
+            ></ActionTooltip><ActionTooltip label="Tutup laporan" v-if="
                     can('reports.close') &&
                     covers_report &&
                     report.lifecycle_status === 'open'
-                "
+                "><button
                 type="button"
                 class="sip-tuntas-button report-action-icon"
                 aria-label="Tutup laporan"
-                title="Tutup laporan"
+
                 aria-haspopup="dialog"
                 :disabled="!eligible"
                 @click="openAction('close')"
             >
                 <LockKeyhole :size="18" aria-hidden="true" /></button
-            ><button
+            ></ActionTooltip><button
                 v-if="
                     can('reports.reopen') &&
                     covers_report &&
@@ -490,22 +489,21 @@ function submitAction() {
                         lainnya.
                     </p>
                 </div>
-                <button
-                    v-if="
+                <ActionTooltip :label="showNew ? 'Tutup formulir' : 'Tambah temuan'" v-if="
                         can('findings.create') &&
                         report.lifecycle_status === 'open'
-                    "
+                    "><button
                     type="button"
                     class="sip-tuntas-button report-action-icon"
                     :aria-label="showNew ? 'Tutup formulir' : 'Tambah temuan'"
-                    :title="showNew ? 'Tutup formulir' : 'Tambah temuan'"
+
                     :aria-expanded="showNew"
                     aria-controls="report-new-finding"
                     @click="showNew = !showNew"
                 >
                     <X v-if="showNew" :size="18" aria-hidden="true" />
                     <ListPlus v-else :size="18" aria-hidden="true" />
-                </button>
+                </button></ActionTooltip>
             </div>
             <form
                 v-if="showNew"

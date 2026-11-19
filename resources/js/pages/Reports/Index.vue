@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
@@ -411,41 +412,38 @@ function submit() {
                     <h2>Daftar Laporan</h2>
                 </div>
                 <div class="sip-tuntas-actions report-register-actions">
-                    <button
-                        v-if="can('reports.create') && can('findings.create')"
+                    <ActionTooltip label="Catat laporan" v-if="can('reports.create') && can('findings.create')"><button
                         type="button"
                         class="sip-tuntas-button report-action-icon"
                         aria-haspopup="dialog"
                         aria-label="Catat laporan"
-                        title="Catat laporan"
+
                         @click="createDialog?.showModal()"
                     >
                         <ClipboardPlus :size="18" aria-hidden="true" />
-                    </button>
-                    <button
-                        v-if="can('reports.export')"
+                    </button></ActionTooltip>
+                    <ActionTooltip label="Ekspor CSV" v-if="can('reports.export')"><button
                         type="button"
                         class="sip-tuntas-button secondary report-action-icon"
                         aria-label="Ekspor CSV"
-                        title="Ekspor CSV"
+
                         :disabled="exporting"
                         :aria-busy="exporting"
                         @click="queueExport"
                     >
                         <LoaderCircle v-if="exporting" :size="18" class="motion-safe:animate-spin" aria-hidden="true" />
                         <CloudDownload v-else :size="18" aria-hidden="true" />
-                    </button>
-                    <button
-                        v-if="can('reports.historical_import')"
+                    </button></ActionTooltip>
+                    <ActionTooltip label="Impor data temuan" v-if="can('reports.historical_import')"><button
                         type="button"
                         class="sip-tuntas-button secondary report-action-icon report-import-trigger"
                         aria-haspopup="dialog"
                         aria-label="Impor data temuan"
-                        title="Impor data temuan"
+
                         @click="historicalImport?.showModal()"
                     >
                         <CloudUpload :size="18" aria-hidden="true" />
-                    </button>
+                    </button></ActionTooltip>
                 </div>
             </div>
             <form class="report-filter report-filter-toolbar" @submit.prevent>

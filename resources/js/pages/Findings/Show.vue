@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
 import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
@@ -130,35 +131,33 @@ const sectionNames: Record<string, string> = {
                 :version="finding.lock_version"
                 impact="Temuan beserta saran, bukti, penilaian, dan validasi akan dihapus. Surat Pernyataan Tuntas laporan menjadi tidak berlaku."
             />
-            <button
-                v-if="
+            <ActionTooltip label="Koreksi temuan" v-if="
                     can('findings.correct') &&
                     finding.report.lifecycle_status === 'open'
-                "
+                "><button
                 type="button"
                 class="sip-tuntas-button secondary report-action-icon"
                 aria-label="Koreksi temuan"
-                title="Koreksi temuan"
+
                 :aria-expanded="correcting"
                 aria-controls="finding-correction"
                 @click="correcting = !correcting"
             >
                 <ClipboardPen :size="18" aria-hidden="true" /></button
-            ><button
-                v-if="
+            ></ActionTooltip><ActionTooltip label="Alihkan inspektorat" v-if="
                     can('findings.reassign') &&
                     finding.report.lifecycle_status === 'open'
-                "
+                "><button
                 type="button"
                 class="sip-tuntas-button secondary report-action-icon"
                 aria-label="Alihkan inspektorat"
-                title="Alihkan inspektorat"
+
                 :aria-expanded="reassigning"
                 aria-controls="finding-assignment"
                 @click="reassigning = !reassigning"
             >
                 <ArrowRightLeft :size="18" aria-hidden="true" />
-            </button></template
+            </button></ActionTooltip></template
         >
         <FindingTimeline :finding="finding" :history="history" :historically-complete="historicallyComplete" />
         <section v-if="historicalImport" class="sip-tuntas-section finding-import" aria-labelledby="finding-import-title">

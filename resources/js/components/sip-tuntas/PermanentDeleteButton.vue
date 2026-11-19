@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { Trash2 } from '@lucide/vue';
@@ -30,18 +31,17 @@ function submit() {
 }
 </script>
 <template>
-    <button
+    <ActionTooltip label="Hapus permanen" :enabled="iconOnly"><button
         type="button"
         class="sip-tuntas-button danger"
         :class="{ 'report-action-icon': iconOnly }"
         :aria-label="iconOnly ? 'Hapus permanen' : undefined"
-        :title="iconOnly ? 'Hapus permanen' : undefined"
         aria-haspopup="dialog"
         @click="open"
     >
         <Trash2 v-if="iconOnly" :size="18" aria-hidden="true" />
         <template v-else>Hapus permanen</template>
-    </button>
+    </button></ActionTooltip>
     <ModalDialog ref="dialog" :title="'Hapus ' + title" show-close>
         <form @submit.prevent="submit">
             <p role="note">
