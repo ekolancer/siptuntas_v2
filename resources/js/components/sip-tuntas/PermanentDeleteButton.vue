@@ -3,15 +3,20 @@ import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { Trash2 } from '@lucide/vue';
-import ModalDialog from './ModalDialog.vue';
+import WorkspaceDialog from './WorkspaceDialog.vue';
+import FormInput from './FormInput.vue';
+import FormTextarea from './FormTextarea.vue';
+import { useId } from 'vue';
 const props = defineProps<{
     url: string;
     title: string;
     impact: string;
     version: number;
     iconOnly?: boolean;
+    resourceLabel?: string;
 }>();
-const dialog = ref<InstanceType<typeof ModalDialog>>();
+const dialog = ref<InstanceType<typeof WorkspaceDialog>>();
+const fieldId = useId();
 const form = useForm({
     reason: '',
     confirmation: '',
@@ -42,29 +47,25 @@ function submit() {
         <Trash2 v-if="iconOnly" :size="18" aria-hidden="true" />
         <template v-else>Hapus permanen</template>
     </button></ActionTooltip>
-    <ModalDialog ref="dialog" :title="'Hapus ' + title" show-close>
-        <form @submit.prevent="submit">
-            <p role="note">
+    <WorkspaceDialog ref="dialog" :title="'Hapus ' + (resourceLabel ?? 'Data')" compact>
+        <template #icon><Trash2 :size="20" aria-hidden="true" /></template>
+        <form class="delete-record-form" :aria-busy="form.processing" @submit.prevent="submit">
+            <div class="delete-record-target"><span class="sip-tuntas-muted">Data yang akan dihapus</span><strong>{{ title }}</strong></div>
+            <p role="note" class="sip-tuntas-notice danger">
                 {{ impact }} Tindakan ini tidak dapat dibatalkan. Audit
                 aktivitas tetap disimpan.
             </p>
-            <label class="mt-4 block"
-                >Alasan penghapusan<textarea
-                    v-model="form.reason"
-                    required
-                    minlength="5"
-                    maxlength="2000"
-                    class="sip-tuntas-input w-full"
-                />
-            </label>
-            <label class="mt-4 block"
-                >Ketik HAPUS untuk mengonfirmasi<input
-                    v-model="form.confirmation"
-                    required
-                    pattern="HAPUS"
-                    autocomplete="off"
-                    class="sip-tuntas-input w-full"
-            /></label>
+            <fieldset :disabled="form.processing" class="delete-record-fields">
+                <legend class="sr-only">Konfirmasi penghapusan permanen</legend>
+                <div class="sip-tuntas-field">
+                    <label :for="fieldId + '-reason'">Alasan penghapusan</label>
+                    <FormTextarea :id="fieldId + '-reason'" v-model="form.reason" required minlength="5" maxlength="2000" />
+                </div>
+                <div class="sip-tuntas-field">
+                    <label :for="fieldId + '-confirmation'">Ketik HAPUS untuk mengonfirmasi</label>
+                    <FormInput :id="fieldId + '-confirmation'" v-model="form.confirmation" required pattern="HAPUS" autocomplete="off" spellcheck="false" />
+                </div>
+            </fieldset>
             <div
                 v-if="Object.keys(form.errors).length"
                 role="alert"
@@ -74,7 +75,7 @@ function submit() {
                     {{ error }}
                 </p>
             </div>
-            <div class="sip-tuntas-actions mt-4">
+            <div class="delete-record-actions">
                 <button
                     type="button"
                     class="sip-tuntas-button secondary"
@@ -92,5 +93,11 @@ function submit() {
                 </button>
             </div>
         </form>
-    </ModalDialog>
+    </WorkspaceDialog>
 </template>
+
+<style scoped>
+.delete-record-form, .delete-record-fields { display: grid; gap: 1rem; min-width: 0; }
+.delete-record-target { display: grid; gap: 0.25rem; overflow-wrap: anywhere; }
+.delete-record-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; padding-top: 0.875rem; border-top: 1px solid var(--border); }
+</style>

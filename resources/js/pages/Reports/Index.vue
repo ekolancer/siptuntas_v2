@@ -266,9 +266,10 @@ function submit() {
         </p>
         <WorkspaceDialog
             ref="createDialog"
-            title="Catat laporan"
+            title="Catat Laporan"
             :show-close="!form.processing"
         >
+            <template #icon><ClipboardPlus :size="20" aria-hidden="true" /></template>
             <div
                 v-if="Object.keys(form.errors).length"
                 class="sip-tuntas-notice danger mb-4"
@@ -282,7 +283,9 @@ function submit() {
                     </li>
                 </ul>
             </div>
-            <form @submit.prevent="submit">
+            <form class="report-entry-form" :aria-busy="form.processing" @submit.prevent="submit">
+                <fieldset :disabled="form.processing" class="report-entry-group">
+                    <legend>Identitas laporan</legend>
                 <div class="sip-tuntas-form-grid">
                     <div class="sip-tuntas-field">
                         <label for="source">Sumber pemeriksaan</label
@@ -338,6 +341,12 @@ function submit() {
                             max="2200"
                         />
                     </div>
+                </div>
+                </fieldset>
+                <fieldset :disabled="form.processing" class="report-entry-group">
+                    <legend>Dokumen pendukung</legend>
+                    <p class="sip-tuntas-muted mb-3">Tautan dokumen dapat diisi jika tersedia.</p>
+                    <div class="sip-tuntas-form-grid">
                     <div class="sip-tuntas-field">
                         <label for="report-link">Tautan LHP</label
                         ><FormInput
@@ -346,7 +355,7 @@ function submit() {
                             type="url"
                         />
                     </div>
-                    <div class="sip-tuntas-field wide">
+                    <div class="sip-tuntas-field">
                         <label for="assignment-link">Tautan surat tugas</label
                         ><FormInput
                             id="assignment-link"
@@ -355,10 +364,11 @@ function submit() {
                         />
                     </div>
                 </div>
+                </fieldset>
                 <section
                     v-for="(finding, index) in form.findings"
                     :key="index"
-                    class="sip-tuntas-item"
+                    class="report-entry-group"
                 >
                     <div class="sip-tuntas-heading">
                         <h3>Temuan {{ index + 1 }}</h3>
@@ -366,6 +376,7 @@ function submit() {
                             v-if="form.findings.length > 1"
                             type="button"
                             class="sip-tuntas-button secondary"
+                            :disabled="form.processing"
                             @click="form.findings.splice(index, 1)"
                         >
                             Hapus temuan
@@ -374,13 +385,15 @@ function submit() {
                     <FindingFields
                         v-model="form.findings[index]"
                         :units="units"
+                        audited-unit-level="eselon2"
                         :prefix="'new-' + index + '-'"
                     />
                 </section>
-                <div class="sip-tuntas-actions mt-6">
+                <div class="report-entry-actions">
                     <button
                         type="button"
                         class="sip-tuntas-button secondary"
+                        :disabled="form.processing"
                         @click="form.findings.push(blankFinding())"
                     >
                         Tambah temuan</button

@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
         true,
     );
 });
-defineProps<{ units: Unit[]; prefix: string }>();
+defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string }>();
 </script>
 <template>
     <div ref="container">
@@ -91,11 +91,11 @@ defineProps<{ units: Unit[]; prefix: string }>();
                     >
                         <option value="">Pilih unit</option>
                         <option
-                            v-for="unit in units"
+                            v-for="unit in units.filter((unit) => !auditedUnitLevel || unit.organization_level === auditedUnitLevel)"
                             :key="unit.id"
                             :value="unit.id"
                         >
-                            {{ unit.name }} · {{ unit.organization_level }}
+                            {{ auditedUnitLevel ? unit.name : `${unit.name} · ${unit.organization_level}` }}
                         </option>
                     </FormSelect>
                 </div>

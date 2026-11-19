@@ -749,3 +749,33 @@
         opacity: 0;
     }
 }
+
+.report-entry-form { display: grid; gap: 1.25rem; }
+.report-entry-group { min-width: 0; }
+.report-entry-group > legend {
+    margin-bottom: 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 650;
+    color: var(--foreground);
+}
+.report-entry-group + .report-entry-group {
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+}
+.report-entry-form .sip-tuntas-form-grid { gap: 0.875rem; }
+.report-entry-form .sip-tuntas-item {
+    margin-top: 1rem;
+    padding: 1rem 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+}
+.report-entry-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--border);
+}

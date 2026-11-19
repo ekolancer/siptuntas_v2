@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
 import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
 import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
@@ -36,8 +37,8 @@ const props = defineProps<{
 }>();
 const { can } = useAccess();
 const active = ref('overview');
-const correcting = ref(false);
-const reassigning = ref(false);
+const correctionDialog = ref<InstanceType<typeof WorkspaceDialog>>();
+const assignmentDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const historicalExpanded = ref(false);
 const correction = useForm<
     FindingInput & { lock_version: number; reason: string }
@@ -87,11 +88,26 @@ function finalStatusLabel(id: number) {
         ? 'Selesai pada cutoff'
         : historicalStatus(id) ?? 'Belum disetujui');
 }
+function submitAssignment() {
+    assignment.lock_version = props.finding.lock_version;
+    assignment.post(`/temuan/${props.finding.public_id}/reassign`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            assignmentDialog.value?.close();
+            assignment.reason = '';
+            assignment.clearErrors();
+        },
+    });
+}
 function submitCorrection() {
     correction.lock_version = props.finding.lock_version;
     correction.post('/temuan/' + props.finding.public_id + '/correct', {
         preserveScroll: true,
-        onSuccess: () => (correcting.value = false),
+        onSuccess: () => {
+            correctionDialog.value?.close();
+            correction.reason = '';
+            correction.clearErrors();
+        },
     });
 }
 const stageNames: Record<string, string> = {
@@ -126,6 +142,7 @@ const sectionNames: Record<string, string> = {
             <PermanentDeleteButton
                 v-if="can('findings.delete')"
                 icon-only
+                resource-label="Temuan"
                 :url="'/temuan/' + finding.public_id"
                 :title="finding.title"
                 :version="finding.lock_version"
@@ -139,9 +156,8 @@ const sectionNames: Record<string, string> = {
                 class="sip-tuntas-button secondary report-action-icon"
                 aria-label="Koreksi temuan"
 
-                :aria-expanded="correcting"
-                aria-controls="finding-correction"
-                @click="correcting = !correcting"
+                aria-haspopup="dialog"
+                @click="correctionDialog?.showModal()"
             >
                 <ClipboardPen :size="18" aria-hidden="true" /></button
             ></ActionTooltip><ActionTooltip label="Alihkan inspektorat" v-if="
@@ -152,9 +168,8 @@ const sectionNames: Record<string, string> = {
                 class="sip-tuntas-button secondary report-action-icon"
                 aria-label="Alihkan inspektorat"
 
-                :aria-expanded="reassigning"
-                aria-controls="finding-assignment"
-                @click="reassigning = !reassigning"
+                aria-haspopup="dialog"
+                @click="assignmentDialog?.showModal()"
             >
                 <ArrowRightLeft :size="18" aria-hidden="true" />
             </button></ActionTooltip></template
@@ -301,60 +316,40 @@ const sectionNames: Record<string, string> = {
             </p>
         </section>
 
-        <section
-            v-if="correcting"
-            id="finding-correction"
-            class="sip-tuntas-section"
-        >
-            <h2>Koreksi substansi dan acuan</h2>
-            <p class="sip-tuntas-notice">
-                Koreksi membatalkan penilaian aktif temuan ini. Nilai awal dan
-                keputusan terdahulu tetap menjadi riwayat.
-            </p>
-            <form @submit.prevent="submitCorrection">
-                <FindingFields
-                    v-model="correction"
-                    :units="units"
-                    prefix="correction-"
-                />
-                <div class="sip-tuntas-field mt-4">
-                    <label for="correction-reason">Alasan koreksi</label
-                    ><FormTextarea
-                        id="correction-reason"
-                        v-model="correction.reason"
-                        required
-                        maxlength="2000"
-                    />
+        <WorkspaceDialog ref="correctionDialog" title="Koreksi Temuan" id-prefix="finding-correction">
+            <template #icon><ClipboardPen :size="20" aria-hidden="true" /></template>
+            <form class="finding-correction-form" :aria-busy="correction.processing" @submit.prevent="submitCorrection">
+                <p class="sip-tuntas-notice">
+                    Koreksi membatalkan penilaian aktif temuan ini. Nilai awal dan
+                    keputusan terdahulu tetap menjadi riwayat.
+                </p>
+                <fieldset :disabled="correction.processing">
+                    <legend class="sr-only">Data temuan dan alasan koreksi</legend>
+                    <FindingFields v-model="correction" :units="units" audited-unit-level="eselon2" prefix="correction-" />
+                    <div class="sip-tuntas-field mt-4">
+                        <label for="correction-reason">Alasan koreksi</label>
+                        <FormTextarea id="correction-reason" v-model="correction.reason" required maxlength="2000" />
+                    </div>
+                </fieldset>
+                <div v-if="Object.keys(correction.errors).length" class="sip-tuntas-notice danger" role="alert">
+                    <strong>Koreksi belum dapat disimpan</strong>
+                    <ul><li v-for="(message, key) in correction.errors" :key="key">{{ message }}</li></ul>
                 </div>
-                <button
-                    class="sip-tuntas-button mt-4"
-                    :disabled="correction.processing"
-                >
-                    Konfirmasi koreksi
-                </button>
+                <footer class="finding-correction-actions">
+                    <button type="button" class="sip-tuntas-button secondary" :disabled="correction.processing" @click="correctionDialog?.close()">Batal</button>
+                    <button type="submit" class="sip-tuntas-button" :disabled="correction.processing">{{ correction.processing ? 'Menyimpan koreksi…' : 'Konfirmasi koreksi' }}</button>
+                </footer>
             </form>
-        </section>
-        <section
-            v-if="reassigning"
-            id="finding-assignment"
-            class="sip-tuntas-section"
-        >
-            <h2>Pengalihan penanggung jawab</h2>
-            <p class="sip-tuntas-muted mb-4">
-                Pengalihan inspektorat mengubah cakupan akses dan tidak otomatis
-                membatalkan penilaian.
-            </p>
-            <form
-                @submit.prevent="
-                    assignment.lock_version = finding.lock_version;
-                    assignment.post('/temuan/' + finding.public_id + '/reassign', {
-                        preserveScroll: true,
-                        onSuccess: () => (reassigning = false),
-                    });
-                "
-            >
+        </WorkspaceDialog>
+        <WorkspaceDialog ref="assignmentDialog" title="Alihkan Inspektorat" compact>
+            <template #icon><ArrowRightLeft :size="20" aria-hidden="true" /></template>
+            <form class="finding-correction-form" :aria-busy="assignment.processing" @submit.prevent="submitAssignment">
+                <p class="sip-tuntas-notice">Pengalihan inspektorat mengubah cakupan akses dan tidak otomatis membatalkan penilaian.</p>
+                <div class="sip-tuntas-field"><span class="sip-tuntas-muted">Inspektorat saat ini</span><strong>{{ unit(finding.handling_unit_id) }}</strong></div>
+                <fieldset :disabled="assignment.processing">
+                    <legend class="sr-only">Tujuan dan alasan pengalihan</legend>
                 <div class="sip-tuntas-form-grid">
-                    <div class="sip-tuntas-field">
+                    <div class="sip-tuntas-field wide">
                         <label for="handling-unit">Inspektorat baru</label
                         ><FormSelect
                             id="handling-unit"
@@ -382,14 +377,16 @@ const sectionNames: Record<string, string> = {
                         />
                     </div>
                 </div>
-                <button
-                    class="sip-tuntas-button mt-4"
-                    :disabled="assignment.processing"
-                >
-                    Simpan pengalihan
-                </button>
+                </fieldset>
+                <div v-if="Object.keys(assignment.errors).length" class="sip-tuntas-notice danger" role="alert">
+                    <p v-for="(message, key) in assignment.errors" :key="key">{{ message }}</p>
+                </div>
+                <footer class="finding-correction-actions">
+                    <button type="button" class="sip-tuntas-button secondary" :disabled="assignment.processing" @click="assignmentDialog?.close()">Batal</button>
+                    <button type="submit" class="sip-tuntas-button" :disabled="assignment.processing">{{ assignment.processing ? 'Mengalihkan…' : 'Alihkan inspektorat' }}</button>
+                </footer>
             </form>
-        </section>
+        </WorkspaceDialog>
         <nav class="report-tabs finding-section-nav" aria-label="Bagian temuan">
             <button
                 v-for="tab in [
@@ -721,6 +718,27 @@ const sectionNames: Record<string, string> = {
 </template>
 
 <style scoped>
+.finding-correction-form { display: grid; gap: 1rem; }
+.finding-correction-form > fieldset { min-width: 0; }
+.finding-correction-form :deep(.sip-tuntas-form-grid) { gap: 0.875rem; }
+.finding-correction-form :deep(.sip-tuntas-item) {
+    margin-top: 1.25rem;
+    padding: 1rem 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+}
+.finding-correction-form :deep(.sip-tuntas-heading) { margin-bottom: 0.75rem; }
+.finding-correction-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    border-top: 1px solid var(--border);
+    padding-top: 0.875rem;
+}
+
 .finding-panel-heading {
     display: flex;
     flex-wrap: wrap;
