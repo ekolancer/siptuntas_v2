@@ -229,6 +229,9 @@ Nama file migration schema awal dipertahankan untuk menjaga riwayat migration.
 
 ## Komponen antarmuka
 
+Panduan instalasi server dev, worker, scheduler, dan pembaruan tersedia di
+[Panduan deployment server dev](docs/deployment-dev.md).
+
 Dokumentasi proses bisnis tersedia di [indeks rancangan](docs/rancangan/README.md),
 termasuk [flowchart temuan APIP](docs/rancangan/05-flowchart-temuan-apip.md)
 dan [rencana perbaikan alur](docs/rancangan/06-rencana-perbaikan-alur-temuan.md).
