@@ -54,7 +54,7 @@ class BnpbOrganizationSeeder extends Seeder
                 $existing = DB::table('organizational_units')->where('code', $code)->first();
                 $attributes = [
                     'name' => $name,
-                    'parent_id' => $parentCode === null ? null : $ids[$parentCode],
+                    'parent_id' => $parentCode === null ? null : ($this->parentId($ids, $parentCode)),
                     'organization_level' => $level,
                     'classification' => $classification,
                     'updated_at' => $timestamp,
@@ -72,5 +72,11 @@ class BnpbOrganizationSeeder extends Seeder
                 }
             }
         });
+    }
+
+    /** @param array<string, int> $ids */
+    private function parentId(array $ids, string $code): int
+    {
+        return $ids[$code] ?? throw new \LogicException('Parent unit must be seeded before its child.');
     }
 }

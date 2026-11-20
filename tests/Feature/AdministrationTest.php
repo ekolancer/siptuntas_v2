@@ -89,7 +89,8 @@ class AdministrationTest extends TestCase
         $validate = new \ReflectionMethod($controller, 'validateOrganization');
         $validate->invoke($controller, null, ['parent_id' => $this->unit, 'organization_level' => 'eselon1', 'is_active' => true]);
         $this->addToAssertionCount(1);
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectExceptionMessage('Akar organisasi tidak dapat dinonaktifkan.');
         $validate->invoke($controller, $this->unit, ['parent_id' => null, 'organization_level' => 'eselon1', 'is_active' => false]);
     }
 

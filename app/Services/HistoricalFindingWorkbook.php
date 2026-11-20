@@ -15,6 +15,7 @@ class HistoricalFindingWorkbook
 
     private const FINDING_HEADERS = ['ID laporan sumber', 'ID temuan asal', 'ID saran sumber', 'Kode unit diperiksa', 'Kode inspektorat', 'Judul temuan', 'Uraian temuan', 'Isi saran', 'Jenis saran', 'Nilai acuan (Rp)', 'Status per cutoff', 'Nilai tindak lanjut (Rp)', 'Tautan bukti', 'Catatan'];
 
+    /** @return array<string, mixed> */
     public function preview(string $path, string $cutoff): array
     {
         $this->checkArchive($path);
@@ -35,6 +36,7 @@ class HistoricalFindingWorkbook
             $issues[] = compact('sheet', 'row', 'column', 'message');
         };
         $reportMap = [];
+        $reportRowNumbers = [];
         foreach ($reports as $row => $r) {
             $id = $r['ID laporan sumber'];
             if ($id === '') {
@@ -47,6 +49,7 @@ class HistoricalFindingWorkbook
 
                 continue;
             }
+            $reportRowNumbers[$id] = $row;
             $reportMap[$id] = $r + ['_row' => $row];
             foreach (['Sumber audit', 'Nomor laporan', 'Tanggal laporan', 'Tahun audit', 'Judul laporan'] as $field) {
                 if ($r[$field] === '') {
@@ -134,12 +137,12 @@ class HistoricalFindingWorkbook
         }
         foreach ($reportMap as $id => $report) {
             if (! ($findingCount[$id] ?? 0)) {
-                $add('Laporan', $report['_row'], 'ID laporan sumber', 'Laporan ini belum memiliki temuan dan saran.');
+                $add('Laporan', $reportRowNumbers[$id], 'ID laporan sumber', 'Laporan ini belum memiliki temuan dan saran.');
             }
-            $allSs = count($reportStatus[$id] ?? []) > 0 && ! array_diff($reportStatus[$id] ?? [], ['SS']);
+            $allSs = count($reportStatus[$id] ?? []) > 0 && ! array_diff($reportStatus[$id], ['SS']);
             $expected = $allSs ? 'Ditutup' : 'Terbuka';
             if ($report['Status laporan asal'] !== $expected) {
-                $add('Laporan', $report['_row'], 'Status laporan asal', "Status tidak sesuai: seluruh saran SS berarti Ditutup; jika masih ada BSS/BTL berarti Terbuka (seharusnya {$expected}).");
+                $add('Laporan', $reportRowNumbers[$id], 'Status laporan asal', "Status tidak sesuai: seluruh saran SS berarti Ditutup; jika masih ada BSS/BTL berarti Terbuka (seharusnya {$expected}).");
             }
         }
         $digest = hash_file('sha256', $path);
@@ -170,6 +173,7 @@ class HistoricalFindingWorkbook
         return ['digest' => $digest, 'cutoff_date' => $cutoff, 'reports' => array_values($reportMap), 'recommendations' => $recommendations, 'units' => $units->map(fn ($unit) => (int) $unit->id)->all(), 'issues' => $issues, 'summary' => ['reports' => count($reportMap), 'findings' => count($recommendations), 'recommendations' => count($recommendations), 'closed_reports' => count(array_filter($reportMap, fn ($r) => $r['Status laporan asal'] === 'Ditutup')), 'open_reports' => count(array_filter($reportMap, fn ($r) => $r['Status laporan asal'] === 'Terbuka'))], 'already_imported' => $existing];
     }
 
+    /** @return array<string, list<list<string>>> */
     private function readSheets(string $path): array
     {
         $options = new Options;
@@ -193,6 +197,11 @@ class HistoricalFindingWorkbook
         }
     }
 
+    /**
+     * @param  list<list<string>>  $rows
+     * @param  list<string>  $required
+     * @return array<int, array<string, string>>
+     */
     private function records(array $rows, array $required, string $sheet): array
     {
         $headerRow = null;

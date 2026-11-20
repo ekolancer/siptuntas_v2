@@ -54,7 +54,7 @@ class DashboardController extends Controller
         $empty = fn () => ['findings' => 0, 'recommendations' => 0, 'amount' => '0.00',
             'statuses' => array_fill_keys(['SS', 'BSS', 'BTL'], ['count' => 0, 'amount' => '0.00'])];
         $rows = [];
-        foreach ((clone $base)->select('findings.id', 'ar.audit_year')->cursor() as $finding) {
+        foreach ((clone $base)->select('findings.id', 'ar.audit_year')->toBase()->cursor() as $finding) {
             $key = $finding->audit_year ?? 'unknown';
             $rows[$key] ??= ['year' => $finding->audit_year] + $empty();
             $rows[$key]['findings']++;
@@ -108,7 +108,7 @@ class DashboardController extends Controller
                 'ou.id as unit_id', 'r.id as recommendation_id', 'r.kind', 'r.effective_baseline_amount',
                 'item_report.source', 'fi.final_status')
             ->selectRaw('EXISTS (SELECT 1 FROM historical_import_recommendations hir WHERE hir.recommendation_id = r.id) as is_historical')
-            ->orderBy('r.id')->get();
+            ->orderBy('r.id')->toBase()->get();
         $findingUnits = [];
         foreach ($itemRows as $item) {
             $findingUnits[$item->finding_id] = $item->unit_id;
@@ -120,10 +120,12 @@ class DashboardController extends Controller
         }
         foreach ($itemRows as $item) {
             $key = $item->audit_year ?? 'unknown';
+            $rows[$key] ??= ['year' => $item->audit_year] + $empty();
             $status = $item->effective_status;
             $amount = $item->kind === 'financial' ? FindingWorkflow::amount($item->effective_baseline_amount) : '0.00';
             $rows[$key]['recommendations']++;
             $rows[$key]['amount'] = bcadd($rows[$key]['amount'], $amount, 2);
+            $rows[$key]['statuses'][$status] ??= ['count' => 0, 'amount' => '0.00'];
             $rows[$key]['statuses'][$status]['count']++;
             $rows[$key]['statuses'][$status]['amount'] = bcadd($rows[$key]['statuses'][$status]['amount'], $amount, 2);
 
@@ -138,7 +140,7 @@ class DashboardController extends Controller
                 $target = &$unitRows[$targetId];
             }
             if (! isset($target)) {
-                $target = ['unit_id' => $targetId, 'unit' => $isDirectEselon1 ? 'Langsung pada Eselon 1' : ($units->get($unitId)?->name ?? 'Unit belum dipetakan')] + $empty();
+                $target = ['unit_id' => $targetId, 'unit' => $isDirectEselon1 ? 'Langsung pada Eselon 1' : ($units->get($unitId)->name ?? 'Unit belum dipetakan')] + $empty();
             }
             $target['recommendations']++;
             $target['statuses'][$status]['count']++;
@@ -211,7 +213,7 @@ class DashboardController extends Controller
                 $directEselon1Rows[0]['findings']++;
                 $unitFindingIds[0][$findingId] = true;
             } else {
-                $unitRows[$unitId] ??= ['unit_id' => $unitId, 'unit' => $units->get($unitId)?->name ?? 'Unit belum dipetakan'] + $empty();
+                $unitRows[$unitId] ??= ['unit_id' => $unitId, 'unit' => $units->get($unitId)->name ?? 'Unit belum dipetakan'] + $empty();
                 $unitRows[$unitId]['findings']++;
                 $unitFindingIds[$unitId][$findingId] = true;
             }
@@ -237,11 +239,11 @@ class DashboardController extends Controller
         }
         unset($row);
         if ($scope === 'audited_eselon1') {
-            $unitRows = array_merge(array_values($unitRows), array_values($directEselon1Rows));
+            $unitRows = array_merge(array_values($unitRows), $directEselon1Rows);
         }
         $unitRows = array_values($unitRows);
         foreach ($unitRows as &$unitRow) {
-            $unitRow['completed_percent'] = $unitRow['recommendations'] ? round($unitRow['statuses']['SS']['count'] * 100 / $unitRow['recommendations'], 1) : 0;
+            $unitRow['completed_percent'] = $this->completedPercent($unitRow['statuses']['SS']['count'], $unitRow['recommendations']);
             $unitRow['unfinished'] = $unitRow['recommendations'] - $unitRow['statuses']['SS']['count'];
         }
         unset($unitRow);
@@ -274,6 +276,12 @@ class DashboardController extends Controller
         ]);
     }
 
+    private function completedPercent(int $completed, int $total): float
+    {
+        return $total > 0 ? round($completed * 100 / $total, 1) : 0.0;
+    }
+
+    /** @return array<string, mixed> */
     private function slaReminderSummary(): array
     {
         $settings = app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
@@ -312,8 +320,8 @@ class DashboardController extends Controller
             $unit = $units->get($item->unit_id);
             $eselon1 = $unit?->organization_level === 'eselon1' ? $unit : $units->get($unit?->parent_id);
             $eselon2 = $unit?->organization_level === 'eselon2' ? $unit : null;
-            $key = ($eselon1?->id ?? 0).':'.($eselon2?->id ?? 0);
-            $summary[$key] ??= ['eselon1' => $eselon1?->name ?? 'Unit belum dipetakan', 'eselon2' => $eselon2?->name ?? 'Langsung pada Eselon 1', 'critical' => 0, 'overdue' => 0];
+            $key = ($eselon1->id ?? 0).':'.($eselon2->id ?? 0);
+            $summary[$key] ??= ['eselon1' => $eselon1->name ?? 'Unit belum dipetakan', 'eselon2' => $eselon2->name ?? 'Langsung pada Eselon 1', 'critical' => 0, 'overdue' => 0];
             $summary[$key][$category === 'critical' ? 'critical' : 'overdue']++;
         }
         $rows = collect($summary)->sortBy([['overdue', 'desc'], ['critical', 'desc'], ['eselon1', 'asc'], ['eselon2', 'asc']])->values();

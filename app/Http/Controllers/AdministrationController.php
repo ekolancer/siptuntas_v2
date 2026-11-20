@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Str;
 use App\Models\User;
 use App\Services\AccessService;
 use App\Services\AuditService;
@@ -13,11 +12,13 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -205,7 +206,9 @@ class AdministrationController extends Controller
                 while ($ancestor->parent_id && ! isset($visited[$ancestor->id])) {
                     $visited[$ancestor->id] = true;
                     $ancestor = $all->get($ancestor->parent_id);
-                    if (! $ancestor) break;
+                    if (! $ancestor) {
+                        break;
+                    }
                     $included->put($ancestor->id, true);
                 }
             }
@@ -213,7 +216,9 @@ class AdministrationController extends Controller
             $visited = [];
             $walk = function ($parentId, int $depth) use (&$walk, &$visited, $all, $included, $matching, $ordered): void {
                 foreach ($all->where('parent_id', $parentId) as $unit) {
-                    if (isset($visited[$unit->id])) continue;
+                    if (isset($visited[$unit->id])) {
+                        continue;
+                    }
                     $visited[$unit->id] = true;
                     if ($included->has($unit->id)) {
                         $unit->parent_name = $all->get($unit->parent_id)?->name;
@@ -249,9 +254,11 @@ class AdministrationController extends Controller
                 }
                 $pageRows = $pageRows->concat($branch);
             }
-            if ($pageRows->isNotEmpty()) $pages->push($pageRows);
+            if ($pageRows->isNotEmpty()) {
+                $pages->push($pageRows);
+            }
             $page = min(max(1, (int) $request->input('page', 1)), max(1, $pages->count()));
-            $records = new \Illuminate\Pagination\LengthAwarePaginator($pages->get($page - 1, collect()), max(1, $pages->count()) * 20, 20, $page, ['path' => $request->url(), 'query' => $request->query()]);
+            $records = new LengthAwarePaginator($pages->get($page - 1, collect()), max(1, $pages->count()) * 20, 20, $page, ['path' => $request->url(), 'query' => $request->query()]);
             $records = $records->toArray();
             $records['total'] = $ordered->count();
             $offset = $pages->take($page - 1)->sum(fn ($rows) => $rows->count());
@@ -527,11 +534,11 @@ class AdministrationController extends Controller
     private function validateOrganization(?int $id, array $data): void
     {
         $parentId = (int) ($data['parent_id'] ?? 0);
-        $existing = $id ? DB::table('organizational_units')->find($id) : null;
+        $existing = $id ? DB::table('organizational_units')->where('id', $id)->first() : null;
         abort_if($existing && $existing->code === 'BNPB' && $parentId, 422, 'Akar organisasi tidak dapat dipindahkan ke bawah unit lain.');
         abort_if($existing && $parentId && DB::table('organizational_units')->where('parent_id', $id)->where('organization_level', 'eselon1')->exists(), 422, 'Pindahkan anak Eselon I terlebih dahulu sebelum memindahkan unit ini.');
         abort_if($id && $parentId === $id, 422, 'Unit tidak boleh menjadi induk dirinya sendiri.');
-        $parent = $parentId ? DB::table('organizational_units')->find($parentId) : null;
+        $parent = $parentId ? DB::table('organizational_units')->where('id', $parentId)->first() : null;
         if ($parentId) {
             abort_unless($parent && $parent->is_active, 422, 'Pilih unit induk yang aktif.');
             abort_unless($parent->organization_level === 'eselon1', 422, 'Unit induk harus merupakan Eselon I atau akar organisasi.');
@@ -543,7 +550,7 @@ class AdministrationController extends Controller
             while ($ancestor) {
                 abort_if(($id && (int) $ancestor->id === $id) || isset($visited[$ancestor->id]), 422, 'Pemindahan ini membentuk hubungan induk yang melingkar.');
                 $visited[$ancestor->id] = true;
-                $ancestor = $ancestor->parent_id ? DB::table('organizational_units')->find($ancestor->parent_id) : null;
+                $ancestor = $ancestor->parent_id ? DB::table('organizational_units')->where('id', $ancestor->parent_id)->first() : null;
             }
         } else {
             abort_unless($data['organization_level'] === 'eselon1', 422, 'Eselon II harus mempunyai unit induk aktif.');
@@ -559,7 +566,7 @@ class AdministrationController extends Controller
 
     private function assertOrganizationCanDeactivate(int $id): void
     {
-        $unit = DB::table('organizational_units')->find($id);
+        $unit = DB::table('organizational_units')->where('id', $id)->first();
         $blockers = [
             'Akar organisasi tidak dapat dinonaktifkan.' => $unit && ($unit->code === 'BNPB' || ($unit->parent_id === null && ! DB::table('organizational_units')->whereNull('parent_id')->where('id', '!=', $id)->where('is_active', true)->exists())),
             'Nonaktifkan atau pindahkan unit anak terlebih dahulu.' => DB::table('organizational_units')->where('parent_id', $id)->where('is_active', true)->exists(),

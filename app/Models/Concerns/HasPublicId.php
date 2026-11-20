@@ -11,6 +11,7 @@ trait HasPublicId
         resolveRouteBindingQuery as resolveUuidRouteBindingQuery;
     }
 
+    /** @return list<string> */
     public function uniqueIds(): array
     {
         return ['public_id'];

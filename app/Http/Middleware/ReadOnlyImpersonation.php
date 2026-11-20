@@ -25,8 +25,8 @@ class ReadOnlyImpersonation
             return $next($request);
         }
 
-        $actor = User::query()->find($state['actor_id'] ?? null);
-        $target = User::query()->find($state['target_id'] ?? null);
+        $actor = User::query()->where('id', $state['actor_id'] ?? null)->first();
+        $target = User::query()->where('id', $state['target_id'] ?? null)->first();
         $access = app(AccessService::class);
         $assignment = $actor && $target ? $access->impersonationAssignment($actor, $target) : null;
         $valid = $actor && $target && $actor->is_active && $assignment

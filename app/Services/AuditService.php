@@ -79,7 +79,7 @@ class AuditService
             'occurred_at' => now(), 'actor_user_id' => $user?->id,
             'actor_type' => $user ? 'user' : (app()->runningInConsole() ? 'system' : 'anonymous'),
             'actor_snapshot' => json_encode($user ? ['id' => $user->id, 'name' => $user->name] : []),
-            'assignment_id' => $assignment?->id ?? ($context['assignment_id'] ?? null),
+            'assignment_id' => $assignment->id ?? ($context['assignment_id'] ?? null),
             'authority_snapshot' => json_encode($assignment ? ['role_id' => $assignment->role_id, 'scope_type' => $assignment->scope_type, 'scope_unit_id' => $assignment->scope_unit_id, 'action' => $action, 'permission_codes' => app(AccessService::class)->permissions($user)] : []),
             'module' => explode('.', $action)[0], 'action' => $action, 'result' => $result,
             'resource_type' => $resourceType, 'resource_id' => $resourceId,

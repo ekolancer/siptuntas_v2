@@ -143,12 +143,9 @@ class ReportController extends Controller
             'source_report_id' => $historicalBatch->source_report_id,
             'source_metadata' => json_decode($historicalBatch->source_metadata, true),
         ] : null;
-        $payload['findings'] = array_map(function (array $finding) use ($visible) {
-            $model = $visible->find($finding['id']);
-            $finding['historically_complete'] = $this->workflow->isHistoricallyComplete($model);
-
-            return $finding;
-        }, $payload['findings']);
+        $payload['findings'] = $visible->map(function (Finding $finding) {
+            return $finding->toArray() + ['historically_complete' => $this->workflow->isHistoricallyComplete($finding)];
+        })->all();
         $payload['lifecycle_events'] = $covers ? DB::table('report_lifecycle_events as events')
             ->leftJoin('users as actors', 'actors.id', '=', 'events.actor_id')
             ->where('events.audit_report_id', $report->id)
@@ -181,9 +178,11 @@ class ReportController extends Controller
                                 $financialSummary['recognized'] = bcadd($financialSummary['recognized'], $amount, 2);
                             }
                         }
+
                         continue;
                     }
                     $financialSummary['unfinalized']++;
+
                     continue;
                 }
                 $items = DB::table('finalization_items as fi')->join('recommendations as r', 'r.id', '=', 'fi.recommendation_id')->where('fi.finalization_batch_id', $finding->current_finalization_id)->where('r.kind', 'financial')->select('fi.recognized_amount', 'r.effective_baseline_amount')->get();

@@ -32,7 +32,7 @@ class ImpersonationController extends Controller
             throw ValidationException::withMessages(['password' => 'Kata sandi tidak sesuai.']);
         }
 
-        $target = User::query()->findOrFail($data['target_id']);
+        $target = User::query()->where('id', $data['target_id'])->firstOrFail();
         $assignment = $access->impersonationAssignment($request->user(), $target);
         if (! $assignment) {
             throw ValidationException::withMessages(['target_id' => 'Akun ini tidak dapat dipilih untuk impersonasi.']);
@@ -56,8 +56,8 @@ class ImpersonationController extends Controller
     {
         $state = $request->session()->get('impersonation');
         if (is_array($state)) {
-            $actor = User::query()->find($state['actor_id'] ?? null);
-            $target = User::query()->find($state['target_id'] ?? null);
+            $actor = User::query()->where('id', $state['actor_id'] ?? null)->first();
+            $target = User::query()->where('id', $state['target_id'] ?? null)->first();
             if ($actor && $target) {
                 $audit->recordImpersonationEnd($actor, $target, $state);
             }

@@ -8,13 +8,10 @@ use Illuminate\Support\Facades\DB;
 
 class RecommendationPicSla
 {
-    private ?array $slaSettings = null;
-
-    public function setSettings(array $settings): void
-    {
-        $this->slaSettings = $settings;
-    }
-
+    /**
+     * @param  array<array-key, \stdClass>  $recommendations
+     * @return array<int, array<string, mixed>>
+     */
     public function evaluateMany(array $recommendations, ?CarbonImmutable $today = null): array
     {
         $ids = array_map(static fn ($row) => (int) $row->recommendation_id, $recommendations);
@@ -105,7 +102,7 @@ class RecommendationPicSla
             $snapshot = $snapshots->where('recommendation_id', $rec->id)->last();
             $dayCount = $finished && $snapshot?->sla_pic_days !== null ? (int) $snapshot->sla_pic_days : count($days);
             $results[$rec->id] = ['days' => $dayCount, 'paused' => ! $running && ! $finished, 'finished' => $finished,
-                'running' => $running && ! $finished, 'days_remaining' => max(0, (int) (json_decode($snapshot?->sla_thresholds ?? 'null', true)['sla.critical_days'] ?? RecommendationAgeSla::DEFAULTS['sla.critical_days']) - $dayCount),
+                'running' => $running, 'days_remaining' => max(0, (int) (json_decode($snapshot->sla_thresholds ?? 'null', true)['sla.critical_days'] ?? RecommendationAgeSla::DEFAULTS['sla.critical_days']) - $dayCount),
                 'finished_at' => $final?->finalized_at,
                 'thresholds' => $snapshot ? json_decode($snapshot->sla_thresholds, true) : $currentSettings];
         }
@@ -113,6 +110,10 @@ class RecommendationPicSla
         return $results;
     }
 
+    /**
+     * @param  array<string, int|string>  $settings
+     * @return array<string, mixed>
+     */
     public function snapshot(Recommendation $recommendation, array $settings, ?CarbonImmutable $at = null): array
     {
         $result = $this->evaluate($recommendation, $at?->startOfDay());
@@ -122,6 +123,7 @@ class RecommendationPicSla
         return $result;
     }
 
+    /** @return array<string, mixed> */
     public function evaluate(Recommendation|int $recommendation, ?CarbonImmutable $today = null): array
     {
         $recommendation = $recommendation instanceof Recommendation
@@ -159,7 +161,7 @@ class RecommendationPicSla
         $final = DB::table('finalization_items as fi')->join('finalization_batches as fb', 'fb.id', '=', 'fi.finalization_batch_id')
             ->join('findings as f', 'f.id', '=', 'fb.finding_id')->whereColumn('f.current_finalization_id', 'fb.id')
             ->where('fi.recommendation_id', $recommendation->id)->where('fi.final_status', 'SS')
-            ->where('fb.finalized_at', '<=', $today->endOfDay())->orderBy('fb.finalized_at')->get(['fb.finalized_at'])->last();
+            ->where('fb.finalized_at', '<=', $today->endOfDay())->orderByDesc('fb.finalized_at')->first(['fb.finalized_at']);
         $finished = $final !== null;
         if ($finished) {
             $finishDate = CarbonImmutable::parse($final->finalized_at)->setTimezone('Asia/Jakarta')->startOfDay();
@@ -174,6 +176,7 @@ class RecommendationPicSla
             'finished_at' => $final?->finalized_at, 'thresholds' => app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS];
     }
 
+    /** @param array<string, true> $days */
     private function includeDates(array &$days, CarbonImmutable $from, CarbonImmutable $through): void
     {
         for ($day = $from; $day->lessThanOrEqualTo($through); $day = $day->addDay()) {

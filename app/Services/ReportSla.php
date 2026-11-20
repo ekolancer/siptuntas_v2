@@ -31,6 +31,7 @@ class ReportSla
         return count($days);
     }
 
+    /** @param array<string, true> $days */
     private function includeDates(array &$days, CarbonImmutable $from, CarbonImmutable $through): void
     {
         for ($day = $from; $day->lessThanOrEqualTo($through); $day = $day->addDay()) {

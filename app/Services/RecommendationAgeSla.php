@@ -13,6 +13,10 @@ class RecommendationAgeSla
         'sla.critical_days' => 60,
     ];
 
+    /**
+     * @param  array<string, int|string>  $settings
+     * @return list<array{key: string, name: int|string, range: string, end: int|null, value: int}>
+     */
     public static function buckets(array $settings): array
     {
         $buckets = [];
@@ -34,6 +38,10 @@ class RecommendationAgeSla
         return $buckets;
     }
 
+    /**
+     * @param  array<string, int|string>  $settings
+     * @return array{key: string, name: int|string}
+     */
     public static function classify(int $days, array $settings): array
     {
         foreach (['normal', 'urgent', 'critical'] as $category) {

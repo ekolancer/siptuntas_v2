@@ -8,7 +8,25 @@ Prioritas awal: baseline pengukuran dan matriks akses, menghilangkan query per b
 
 Pemeriksaan awal menemukan pola query berulang. Pada implementasi lanjutan, dua celah A01 telah direproduksi dan diperbaiki lokal; status rinci ada di bawah. Belum ada tabel yang terbukti aman dihapus. Keberadaan nama tabel di migration awal bukan bukti tabel masih ada pada database aktif.
 
-### Status terkini: Goal 4 selesai, menunggu konfirmasi Goal 5
+### Status terkini: Goal 1–5 selesai dalam cakupan repository
+
+Pengguna memperjelas cakupan akhir: pemeriksaan cukup pada repository; implementasi deployment tidak termasuk goal. Berdasarkan batas tersebut, Goal 5 ditutup menggunakan bukti pemeriksaan lokal di bawah. Deployment/staging, HTTPS/proxy, browser pada lingkungan deployment, serta backup/restore operasional berada di luar acceptance goal ini dan tidak diklaim telah diuji. Penutupan ini bukan pernyataan kesiapan produksi.
+
+Hasil akhir: PHPStan level 7 **0 diagnostic**; suite utama **181 tes, 1.785 assertion, 24 skipped**; PostgreSQL khusus pengujian **23 tes, 155 assertion**; pemeriksaan impor historis setelah perubahan terakhir **5 tes, 94 assertion**; Vue typecheck/build, Pint pada perubahan dan diff check lulus. Budget query ekspor/notifikasi tetap lulus. Catatan status lama pada bagian histori merekam kondisi saat itu dan tidak menggantikan penutupan ini.
+
+Perbaikan lanjutan yang disetujui pengguna menuntaskan **93 → 0 diagnostic PHPStan level 7** tanpa baseline, ignore, atau penurunan level. Query dashboard dengan kolom alias kini memakai Query Builder `toBase()` agar hasil agregat menjadi row data, bukan model Finding dengan atribut semu. Lookup single-record organisasi dan impersonasi memakai `where(id)->first/firstOrFail`; transform payload laporan memakai model yang memang sedang diiterasi. Kontrak array/notifikasi/SLA/import diperjelas, grup dashboard diinisialisasi, persentase penyelesaian menangani penyebut nol dalam helper, dan setter SLA tanpa pemanggil/pembaca dihapus. Seeder memeriksa keberadaan ID parent secara eksplisit. Null coalesce dan kondisi redundant disederhanakan tanpa mengubah izin akses.
+
+Verifikasi sesudah perbaikan: PHPStan seluruh scope konfigurasi exit 0; suite utama 181 tes, 1.785 assertion, 24 skipped, exit 0; PostgreSQL 23 tes, 155 assertion, exit 0 saat berjalan sendiri. Run paralel kedua suite sempat gagal pada jumlah file fake; ulang PostgreSQL terpisah lulus. Kedua suite memakai storage fake bersama sehingga jangan jalankan bersamaan pada workspace yang sama. Pint diterapkan pada file perubahan; diff diperiksa. CI existing `composer ci:check` meneruskan ke `composer test` yang sudah menjalankan PHPStan. Database dev tidak dimigrasikan. Staging/HTTPS/browser/backup-restore operasional belum diverifikasi dan dikeluarkan dari acceptance berdasarkan klarifikasi cakupan pengguna.
+
+#### Histori verifikasi sebelum perbaikan PHPStan
+
+Goal 5 disetujui pengguna 20 November 2026. Suite utama: 181 tes, 1.785 assertion, 24 skipped, exit 0. Vue typecheck dan build lulus. PHPStan seluruh repository: **93 diagnostic, exit 1**; gate ini belum selesai. Suite PostgreSQL dijalankan pada database khusus `sip_tuntas_test`, bukan database dev. Run pertama menemukan expectation exception lama pada test proteksi akar organisasi; diperbaiki menjadi ValidationException beserta pesan proteksi yang spesifik, tanpa mengubah perilaku aplikasi.
+
+Benchmark ulang mempertahankan SELECT dashboard 32 dan laporan 26; pada 1.000 temuan p50 61,791 ms dan 2,464 ms. Run dilakukan bersamaan pemeriksaan lain sehingga latency tidak sebanding langsung dengan baseline proses tunggal Goal 3. Budget notifikasi returned/finding/management tetap 5/6/51, 5/5/50, 5/6/51; command SLA 15/16/61 dan ekspor 18/18/31 untuk 10/100/1.000. Kelompok benchmark: 15 tes, 205 assertion lulus. Tidak mengklaim staging/HTTPS/browser/backup-restore sudah diverifikasi. Goal 5 dan keseluruhan program belum selesai sampai gate tersebut ditangani.
+
+Suite PostgreSQL setelah koreksi expectation: **23/23 tes, 155 assertion, exit 0**. Migration termasuk index Goal 3 berhasil diterapkan oleh suite pada database test. Database dev tidak dimigrasikan. `git diff --check` lulus.
+
+### Histori penutupan Goal 4
 
 Goal 4 disetujui pengguna pada 20 November 2026. Inventaris tabel memakai sumber migration dan metadata PostgreSQL lokal secara read-only. Tidak ada baris bisnis dibaca, migration dijalankan, tabel di-drop, atau data diubah. Semua tabel inti yang terdaftar migration ada di metadata DB saat ini; tabel modul yang tampak tak terpakai sudah tidak ada karena migration pensiunnya sudah berstatus `Ran`.
 
@@ -113,7 +131,7 @@ Sesuai arahan pengguna terbaru, lima tahap dikerjakan sebagai goal berurutan. Se
 | 2 | Hilangkan N+1 pada ekspor dan notifikasi | Disetujui pengguna 20 November 2026 dan selesai lokal; hasil SELECT dan verifikasi ada di status terkini. |
 | 3 | Optimasi dashboard, streaming, query/index berdasarkan profiling dan EXPLAIN | Selesai lokal 20 Nov 2026; uji fixture SQLite lulus. EXPLAIN PostgreSQL/staging masih terbuka sebagai validasi Goal 5. |
 | 4 | Inventaris dan cleanup tabel/database serta kode tidak terpakai | Selesai lokal 20 Nov 2026; tidak ada tabel aktif yang terbukti aman dihapus. Cabang UI diklat unreachable dan fallback persuratan dihapus. |
-| 5 | Regression test menyeluruh, benchmark ulang, validasi staging | Menunggu konfirmasi eksplisit setelah Goal 4; test yang diperlukan untuk memverifikasi setiap goal tetap dilakukan di goal tersebut. |
+| 5 | Regression repository dan benchmark ulang | Selesai dalam cakupan repository yang diklarifikasi pengguna; deployment tidak termasuk goal. |
 
 Baseline tambahan notifikasi sebelum perubahan: 10/100/1.000 penerima menghasilkan 91/902/9.011 SELECT. `NotificationOptimizationTest` semula dibuat sebagai reproduksi query budget yang gagal. Untuk Goal 1, test kemudian dijadikan characterization baseline dan matriks penerima; pada histori Goal 1 budget optimasi belum diterapkan. Sesudah Goal 2 disetujui, budget diterapkan dan sudah lulus sebagaimana status terkini. Pada Goal 1 belum ada perubahan produksi pada AccessService, BusinessNotificationService, atau command SLA. Sesudah konfirmasi pengguna, ketiganya diubah bersama pada Goal 2. Test baseline ini belum menjadi gate lulus repository.
 
@@ -202,7 +220,7 @@ Berikutnya dalam Goal 1: verifikasi runtime ketujuh patch pada lingkungan dispos
 | Commit | ea63d249a4f553c82bb74dfe9fa9d2d11102168b |
 | Auditor | Codebase Architect & Optimization Auditor |
 | Audit Mode | Implementation lokal terbatas Goal 1; progres awal ekspor dicatat terpisah |
-| Status | Goal 1–4 selesai lokal; lima-goal keseluruhan belum selesai dan Goal 5 menunggu konfirmasi |
+| Status | Goal 1–5 selesai dalam cakupan repository; deployment di luar cakupan |
 
 Worktree bersih pada awal pemeriksaan. Pada tahap perencanaan awal tidak menjalankan aplikasi/test/database. Implementasi lanjutan memakai test SQLite memory; tidak mengakses database aktif.
 

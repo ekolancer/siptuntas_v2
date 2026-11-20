@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Services\AccessService;
-use App\Support\PublicId;
 use App\Services\AuditService;
+use App\Support\PublicId;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -33,9 +33,7 @@ class SupportAssetController extends Controller
                 });
             }
             $employeeIds = DB::table('employees')->where('is_active', true)->whereIn('organizational_unit_id', $units->select('id'));
-            if ($this->access->permissionAllowed($request->user(), 'employees.view')) {
-                $allowed = (clone $employeeIds)->where('photo_asset_id', $file->id)->exists();
-            }
+            $allowed = (clone $employeeIds)->where('photo_asset_id', $file->id)->exists();
         }
 
         abort_unless($allowed, 404);
