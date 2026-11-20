@@ -73,9 +73,10 @@ class DashboardController extends Controller
             ->unique('id')->sortBy('name')->values()
             ->map(fn ($unit) => ['id' => $unit->id, 'name' => $unit->name]);
         $scopedFindingIds = (clone $base)->select('findings.id')->pluck('findings.id');
-        $latestReturns = DB::table('finding_returns')->whereIn('finding_id', $scopedFindingIds)
-            ->orderByDesc('id')->get(['finding_id', 'destination', 'recommendation_ids'])
-            ->unique(fn ($row) => $row->finding_id.':'.$row->destination)
+        $latestReturnIds = DB::table('finding_returns')->whereIn('finding_id', $scopedFindingIds)
+            ->selectRaw('MAX(id)')->groupBy('finding_id', 'destination');
+        $latestReturns = DB::table('finding_returns')->whereIn('id', $latestReturnIds)
+            ->get(['finding_id', 'destination', 'recommendation_ids'])
             ->keyBy(fn ($row) => $row->finding_id.':'.$row->destination);
         $unitRows = [];
         $unitFindingIds = [];
@@ -108,7 +109,9 @@ class DashboardController extends Controller
                 'item_report.source', 'fi.final_status')
             ->selectRaw('EXISTS (SELECT 1 FROM historical_import_recommendations hir WHERE hir.recommendation_id = r.id) as is_historical')
             ->orderBy('r.id')->get();
+        $findingUnits = [];
         foreach ($itemRows as $item) {
+            $findingUnits[$item->finding_id] = $item->unit_id;
             $item->effective_status = $item->final_status ?? ($item->is_historical ? $item->business_status : 'BTL');
         }
         $slaResults = [];
@@ -199,19 +202,18 @@ class DashboardController extends Controller
 
         }
 
-        $findingRows = (clone $base)->select('findings.id as finding_id', 'findings.audited_unit_id')->get();
-        foreach ($findingRows as $finding) {
-            $unit = $units->get($finding->audited_unit_id);
-            $unitId = $scope === 'global' && $unit?->organization_level !== 'eselon1' ? ($unit?->parent_id ?: $finding->audited_unit_id) : $finding->audited_unit_id;
-            $isDirectEselon1 = $scope === 'audited_eselon1' && $finding->audited_unit_id === $assignment->scope_unit_id;
+        foreach ($findingUnits as $findingId => $auditedUnitId) {
+            $unit = $units->get($auditedUnitId);
+            $unitId = $scope === 'global' && $unit?->organization_level !== 'eselon1' ? ($unit?->parent_id ?: $auditedUnitId) : $auditedUnitId;
+            $isDirectEselon1 = $scope === 'audited_eselon1' && $auditedUnitId === $assignment->scope_unit_id;
             if ($isDirectEselon1) {
                 $directEselon1Rows[0] ??= ['unit_id' => 0, 'unit' => 'Langsung pada Eselon 1'] + $empty();
                 $directEselon1Rows[0]['findings']++;
-                $unitFindingIds[0][$finding->finding_id] = true;
+                $unitFindingIds[0][$findingId] = true;
             } else {
                 $unitRows[$unitId] ??= ['unit_id' => $unitId, 'unit' => $units->get($unitId)?->name ?? 'Unit belum dipetakan'] + $empty();
                 $unitRows[$unitId]['findings']++;
-                $unitFindingIds[$unitId][$finding->finding_id] = true;
+                $unitFindingIds[$unitId][$findingId] = true;
             }
         }
 

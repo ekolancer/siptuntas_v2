@@ -8,7 +8,27 @@ Prioritas awal: baseline pengukuran dan matriks akses, menghilangkan query per b
 
 Pemeriksaan awal menemukan pola query berulang. Pada implementasi lanjutan, dua celah A01 telah direproduksi dan diperbaiki lokal; status rinci ada di bawah. Belum ada tabel yang terbukti aman dihapus. Keberadaan nama tabel di migration awal bukan bukti tabel masih ada pada database aktif.
 
-### Status terkini: Goal 2 selesai, menunggu konfirmasi Goal 3
+### Status terkini: Goal 3 selesai, menunggu konfirmasi Goal 4
+
+Pengguna menyetujui Goal 3 pada 20 November 2026. Perubahan dashboard/query/index lokal sudah diterapkan dan dibandingkan dengan baseline fixture yang sama. Goal 4 belum dimulai; lima-goal keseluruhan belum selesai.
+
+#### Optimasi dashboard berbasis profiling dan EXPLAIN
+
+`DashboardController` kini mengambil hanya return terbaru per finding/destination memakai `MAX(id)` dan menggunakan `finding_returns_latest_lookup (finding_id, destination, id)`. Sebelum perubahan, EXPLAIN SQLite menunjukkan `SCAN finding_returns` pada subquery grup dan query SLA reminder. Sesudah migration, kedua plan memakai indeks (`COVERING INDEX` untuk lookup ID terbaru; indeks komposit untuk finding + destination). Dashboard juga memakai daftar finding/unit dari `itemRows` yang sudah dibaca, menghilangkan satu query SELECT dan materialisasi hasil finding terpisah. Temuan non-archived yang dipakai dashboard mempunyai rekomendasi aktif sesuai invariant migration `2026_11_02_000001_enforce_single_active_recommendation`.
+
+| `/dasbor?year=2026`, 1.000 temuan sintetis | Baseline | Sesudah | Perubahan |
+|---|---:|---:|---:|
+| SELECT/request | 33 | 32 | -1 |
+| p50 lima sampel | 55,340 ms | 50,567 ms | -8,6% |
+| p95 lima sampel | 55,746 ms | 50,975 ms | -8,6% |
+| `/laporan?year=2026` SELECT, 1.000 temuan | 26 | 26 | tidak berubah |
+
+Waktu merupakan hasil lokal SQLite/PHP yang sensitif variasi run; bukan klaim peningkatan produksi. Peak memory bervariasi dan tidak diklaim membaik. EXPLAIN berlaku pada SQLite fixture; rencana PostgreSQL produksi/staging belum diverifikasi. Tidak ditambah index spekulatif pada tabel lain.
+
+- Verifikasi: `OptimizationBaselineTest` + `DashboardAnalyticsTest`: **7 test, 331 assertion, exit 0**; hasil agregat dashboard/report tetap sama. EXPLAIN setelah migration memakai indeks baru pada kedua query `finding_returns` yang diperiksa. Suite penuh: **181 test, 1.785 assertion, 24 skipped, exit 0**. Pint dan `git diff --check` lulus. PHPStan pada dashboard tidak bersih (36 temuan statis pada file itu, banyak terkait hasil select/query dinamis); tidak diklaim lulus.
+- Rollback Goal 3: revert perubahan query `DashboardController` serta migration index baru sebagai satu perubahan; jalankan migration `down` sebelum menghapus migration pada lingkungan yang sudah menerapkannya. Tidak ada database aktif atau staging yang dimigrasikan.
+
+**Checkpoint:** Goal 4 (inventaris dan cleanup tabel/database serta kode tidak terpakai) menunggu konfirmasi eksplisit. Tidak memulai Goal 4 dari kelanjutan otomatis chat.
 
 Pengguna menyetujui **Lanjut ke Goal 2** melalui jawaban konfirmasi pada 20 November 2026. Izin tersebut mencakup ekspor dan notifikasi; bukan persetujuan Goal 3. Implementasi Goal 2 selesai lokal dan bukti akhir dicatat di sini. Lima-goal keseluruhan belum selesai.
 
@@ -79,7 +99,7 @@ Sesuai arahan pengguna terbaru, lima tahap dikerjakan sebagai goal berurutan. Se
 |---|---|---|
 | 1 | Baseline performa, audit OWASP Top 10:2025 dan perbaikan temuan tervalidasi | Selesai pada source/workspace lokal. Audit dan batasan dipetakan di penutupan Goal 1; bukan sertifikasi produksi. |
 | 2 | Hilangkan N+1 pada ekspor dan notifikasi | Disetujui pengguna 20 November 2026 dan selesai lokal; hasil SELECT dan verifikasi ada di status terkini. |
-| 3 | Optimasi dashboard, streaming, query/index berdasarkan profiling dan EXPLAIN | Menunggu konfirmasi eksplisit setelah Goal 2; jangan memulai dari kelanjutan otomatis. Stream ekspor awal dipertahankan. |
+| 3 | Optimasi dashboard, streaming, query/index berdasarkan profiling dan EXPLAIN | Selesai lokal 20 Nov 2026; uji fixture SQLite lulus. EXPLAIN PostgreSQL/staging masih terbuka sebagai validasi Goal 5. |
 | 4 | Inventaris dan cleanup tabel/database serta kode tidak terpakai | Menunggu konfirmasi setelah Goal 3; penghapusan data tetap memerlukan otorisasi yang sesuai. |
 | 5 | Regression test menyeluruh, benchmark ulang, validasi staging | Menunggu konfirmasi setelah Goal 4; test yang diperlukan untuk memverifikasi setiap goal tetap dilakukan di goal tersebut. |
 
