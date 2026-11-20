@@ -68,3 +68,18 @@ Homestead.yaml
 /opencode.json
 /opencode.jsonc
 /.impeccable/
+
+# Local browser output, release artifacts, and backups
+/.playwright-mcp/
+/.local-artifacts/
+/verification/
+/backups/
+/artifacts/
+/playwright-report/
+/test-results/
+/*.sql
+/*.sql.gz
+/*.dump
+/*.zip
+/*.tar
+/*.tar.gz

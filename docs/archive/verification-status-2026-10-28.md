@@ -1,5 +1,7 @@
 # Status verifikasi SIP-TUNTAS v1
 
+> Arsip historis paket awal. Hasil dan versi di bawah tidak menyatakan status pengujian source terkini. Screenshot preview sementara dan manifest checksum paket lama tidak disertakan dalam repository.
+
 Paket implementasi untuk integrasi lokal, diperiksa pada 28 Oktober 2026. Ini bukan pernyataan siap produksi.
 
 ## Hasil pemeriksaan yang dijalankan
@@ -96,7 +98,7 @@ buka dialog, fokus awal, pesan error, pemulihan setelah input, Escape, Batal,
 dan pengembalian fokus ke pemicu. Server preview sudah dihentikan.
 Pengujian browser pada halaman aplikasi setelah login dan viewport mobile
 belum dilakukan; preview fungsional tidak menguji CSS aplikasi yang lengkap.
-Bukti preview: `verification/screenshots/stage2-dialog.png`.
+Bukti preview pada saat pemeriksaan berupa screenshot sementara; berkas tersebut tidak dipertahankan dalam repository.
 
 ## Penyelesaian konsistensi komponen — tahap ketiga dan final
 

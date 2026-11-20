@@ -173,7 +173,7 @@ Pengujian PostgreSQL disediakan terpisah. Buat database khusus yang namanya bera
 php artisan test --configuration=phpunit.postgres.xml
 ```
 
-Lihat `verification/STATUS.md` untuk bukti yang dijalankan pada paket ini dan pemeriksaan yang masih memerlukan lingkungan lokal. Uji beban, backup/restore, review keamanan independen, dan UAT organisasi tetap harus dilakukan sebelum produksi.
+Lihat [arsip verifikasi awal](docs/archive/verification-status-2026-10-28.md) untuk bukti historis dan batas pemeriksaan paket awal. Catatan tersebut bukan status pengujian versi terkini. Uji beban, backup/restore, review keamanan independen, dan UAT organisasi tetap harus dilakukan sebelum produksi.
 
 ## 9. Konfigurasi teknis awal
 
