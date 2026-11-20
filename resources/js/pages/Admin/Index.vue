@@ -72,7 +72,7 @@ const props = defineProps<{
     downloadCSV?: string;
 }>();
 const resourceNames: Record<string, string> = {
-    organizations: 'unit organisasi', employees: 'pegawai', trainings: 'diklat', users: 'akun pengguna', roles: 'role',
+    organizations: 'unit organisasi', employees: 'pegawai', users: 'akun pengguna', roles: 'role',
 };
 const resourceName = computed(() => resourceNames[props.resource] ?? 'data');
 const search = ref(props.filters?.search ?? '');
@@ -80,7 +80,6 @@ const isOrganizationDirectory = computed(
     () => props.resource === 'organizations',
 );
 const isEmployeeDirectory = computed(() => props.resource === 'employees');
-const isTrainingRegister = computed(() => props.resource === 'trainings');
 const isUserDirectory = computed(() => props.resource === 'users');
 const isRoleDirectory = computed(() => props.resource === 'roles');
 const isAuditActivityDirectory = computed(() => props.resource === 'audit_logs');
@@ -185,17 +184,6 @@ const directoryLabels: Record<string, string> = {
     system_logs: 'entri log',
 };
 const usesDirectoryTable = computed(() => Boolean(directoryLabels[props.resource]));
-const trainingTotal = computed(() => props.records.total ?? props.records.data.length);
-const trainingRecords = computed(() =>
-    [...props.records.data].sort((left, right) => {
-        const leftDate = String(left.completed_at ?? '');
-        const rightDate = String(right.completed_at ?? '');
-        return (
-            rightDate.localeCompare(leftDate) ||
-            Number(right.id) - Number(left.id)
-        );
-    }),
-);
 const permissionCategories: Record<string, string> = {
     reports: 'Laporan audit', findings: 'Temuan dan tindak lanjut', evidence: 'Bukti dan pemeriksaan', reviews: 'Bukti dan pemeriksaan', finalizations: 'Bukti dan pemeriksaan',
     employees: 'Pegawai dan organisasi', organizational_units: 'Pegawai dan organisasi', users: 'Akun dan kewenangan', roles: 'Akun dan kewenangan', access_assignments: 'Akun dan kewenangan', impersonation: 'Akun dan kewenangan',
@@ -226,7 +214,7 @@ const permissionGroups = computed(() => {
     }));
 });
 const permissionModuleLabels: Record<string, string> = {
-    access_assignments: 'Penugasan akses', audit_logs: 'Audit aktivitas', dashboards: 'Dashboard', employees: 'Pegawai', evidence: 'Bukti tindak lanjut', finalizations: 'Finalisasi', findings: 'Temuan', log_retention: 'Retensi log', monitoring: 'Monitoring', organizational_units: 'Organisasi', reports: 'Laporan', reviews: 'Penilaian', roles: 'Role', security_policy: 'Kebijakan keamanan', settings: 'Pengaturan', system_logs: 'Log operasional', trainings: 'Diklat', users: 'Akun pengguna',
+    access_assignments: 'Penugasan akses', audit_logs: 'Audit aktivitas', dashboards: 'Dashboard', employees: 'Pegawai', evidence: 'Bukti tindak lanjut', finalizations: 'Finalisasi', findings: 'Temuan', log_retention: 'Retensi log', monitoring: 'Monitoring', organizational_units: 'Organisasi', reports: 'Laporan', reviews: 'Penilaian', roles: 'Role', security_policy: 'Kebijakan keamanan', settings: 'Pengaturan', system_logs: 'Log operasional', users: 'Akun pengguna',
 };
 function permissionLabel(permission: Permission) {
     const parts = permission.code.split('.');
@@ -307,11 +295,6 @@ const employeeEmptyText = computed(() =>
         ? 'Pegawai tidak ditemukan. Coba nama, NIP, jabatan, atau unit lain.'
         : 'Belum ada pegawai yang tercatat.',
 );
-const trainingEmptyText = computed(() =>
-    search.value.trim()
-        ? 'Catatan diklat tidak ditemukan. Coba nama diklat, peserta, atau penyelenggara lain.'
-        : 'Belum ada catatan diklat yang tercatat.',
-);
 const exportUrl = computed(() => {
     const query = new URLSearchParams(
         Object.fromEntries(
@@ -320,11 +303,7 @@ const exportUrl = computed(() => {
             ),
         ),
     ).toString();
-    const base =
-        props.downloadCSV ??
-        (props.resource === 'correspondence'
-            ? '/persuratan/ekspor'
-            : props.baseUrl + '/ekspor');
+    const base = props.downloadCSV ?? props.baseUrl + '/ekspor';
     return base + (query ? (base.includes('?') ? '&' : '?') + query : '');
 });
 const auditFilters = ref<Record<string, string>>(
@@ -586,15 +565,6 @@ function openEmployeeDetails(row: Row) {
     details.value = detail;
     detailDialog.value?.showModal();
 }
-function openTrainingDetails(row: Row) {
-    const detail: Row = {
-        ...row,
-        employee_id: row.employee_name ?? display(row, 'employee_id'),
-    };
-    delete detail.employee_name;
-    details.value = detail;
-    detailDialog.value?.showModal();
-}
 function openEditor(row?: Row) {
     editing.value = row?.id ?? null;
     form.defaults({
@@ -813,14 +783,10 @@ function recordActions(row: Row) {
 function recordLinks(row: Row) {
     const links: { label: string; href: string }[] = [];
     const assetId =
-        row.photo_public_id ?? row.file_asset_id ?? row.photo_asset_id ?? row.certificate_asset_id;
+        row.photo_public_id ?? row.file_asset_id ?? row.photo_asset_id;
     if (assetId) {
         links.push({
-            label: isEmployeeDirectory.value
-                ? 'Buka foto'
-                : isTrainingRegister.value
-                  ? 'Buka sertifikat'
-                  : 'Buka lampiran',
+            label: isEmployeeDirectory.value ? 'Buka foto' : 'Buka lampiran',
             href: `/berkas/${String(assetId)}`,
         });
     }
@@ -831,7 +797,6 @@ function recordLinks(row: Row) {
 function handleRecordAction(key: string, row: Row) {
     if (key === 'detail') {
         if (isEmployeeDirectory.value) openEmployeeDetails(row);
-        else if (isTrainingRegister.value) openTrainingDetails(row);
         else openDetails(row);
     } else if (key === 'impersonate') openImpersonation(row);
     else if (key === 'edit') openEditor(row);
@@ -848,13 +813,11 @@ function handleRecordAction(key: string, row: Row) {
                 ? 'Telusuri susunan unit, tingkat organisasi, dan klasifikasi yang tercatat.'
                 : isEmployeeDirectory
                   ? 'Kelola identitas, penempatan, dan status pegawai dalam satu direktori.'
-                  : isTrainingRegister
-                    ? 'Tinjau catatan pengembangan kompetensi dan sertifikat pegawai.'
-                    : isUserDirectory
-                      ? 'Kelola identitas masuk, status akun, dan cakupan akses pengguna.'
-                      : isRoleDirectory
-                        ? 'Atur role dan permission yang menentukan tindakan di dalam SIP-TUNTAS.'
-                        : resource === 'audit_logs' ? 'Telusuri aktivitas, alasan tindakan, dan perubahan data yang tercatat.' : 'Kelola data sesuai permission dan cakupan penugasan Anda.'
+                  : isUserDirectory
+                    ? 'Kelola identitas masuk, status akun, dan cakupan akses pengguna.'
+                    : isRoleDirectory
+                      ? 'Atur role dan permission yang menentukan tindakan di dalam SIP-TUNTAS.'
+                      : resource === 'audit_logs' ? 'Telusuri aktivitas, alasan tindakan, dan perubahan data yang tercatat.' : 'Kelola data sesuai permission dan cakupan penugasan Anda.'
         "
         :errors="form.errors"
         ><template #actions
@@ -869,13 +832,11 @@ function handleRecordAction(key: string, row: Row) {
                         ? 'Tambah unit'
                         : isEmployeeDirectory
                           ? 'Tambah pegawai'
-                          : isTrainingRegister
-                            ? 'Catat diklat'
-                            : isUserDirectory
-                              ? 'Buat akun'
-                              : isRoleDirectory
-                                ? 'Buat role'
-                                : 'Tambah ' + resourceName
+                          : isUserDirectory
+                            ? 'Buat akun'
+                            : isRoleDirectory
+                              ? 'Buat role'
+                              : 'Tambah ' + resourceName
                 }}</ActionButton
             ><ActionButton
                 variant="secondary"
@@ -891,28 +852,16 @@ function handleRecordAction(key: string, row: Row) {
                 'organization-directory': isOrganizationDirectory,
                 'system-log-directory': resource === 'system_logs',
                 'standard-directory': usesDirectoryTable,
-                'training-register': isTrainingRegister,
                 'access-directory': isUserDirectory || usesDirectoryTable,
                 'access-directory-users': isUserDirectory,
                 'access-directory-roles': isRoleDirectory,
             }"
         >
-            <div v-if="isTrainingRegister" class="admin-custom-heading">
-                <div>
-                    <h2>Riwayat diklat</h2>
-                    <p>Catatan pelatihan, peserta, dan sertifikat yang tersimpan.</p>
-                </div>
-                <div class="admin-custom-count">
-                    <strong>{{ trainingTotal.toLocaleString('id-ID') }}</strong>
-                    <span>catatan diklat</span>
-                </div>
-            </div>
             <form
                 class="sip-tuntas-actions mb-5"
                 :class="{
                     'standard-directory-toolbar': usesDirectoryTable,
-                    'admin-custom-search':
-                        isTrainingRegister || isUserDirectory,
+                    'admin-custom-search': isUserDirectory,
                     'access-directory-toolbar':
                         isUserDirectory || usesDirectoryTable,
                 }"
@@ -925,13 +874,11 @@ function handleRecordAction(key: string, row: Row) {
                             ? 'Cari unit organisasi'
                             : isEmployeeDirectory
                               ? 'Cari pegawai'
-                              : isTrainingRegister
-                                ? 'Cari diklat atau peserta'
-                                : isUserDirectory
-                                  ? 'Cari akun pengguna'
-                                  : isRoleDirectory
-                                    ? 'Cari role'
-                                    : 'Cari data'
+                              : isUserDirectory
+                                ? 'Cari akun pengguna'
+                                : isRoleDirectory
+                                  ? 'Cari role'
+                                  : 'Cari data'
                     "
                     class="min-w-0 flex-1"
                     v-slot="{ controlAttrs }"
@@ -1125,95 +1072,20 @@ function handleRecordAction(key: string, row: Row) {
                     type="submit"
                     class="mt-6"
                     :class="{
-                        'admin-custom-search-submit': usesDirectoryTable || isTrainingRegister,
+                        'admin-custom-search-submit': usesDirectoryTable,
                     }"
-                    >{{
-                        isTrainingRegister ? 'Cari diklat' : 'Cari'
-                    }}</ActionButton
+                    >Cari</ActionButton
                 >
             </form>
             <p class="admin-custom-result-range" role="status">
                 Menampilkan
                 {{ (records.from ?? (records.data.length ? 1 : 0)).toLocaleString('id-ID') }}–{{ (records.to ?? records.data.length).toLocaleString('id-ID') }}
                 dari {{ (records.total ?? records.data.length).toLocaleString('id-ID') }}
-                {{ directoryLabels[resource] ?? (isUserDirectory ? 'akun' : isTrainingRegister ? 'catatan' : 'data') }}
+                {{ directoryLabels[resource] ?? (isUserDirectory ? 'akun' : 'data') }}
             </p>
-            <div
-                v-if="isTrainingRegister"
-                class="training-timeline"
-                aria-label="Linimasa diklat"
-            >
-                <article
-                    v-for="row in trainingRecords"
-                    :key="row.id"
-                    class="training-entry"
-                >
-                    <div class="training-entry-date">
-                        <strong>{{
-                            row.completed_at
-                                ? new Date(
-                                      String(row.completed_at) + 'T00:00:00',
-                                  ).toLocaleDateString('id-ID', {
-                                      day: '2-digit',
-                                  })
-                                : 'Belum tersedia'
-                        }}</strong>
-                        <span>{{
-                            row.completed_at
-                                ? new Date(
-                                      String(row.completed_at) + 'T00:00:00',
-                                  ).toLocaleDateString('id-ID', {
-                                      month: 'short',
-                                      year: 'numeric',
-                                  })
-                                : row.training_year
-                                  ? String(row.training_year)
-                                  : 'Tanpa tanggal'
-                        }}</span>
-                    </div>
-                    <div class="training-entry-main">
-                        <span class="training-entry-year"
-                            >PROGRAM PENGEMBANGAN ·
-                            {{ display(row, 'training_year') }}</span
-                        >
-                        <h3>{{ display(row, 'name') }}</h3>
-                        <div class="training-entry-meta">
-                            <span
-                                ><span class="roster-label">Peserta</span
-                                ><strong>{{
-                                    row.employee_name ??
-                                    display(row, 'employee_id')
-                                }}</strong></span
-                            >
-                            <span
-                                ><span class="roster-label">Penyelenggara</span
-                                ><strong>{{
-                                    display(row, 'organizer')
-                                }}</strong></span
-                            >
-                        </div>
-                    </div>
-                    <div class="training-entry-actions">
-                        <AdminRowActions
-                            :actions="recordActions(row)"
-                            :links="recordLinks(row)"
-                            @select="handleRecordAction($event, row)"
-                        />
-                    </div>
-                </article>
-                <p
-                    v-if="trainingRecords.length === 0"
-                    class="training-timeline-empty"
-                >
-                    {{ trainingEmptyText }}
-                </p>
-            </div>
             <AuditTrailTable v-if="resource === 'audit_logs'" :records="records.data" />
             <DataTable
-                v-if="
-                    resource !== 'audit_logs' &&
-                    !isTrainingRegister
-                "
+                v-if="resource !== 'audit_logs'"
                 :caption="title"
                 :column-count="
                     isOrganizationDirectory
@@ -1224,9 +1096,7 @@ function handleRecordAction(key: string, row: Row) {
                             ? 5
                         : isEmployeeDirectory
                           ? 6
-                          : isTrainingRegister
-                            ? 6
-                            : displayColumns.length + 1
+                          : displayColumns.length + 1
                 "
                 :empty="records.data.length === 0"
                 :empty-text="
@@ -1234,13 +1104,11 @@ function handleRecordAction(key: string, row: Row) {
                         ? organizationEmptyText
                         : isEmployeeDirectory
                           ? employeeEmptyText
-                          : isTrainingRegister
-                            ? trainingEmptyText
-                            : isUserDirectory
-                              ? userEmptyText
-                              : isRoleDirectory
-                                ? roleEmptyText
-                            : 'Belum ada data yang sesuai pencarian dan cakupan Anda.'
+                          : isUserDirectory
+                            ? userEmptyText
+                            : isRoleDirectory
+                              ? roleEmptyText
+                              : 'Belum ada data yang sesuai pencarian dan cakupan Anda.'
                 "
                 ><template #header>
                     <template v-if="isOrganizationDirectory">
@@ -1256,14 +1124,6 @@ function handleRecordAction(key: string, row: Row) {
                         <th scope="col">Nama / jabatan</th>
                         <th scope="col">Unit kerja</th>
                         <th scope="col">Status</th>
-                        <th scope="col">Aksi</th>
-                    </template>
-                    <template v-else-if="isTrainingRegister">
-                        <th scope="col">Program diklat</th>
-                        <th scope="col">Peserta</th>
-                        <th scope="col">Tahun</th>
-                        <th scope="col">Tanggal selesai</th>
-                        <th scope="col">Penyelenggara</th>
                         <th scope="col">Aksi</th>
                     </template>
                     <template v-else-if="isUserDirectory">
@@ -1383,25 +1243,6 @@ function handleRecordAction(key: string, row: Row) {
                             </span>
                             </span>
                         </td>
-                    </template>
-                    <template v-else-if="isTrainingRegister">
-                        <td>
-                            <div class="training-name-cell">
-                                <strong>{{ display(row, 'name') }}</strong>
-                            </div>
-                        </td>
-                        <td>
-                            {{
-                                row.employee_name ?? display(row, 'employee_id')
-                            }}
-                        </td>
-                        <td>
-                            <span class="admin-record-code">{{
-                                display(row, 'training_year')
-                            }}</span>
-                        </td>
-                        <td>{{ display(row, 'completed_at') }}</td>
-                        <td>{{ display(row, 'organizer') }}</td>
                     </template>
                     <template v-else-if="isUserDirectory">
                         <td>
@@ -2261,64 +2102,6 @@ function handleRecordAction(key: string, row: Row) {
 
 
 
-.training-register {
-    overflow: hidden;
-    padding: 0;
-    border-radius: 1rem;
-    box-shadow: 0 10px 28px var(--shadow-soft);
-}
-
-.admin-custom-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding: 1.4rem 1.5rem;
-    border-bottom: 1px solid var(--border);
-}
-
-.admin-custom-heading h2 {
-    margin: 0;
-    color: var(--foreground);
-    font-size: var(--type-section-title);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-}
-
-.admin-custom-heading p {
-    max-width: 54ch;
-    margin: 0.35rem 0 0;
-    color: var(--muted-foreground);
-    font-size: 0.875rem;
-    line-height: 1.5;
-}
-
-.admin-custom-count {
-    flex: 0 0 auto;
-    min-width: 7.5rem;
-    text-align: right;
-}
-
-.admin-custom-count strong,
-.admin-custom-count span {
-    display: block;
-}
-
-.admin-custom-count strong {
-    color: var(--foreground);
-    font-size: 1.5rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.1;
-}
-
-.admin-custom-count span {
-    margin-top: 0.25rem;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-}
-
 .admin-custom-search {
     align-items: flex-end;
     margin: 0;
@@ -2336,77 +2119,14 @@ function handleRecordAction(key: string, row: Row) {
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
 }
-
-
-.training-register :deep(.sip-tuntas-table-wrap) {
-    overflow-x: auto;
-    border: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-    scrollbar-color: var(--input) transparent;
-    scrollbar-width: thin;
-}
-
-.training-register :deep(.sip-tuntas-table) {
-    min-width: 70rem;
-    border-collapse: separate;
-    border-spacing: 0;
-}
-
-.training-register :deep(.sip-tuntas-table th) {
-    background: var(--surface-subtle);
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.035em;
-    text-transform: uppercase;
-}
-
-.training-register :deep(.sip-tuntas-table th),
-.training-register :deep(.sip-tuntas-table td) {
-    padding: 0.95rem 1rem;
-}
-
-.training-register :deep(.sip-tuntas-table td) {
-    color: var(--foreground);
-    vertical-align: middle;
-    transition: background-color 150ms ease;
-}
-
-.training-register :deep(.sip-tuntas-table tbody tr:hover td) {
-    background: var(--surface-subtle);
-}
-
-.training-register :deep(.sip-tuntas-table th:first-child),
-.training-register :deep(.sip-tuntas-table td:first-child) {
-    padding-left: 1.5rem;
-}
-
-.training-register :deep(.sip-tuntas-table th:last-child),
-.training-register :deep(.sip-tuntas-table td:last-child) {
-    padding-right: 1.5rem;
-}
-
-
-
-.training-register :deep(.sip-tuntas-table th:nth-child(1)) {
-    min-width: 19rem;
-}
-
-.training-register :deep(.sip-tuntas-table th:nth-child(2)) {
-    min-width: 15rem;
-}
-
-.employee-name-cell,
-.training-name-cell {
+.employee-name-cell {
     display: flex;
     min-width: 12rem;
     flex-direction: column;
     gap: 0.25rem;
 }
 
-.employee-name-cell strong,
-.training-name-cell strong {
+.employee-name-cell strong {
     color: var(--foreground);
     font-size: 0.9rem;
     font-weight: 650;
@@ -2517,147 +2237,6 @@ function handleRecordAction(key: string, row: Row) {
 }
 .organization-directory :deep(.sip-tuntas-table thead th:last-child) {
     text-align: center;
-}
-
-
-
-.training-register :deep(.sip-tuntas-empty) {
-    padding: 3rem 1.25rem;
-    line-height: 1.6;
-}
-
-.training-register :deep(.sip-tuntas-pagination) {
-    margin: 0;
-    padding: 1rem 1.5rem 1.25rem;
-    border-top: 1px solid var(--border);
-}
-
-.dark .training-register {
-    box-shadow: 0 12px 30px var(--shadow-medium);
-}
-
-
-
-.training-entry-year,
-.roster-label {
-    display: block;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-}
-.training-entry-main h3 {
-    margin: 0.3rem 0 0;
-    color: var(--foreground);
-    font-size: 0.98rem;
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.35;
-}
-.training-entry-actions :deep(.sip-tuntas-button) {
-    min-height: 2.75rem;
-    padding: 0.45rem 0.75rem;
-    font-size: 0.8125rem;
-    white-space: nowrap;
-}
-.training-timeline-empty {
-    padding: 2.75rem 1.25rem;
-    color: var(--muted-foreground);
-    text-align: center;
-}
-
-.training-timeline {
-    position: relative;
-    display: grid;
-    gap: 0;
-    margin: 0 1.5rem 1.25rem;
-    padding: 0 0 0 1.1rem;
-}
-
-.training-timeline::before {
-    position: absolute;
-    top: 1.5rem;
-    bottom: 1.5rem;
-    left: 5.1rem;
-    width: 1px;
-    background: var(--border);
-    content: '';
-}
-.training-entry {
-    position: relative;
-    display: grid;
-    grid-template-columns: 3.2rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 1.45rem;
-    padding: 1.15rem 1.2rem 1.15rem 0;
-    border-bottom: 1px solid var(--border);
-}
-.training-entry:last-child {
-    border-bottom: 0;
-}
-.training-entry::before {
-    position: absolute;
-    left: 3.7rem;
-    top: 50%;
-    width: 0.7rem;
-    height: 0.7rem;
-    border: 2px solid var(--primary);
-    border-radius: 50%;
-    background: var(--card);
-    box-shadow: 0 0 0 4px var(--surface-selected);
-    content: '';
-    transform: translateY(-50%);
-}
-.training-entry-date {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-}
-.training-entry-date strong {
-    color: var(--foreground);
-    font-size: 1.2rem;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-}
-.training-entry-date span {
-    margin-top: 0.35rem;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    white-space: nowrap;
-}
-.training-entry-main {
-    min-width: 0;
-    padding-left: 1.15rem;
-}
-.training-entry-main h3 {
-    font-size: 1.02rem;
-}
-.training-entry-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    margin-top: 0.75rem;
-}
-.training-entry-meta span {
-    min-width: 9rem;
-}
-.training-entry-meta strong {
-    display: block;
-    margin-top: 0.2rem;
-    color: var(--foreground);
-    font-size: 0.82rem;
-    font-weight: 550;
-}
-.training-entry-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-}
-
-.dark .training-timeline {
-    background: var(--card);
 }
 
 .access-directory {
@@ -2952,13 +2531,10 @@ function handleRecordAction(key: string, row: Row) {
 }
 
 /* Keep directory content visible without shrinking interactive controls. */
-.admin-custom-heading { padding: 1.1rem 1.25rem 0.9rem; }
 .admin-custom-search { padding: 0.9rem 1.25rem 0.625rem; }
 .access-directory-toolbar { padding: 0.8rem 1rem; gap: 0.75rem; }
 .access-directory :deep(.sip-tuntas-table th) { padding: 0.65rem 0.75rem; }
 .access-directory :deep(.sip-tuntas-table td) { padding: 0.6rem 0.75rem; }
-.training-timeline { margin: 0 1.25rem 1rem; }
-.training-entry { gap: 1rem; padding-block: 0.85rem; }
 
 @media (min-width: 48rem) and (max-width: 72rem) {
     .access-directory-toolbar {
@@ -3003,19 +2579,6 @@ function handleRecordAction(key: string, row: Row) {
 
 
 
-    .admin-custom-heading {
-        align-items: flex-start;
-        padding: 1.1rem 1.1rem 1rem;
-    }
-
-    .admin-custom-count {
-        min-width: 5.25rem;
-    }
-
-    .admin-custom-count strong {
-        font-size: 1.25rem;
-    }
-
     .admin-custom-search {
         align-items: stretch;
         flex-direction: column;
@@ -3043,44 +2606,6 @@ function handleRecordAction(key: string, row: Row) {
         padding-inline: 1.1rem;
     }
 
-    .training-timeline {
-        margin-inline: 1rem;
-        padding-left: 0.55rem;
-    }
-    .training-timeline::before {
-        left: 3.75rem;
-    }
-    .training-entry {
-        grid-template-columns: 2.25rem minmax(0, 1fr);
-        gap: 0.9rem;
-        padding: 1rem 0.3rem 1rem 0;
-    }
-    .training-entry::before {
-        left: 3.4rem;
-    }
-    .training-entry-date {
-        grid-column: 1;
-    }
-    .training-entry-date strong {
-        font-size: 1rem;
-    }
-    .training-entry-date span {
-        white-space: normal;
-    }
-    .training-entry-main {
-        grid-column: 2;
-        padding-left: 1rem;
-    }
-    .training-entry-actions {
-        grid-column: 2;
-        justify-content: flex-start;
-        flex-wrap: wrap;
-        padding-left: 1rem;
-    }
-
-    .training-register :deep(.sip-tuntas-pagination) {
-        padding-inline: 1.1rem;
-    }
 }
 
 .standard-directory .standard-directory-toolbar {
@@ -3299,11 +2824,6 @@ function handleRecordAction(key: string, row: Row) {
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .training-register :deep(.sip-tuntas-table tbody tr) {
-        transition: none;
-    }
-}
 </style>
 
 <style scoped>

@@ -8,11 +8,25 @@ Prioritas awal: baseline pengukuran dan matriks akses, menghilangkan query per b
 
 Pemeriksaan awal menemukan pola query berulang. Pada implementasi lanjutan, dua celah A01 telah direproduksi dan diperbaiki lokal; status rinci ada di bawah. Belum ada tabel yang terbukti aman dihapus. Keberadaan nama tabel di migration awal bukan bukti tabel masih ada pada database aktif.
 
-### Status terkini: Goal 3 selesai, menunggu konfirmasi Goal 4
+### Status terkini: Goal 4 selesai, menunggu konfirmasi Goal 5
 
-Pengguna menyetujui Goal 3 pada 20 November 2026. Perubahan dashboard/query/index lokal sudah diterapkan dan dibandingkan dengan baseline fixture yang sama. Goal 4 belum dimulai; lima-goal keseluruhan belum selesai.
+Goal 4 disetujui pengguna pada 20 November 2026. Inventaris tabel memakai sumber migration dan metadata PostgreSQL lokal secara read-only. Tidak ada baris bisnis dibaca, migration dijalankan, tabel di-drop, atau data diubah. Semua tabel inti yang terdaftar migration ada di metadata DB saat ini; tabel modul yang tampak tak terpakai sudah tidak ada karena migration pensiunnya sudah berstatus `Ran`.
 
-#### Optimasi dashboard berbasis profiling dan EXPLAIN
+`employee_trainings` tidak ada di schema aktif setelah `2026_11_07_000001_remove_training_module`; tabel konten/persuratan `news_articles`, `documents`, `correspondence_items`, dan `correspondence_dispositions` tidak ada setelah `2026_11_06_000001_remove_publication_and_correspondence_modules`. Ini bukan kandidat drop baru. Tabel framework juga tetap dipakai: session/password reset di konfigurasi Laravel, cache lock untuk cache/scheduler, serta jobs/job_batches/failed_jobs pada konfigurasi queue dan halaman operasional. Tidak ditemukan tabel bisnis yang aman dihapus berdasarkan bukti sekarang.
+
+Cleanup kode menghapus cabang UI diklat yang tak terjangkau dan fallback ekspor persuratan dari `resources/js/pages/Admin/Index.vue`. `AdministrationController::definition()` hanya menerima `organizations`, `employees`, `users`, dan `roles`; tes existing menegaskan `/administrasi/trainings` 404; migration menghapus tabel/permission tersebut. Label audit historis diklat tetap disimpan agar catatan lama tetap dapat dibaca. Scan referensi statis PHP tidak menemukan class tanpa referensi selain command console yang dipanggil lewat auto-discovery/signature. `PlaceholderPattern.vue` tidak punya pemakai statis, tetapi tetap ditahan karena tercantum di manifest checksum historis; tidak ada analyzer Vue file-unused terpasang. Tidak ada dependency yang dihapus.
+
+- `npm run types:check`: lulus. `npm run build`: lulus, 3.597 modul; enam pemeriksaan warna yang menjadi bagian script build lulus. Laravel suite tidak dijalankan setelah cleanup Vue; backend tidak berubah pada Goal 4.
+- Status migration lokal menunjukkan seluruh migration pensiun modul sudah `Ran`; index `finding_returns_latest_lookup` dari Goal 3 masih `Pending`. Tidak menerapkan migration di DB aktif.
+- Batasan: inventaris schema hanya membuktikan keadaan metadata DB lokal saat ini. Pemakaian oleh konsumen eksternal, replikasi/warehouse, retention dan backup historis tidak dapat dipastikan dari source/schema; karena itu tidak ada penghapusan database.
+
+Rollback Goal 4: pulihkan `resources/js/pages/Admin/Index.vue` dari diff Goal 4. Tidak ada perubahan schema/data untuk di-rollback.
+
+**Checkpoint:** Goal 5 (regression menyeluruh, benchmark ulang, dan validasi staging) menunggu konfirmasi eksplisit. Goal 5 mencakup validasi migration PostgreSQL Goal 3 di lingkungan yang sesuai.
+
+### Histori Goal 3 — optimasi dashboard berbasis profiling dan EXPLAIN
+
+Pengguna menyetujui Goal 3 pada 20 November 2026. Perubahan dashboard/query/index lokal telah diterapkan dan dibandingkan dengan baseline fixture yang sama.
 
 `DashboardController` kini mengambil hanya return terbaru per finding/destination memakai `MAX(id)` dan menggunakan `finding_returns_latest_lookup (finding_id, destination, id)`. Sebelum perubahan, EXPLAIN SQLite menunjukkan `SCAN finding_returns` pada subquery grup dan query SLA reminder. Sesudah migration, kedua plan memakai indeks (`COVERING INDEX` untuk lookup ID terbaru; indeks komposit untuk finding + destination). Dashboard juga memakai daftar finding/unit dari `itemRows` yang sudah dibaca, menghilangkan satu query SELECT dan materialisasi hasil finding terpisah. Temuan non-archived yang dipakai dashboard mempunyai rekomendasi aktif sesuai invariant migration `2026_11_02_000001_enforce_single_active_recommendation`.
 
@@ -27,8 +41,6 @@ Waktu merupakan hasil lokal SQLite/PHP yang sensitif variasi run; bukan klaim pe
 
 - Verifikasi: `OptimizationBaselineTest` + `DashboardAnalyticsTest`: **7 test, 331 assertion, exit 0**; hasil agregat dashboard/report tetap sama. EXPLAIN setelah migration memakai indeks baru pada kedua query `finding_returns` yang diperiksa. Suite penuh: **181 test, 1.785 assertion, 24 skipped, exit 0**. Pint dan `git diff --check` lulus. PHPStan pada dashboard tidak bersih (36 temuan statis pada file itu, banyak terkait hasil select/query dinamis); tidak diklaim lulus.
 - Rollback Goal 3: revert perubahan query `DashboardController` serta migration index baru sebagai satu perubahan; jalankan migration `down` sebelum menghapus migration pada lingkungan yang sudah menerapkannya. Tidak ada database aktif atau staging yang dimigrasikan.
-
-**Checkpoint:** Goal 4 (inventaris dan cleanup tabel/database serta kode tidak terpakai) menunggu konfirmasi eksplisit. Tidak memulai Goal 4 dari kelanjutan otomatis chat.
 
 Pengguna menyetujui **Lanjut ke Goal 2** melalui jawaban konfirmasi pada 20 November 2026. Izin tersebut mencakup ekspor dan notifikasi; bukan persetujuan Goal 3. Implementasi Goal 2 selesai lokal dan bukti akhir dicatat di sini. Lima-goal keseluruhan belum selesai.
 
@@ -100,14 +112,14 @@ Sesuai arahan pengguna terbaru, lima tahap dikerjakan sebagai goal berurutan. Se
 | 1 | Baseline performa, audit OWASP Top 10:2025 dan perbaikan temuan tervalidasi | Selesai pada source/workspace lokal. Audit dan batasan dipetakan di penutupan Goal 1; bukan sertifikasi produksi. |
 | 2 | Hilangkan N+1 pada ekspor dan notifikasi | Disetujui pengguna 20 November 2026 dan selesai lokal; hasil SELECT dan verifikasi ada di status terkini. |
 | 3 | Optimasi dashboard, streaming, query/index berdasarkan profiling dan EXPLAIN | Selesai lokal 20 Nov 2026; uji fixture SQLite lulus. EXPLAIN PostgreSQL/staging masih terbuka sebagai validasi Goal 5. |
-| 4 | Inventaris dan cleanup tabel/database serta kode tidak terpakai | Menunggu konfirmasi setelah Goal 3; penghapusan data tetap memerlukan otorisasi yang sesuai. |
-| 5 | Regression test menyeluruh, benchmark ulang, validasi staging | Menunggu konfirmasi setelah Goal 4; test yang diperlukan untuk memverifikasi setiap goal tetap dilakukan di goal tersebut. |
+| 4 | Inventaris dan cleanup tabel/database serta kode tidak terpakai | Selesai lokal 20 Nov 2026; tidak ada tabel aktif yang terbukti aman dihapus. Cabang UI diklat unreachable dan fallback persuratan dihapus. |
+| 5 | Regression test menyeluruh, benchmark ulang, validasi staging | Menunggu konfirmasi eksplisit setelah Goal 4; test yang diperlukan untuk memverifikasi setiap goal tetap dilakukan di goal tersebut. |
 
 Baseline tambahan notifikasi sebelum perubahan: 10/100/1.000 penerima menghasilkan 91/902/9.011 SELECT. `NotificationOptimizationTest` semula dibuat sebagai reproduksi query budget yang gagal. Untuk Goal 1, test kemudian dijadikan characterization baseline dan matriks penerima; pada histori Goal 1 budget optimasi belum diterapkan. Sesudah Goal 2 disetujui, budget diterapkan dan sudah lulus sebagaimana status terkini. Pada Goal 1 belum ada perubahan produksi pada AccessService, BusinessNotificationService, atau command SLA. Sesudah konfirmasi pengguna, ketiganya diubah bersama pada Goal 2. Test baseline ini belum menjadi gate lulus repository.
 
-### Progres implementasi, 20 November 2026
+### Histori progres implementasi awal, 20 November 2026
 
-Goal lima tahap tetap aktif. Ekspor Q01/Q04 telah diperbaiki secara lokal dan diverifikasi pada SQLite; notifikasi, audit keamanan lengkap, dashboard/index, inventaris cleanup, serta staging belum selesai. Temuan dan batasan pemeriksaan awal di bawah dipertahankan sebagai histori, bukan klaim kondisi setelah implementasi.
+Snapshot berikut dicatat sebelum Goal 2–4 selesai. Isinya dipertahankan sebagai histori pengukuran ekspor Goal 1, bukan status seluruh program saat ini.
 
 | Requirement | Perubahan / bukti | Status |
 |---|---|---|
@@ -190,7 +202,7 @@ Berikutnya dalam Goal 1: verifikasi runtime ketujuh patch pada lingkungan dispos
 | Commit | ea63d249a4f553c82bb74dfe9fa9d2d11102168b |
 | Auditor | Codebase Architect & Optimization Auditor |
 | Audit Mode | Implementation lokal terbatas Goal 1; progres awal ekspor dicatat terpisah |
-| Status | Goal 1 dan Goal 2 selesai lokal; lima-goal keseluruhan belum selesai dan Goal 3 menunggu konfirmasi |
+| Status | Goal 1–4 selesai lokal; lima-goal keseluruhan belum selesai dan Goal 5 menunggu konfirmasi |
 
 Worktree bersih pada awal pemeriksaan. Pada tahap perencanaan awal tidak menjalankan aplikasi/test/database. Implementasi lanjutan memakai test SQLite memory; tidak mengakses database aktif.
 
@@ -474,4 +486,4 @@ Suite test lokal terbaru tidak mengakses staging/produksi dan tidak membuktikan 
 
 Pembaruan dependency adalah tahap remediasi code-work yang diotorisasi oleh goal, sesudah audit metadata. Composer install pertama dijalankan hanya pada salinan source/vendor disposable dengan no-plugins/no-scripts. Sesudah suite dan pemeriksaan scope lulus, tujuh patch yang sama diterapkan dari cache ke vendor workspace dengan COMPOSER_DISABLE_NETWORK=1, no-plugins/no-scripts. Installer tidak mengeksekusi migration/seeder/command aplikasi. Kode test kemudian dieksekusi terpisah di sandbox network-denied, SQLite memory, environment allowlist, write hanya disk scratch 512 MiB, source credential/database/storage aktif ditolak. PHP memory_limit 512 MiB digunakan; tidak mengklaim batas native OS macOS yang sebelumnya ditolak. Volume scratch dilepas sesudah semua proses terminal.
 
-Hasil akhir workspace aktual: 174 test, 1.718 assertion, 24 skipped; PHPStan empat file yang berubah tanpa error; Pint sembilan file lulus; Composer installed audit tanpa advisory/abandoned; installed-vs-lock tanpa mismatch; login HEAD HTTP 200. Ini menggantikan status vendor lama pada histori pemeriksaan sebelumnya. Keseluruhan goal belum selesai dan Goal 2 menunggu konfirmasi pengguna.
+Hasil akhir workspace pada penutupan Goal 1: 174 test, 1.718 assertion, 24 skipped; PHPStan empat file yang berubah tanpa error; Pint sembilan file lulus; Composer installed audit tanpa advisory/abandoned; installed-vs-lock tanpa mismatch; login HEAD HTTP 200. Ini menggantikan status vendor lama pada histori pemeriksaan sebelumnya. Goal 1–4 selesai lokal; keseluruhan lima goal belum selesai.
