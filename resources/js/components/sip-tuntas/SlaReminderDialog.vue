@@ -102,7 +102,7 @@ const message = computed(() =>
                     <div class="sla-table-wrap" tabindex="0" role="region" aria-label="Tabel rincian saran per unit">
                         <table class="sla-table">
                             <thead>
-                                <tr><th scope="col">Unit kerja</th><th scope="col">Lewat Batas Waktu</th><th scope="col">Kritis</th></tr>
+                                <tr><th scope="col">Unit kerja</th><th scope="col">Lewat Batas<br />Waktu</th><th scope="col">Kritis</th></tr>
                             </thead>
                             <tbody>
                                 <tr
@@ -352,7 +352,7 @@ const message = computed(() =>
     outline: 2px solid var(--ring);
     outline-offset: 2px;
 }
-.sla-table { width: 100%; table-layout: fixed; border-spacing: 0; font-size: 0.8125rem; }
+.sla-table { width: 100%; table-layout: auto; border-spacing: 0; font-size: 0.8125rem; }
 .sla-table thead th {
     position: sticky;
     top: 0;
@@ -377,15 +377,20 @@ const message = computed(() =>
 .sla-table tbody tr:last-child > * { border-bottom: 0; }
 .sla-table tbody tr { transition: background-color 0.15s ease; }
 .sla-table tbody tr:hover { background: var(--surface-subtle); }
-.sla-table tbody th span { display: block; font-weight: 650; line-height: 1.35; }
+.sla-table tbody th span { display: block; overflow-wrap: anywhere; font-weight: 650; line-height: 1.35; }
 .sla-table tbody th small { display: block; margin-top: 0.125rem; color: var(--muted-foreground); font-size: 0.75rem; font-weight: 400; }
 .sla-table tr.is-overdue > th:first-child { box-shadow: inset 3px 0 0 var(--destructive); }
 .sla-table tr.is-critical > th:first-child { box-shadow: inset 3px 0 0 var(--warning); }
 .sla-table tr > :not(:first-child) { text-align: center; overflow-wrap: anywhere; }
-.sla-table thead th:nth-child(2) { width: clamp(5rem, 24%, 9rem); }
-.sla-table thead th:nth-child(3) { width: clamp(3.5rem, 17%, 6rem); }
+.sla-table tr > :not(:first-child) {
+    width: 1%;
+    white-space: nowrap;
+    padding-inline: 0.625rem;
+}
+.sla-table tr > :first-child { width: auto; }
 
 .sla-pill {
+    white-space: nowrap;
     display: inline-grid;
     place-items: center;
     max-width: 100%;
@@ -453,6 +458,32 @@ const message = computed(() =>
     .sla-table :is(th, td) { padding-inline: 0.5rem; }
     .sla-table thead th:not(:first-child) { white-space: normal; }
     .sla-hint { display: none; }
+}
+
+/* Keep the reminder usable on narrow phones and short landscape windows. */
+@media (width < 30rem) {
+    .sla-hero .sla-badge {
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        background: transparent;
+        letter-spacing: normal;
+    }
+    .sla-title { font-size: 1.5rem; line-height: 1.15; }
+    .sla-table thead th { letter-spacing: 0.02em; }
+    .sla-table tr > :not(:first-child) { padding-inline: 0.375rem; }
+    .sla-pill { min-width: 1.75rem; }
+}
+@media (min-width: 48rem) and (max-height: 40rem) {
+    .sla-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+    .sla-hero { padding-block: 1.25rem; }
+    .sla-icon-wrap { display: none; }
+    .sla-title { margin-top: 0.75rem; font-size: 1.75rem; }
+    .sla-hero .sla-badge { max-inline-size: calc(100% - 3.5rem); }
+    .sla-detail { grid-area: 2 / 1; }
+    .sla-detail-heading { padding-inline-end: 0; min-height: 0; }
+    .sla-table-wrap { max-height: none; }
+    .sla-table thead th { position: static; }
 }
 
 @media (prefers-reduced-motion: reduce) {

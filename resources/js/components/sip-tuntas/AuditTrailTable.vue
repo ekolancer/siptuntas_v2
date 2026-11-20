@@ -158,7 +158,7 @@ function clientInfo(row: AuditRecord) {
                     <tr>
                         <th scope="col">Waktu kejadian</th>
                         <th scope="col">Pelaku</th>
-                        <th scope="col">Aktivitas & perubahan</th>
+                        <th scope="col">Aktivitas</th>
                         <th scope="col">Resource</th>
                         <th scope="col">Hasil</th>
                         <th scope="col">Aksi</th>
@@ -356,13 +356,12 @@ function clientInfo(row: AuditRecord) {
 }
 .audit-table :is(th, td):first-child { padding-inline-start: 1.5rem; }
 .audit-table :is(th, td):last-child { padding-inline-end: 1.5rem; text-align: right; }
-.audit-table th:nth-child(5),
-.audit-table td:nth-child(5),
-.audit-table thead th:last-child,
-.audit-table tbody td:last-child {
+.audit-table thead th:nth-child(n + 3),
+.audit-table tbody td:nth-child(n + 3) {
     text-align: center;
     vertical-align: middle;
 }
+.audit-table thead th:nth-child(2) { text-align: left; }
 .audit-table td:nth-child(3) {
     min-width: 220px;
     max-width: 340px;
@@ -382,7 +381,7 @@ function clientInfo(row: AuditRecord) {
 }
 .audit-actor {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 0.5rem;
     align-items: center;
     min-width: 125px;

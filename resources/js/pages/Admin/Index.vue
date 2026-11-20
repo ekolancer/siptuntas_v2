@@ -364,6 +364,7 @@ const form = useForm<Record<string, Value>>({});
 const confirmation = useForm({ password: '' });
 const confirmationError = ref('');
 const action = useForm({
+    reason: '',
     current_password: '',
     confirmation: '',
     permissions: [] as number[],
@@ -475,6 +476,29 @@ function organizationParent(row: Row) {
         return row.parent_name;
     }
     return `Unit #${String(row.parent_id)}`;
+}
+const collapsedOrganizationIds = ref<number[]>([]);
+watch(() => props.filters, () => {
+    collapsedOrganizationIds.value = [];
+}, { deep: true });
+const organizationRows = computed(() => {
+    if (!isOrganizationDirectory.value) return props.records.data;
+    const byId = new Map(props.records.data.map(row => [row.id, row]));
+    return props.records.data.filter(row => {
+        const visited = new Set<number>();
+        let parentId = Number(row.parent_id);
+        while (parentId && !visited.has(parentId)) {
+            if (collapsedOrganizationIds.value.includes(parentId)) return false;
+            visited.add(parentId);
+            parentId = Number(byId.get(parentId)?.parent_id);
+        }
+        return true;
+    });
+});
+function toggleOrganization(id: number) {
+    collapsedOrganizationIds.value = collapsedOrganizationIds.value.includes(id)
+        ? collapsedOrganizationIds.value.filter(value => value !== id)
+        : [...collapsedOrganizationIds.value, id];
 }
 function isPrimaryUnit(row: Row) {
     return row.parent_id === null || row.parent_id === undefined || row.parent_id === '';
@@ -1268,7 +1292,7 @@ function handleRecordAction(key: string, row: Row) {
                     </template>
                 </template>
                 <tr
-                    v-for="row in records.data"
+                    v-for="row in organizationRows"
                     :key="row.id"
                     :class="{
                         'is-primary-unit': isOrganizationDirectory && isPrimaryUnit(row),
@@ -1278,6 +1302,7 @@ function handleRecordAction(key: string, row: Row) {
                         <td>
                             <div
                                 class="organization-unit-name"
+                                :style="{ paddingInlineStart: `${Number(row.tree_depth ?? 0) * 1.25}rem` }"
                                 :class="{
                                     'is-child':
                                         row.parent_id !== null &&
@@ -1294,7 +1319,8 @@ function handleRecordAction(key: string, row: Row) {
                                     class="organization-tree-branch"
                                     aria-hidden="true"
                                 ></span>
-                                <span>{{ display(row, 'name') }}</span>
+                                <button v-if="records.data.some(unit => Number(unit.parent_id) === row.id)" type="button" class="organization-expand" :aria-expanded="!collapsedOrganizationIds.includes(row.id)" :aria-label="`${collapsedOrganizationIds.includes(row.id) ? 'Buka' : 'Tutup'} cabang ${row.name}`" @click="toggleOrganization(row.id)"><ChevronDown :size="16" :style="{ transform: collapsedOrganizationIds.includes(row.id) ? 'rotate(-90deg)' : undefined }" /></button>
+                                <span>{{ display(row, 'name') }}<small v-if="row.is_context" class="block text-muted-foreground">Unit induk · konteks hasil filter</small></span>
                             </div>
                         </td>
                         <td>{{ organizationParent(row) }}</td>
@@ -1680,6 +1706,7 @@ function handleRecordAction(key: string, row: Row) {
                     >{{ organizationIsActive(target) ? 'Aktif' : 'Tidak aktif' }}</span>
                 </div>
                 <aside class="admin-action-impact" :class="{ 'is-caution': ['archive', 'totp'].includes(activeAction) }"><Info :size="18" aria-hidden="true" /><div><strong>{{ ['archive', 'totp'].includes(activeAction) ? 'Periksa sebelum melanjutkan' : 'Dampak perubahan' }}</strong><p>{{ actionImpact }}</p></div></aside>
+                <p v-if="action.errors.reason" role="alert" class="text-sm text-destructive">{{ action.errors.reason }}</p>
                 <fieldset
                     v-if="activeAction === 'permissions'"
                     class="admin-permission-editor"
@@ -3329,4 +3356,10 @@ function handleRecordAction(key: string, row: Row) {
     .role-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     .role-detail-dialog .record-detail-footer :deep(button) { min-height: 44px; }
 }
+</style>
+
+<style scoped>
+.organization-expand { display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 8px; color: var(--link); }
+.organization-expand:hover { background: var(--surface-selected); }
+.organization-expand:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 </style>

@@ -61,7 +61,6 @@ class BnpbOrganizationSeeder extends Seeder
                 ];
 
                 if ($existing !== null) {
-                    DB::table('organizational_units')->where('id', $existing->id)->update($attributes);
                     $ids[$code] = $existing->id;
                 } else {
                     $ids[$code] = DB::table('organizational_units')->insertGetId([
