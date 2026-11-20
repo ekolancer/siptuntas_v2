@@ -6,7 +6,159 @@ Rencana implementasi optimasi SIP TUNTAS untuk lima lingkup: OWASP Top 10, N+1, 
 
 Prioritas awal: baseline pengukuran dan matriks akses, menghilangkan query per baris pada ekspor/notifikasi, mengurangi pemuatan data dashboard, lalu cleanup berdasarkan bukti penggunaan. Tidak ada perubahan kode aplikasi, dependensi, atau database dalam tahap perencanaan ini.
 
-Ditemukan pola query berulang yang nyata; belum ada kerentanan keamanan yang divalidasi atau tabel yang terbukti aman dihapus. Keberadaan nama tabel di migration awal bukan bukti tabel masih ada pada database aktif.
+Pemeriksaan awal menemukan pola query berulang. Pada implementasi lanjutan, dua celah A01 telah direproduksi dan diperbaiki lokal; status rinci ada di bawah. Belum ada tabel yang terbukti aman dihapus. Keberadaan nama tabel di migration awal bukan bukti tabel masih ada pada database aktif.
+
+### Status terkini: Goal 2 selesai, menunggu konfirmasi Goal 3
+
+Pengguna menyetujui **Lanjut ke Goal 2** melalui jawaban konfirmasi pada 20 November 2026. Izin tersebut mencakup ekspor dan notifikasi; bukan persetujuan Goal 3. Implementasi Goal 2 selesai lokal dan bukti akhir dicatat di sini. Lima-goal keseluruhan belum selesai.
+
+Perubahan Goal 2 hanya pada `AccessService`, `BusinessNotificationService`, command `SipTuntasSlaNotifications`, test `NotificationOptimizationTest`, dan laporan ini. Pekerjaan Goal 1 yang telah staged dipertahankan; tidak melakukan commit, push, migration, penghapusan data, atau perubahan dashboard/index.
+
+#### Hasil pengukuran SELECT
+
+| Jalur / fixture | Sebelum, 10 / 100 / 1.000 | Sesudah, 10 / 100 / 1.000 |
+|---|---|---|
+| Notifikasi pengembalian PIC | 91 / 902 / 9.011 | 5 / 6 / 51 |
+| Event temuan, actor dikecualikan | 82 / 892 / 9.001 | 5 / 5 / 50 |
+| Notifikasi manajemen Eselon I | 111 / 1.102 / 11.011 | 5 / 6 / 51 |
+| Command SLA, satu rekomendasi mencapai ambang | 101 / 912 / 9.021 | 15 / 16 / 61 |
+| Ekspor finalized findings, regresi implementasi awal yang dipertahankan | 45 / 315 / 3.015 | 18 / 18 / 31 |
+
+Angka adalah query SELECT, mengecualikan setup fixture dan write notifikasi yang diperlukan untuk setiap penerima. Untuk event temuan, populasi 10/100/1.000 mencakup actor; penerima aktual 9/99/999. Baseline notifikasi/SLA diukur ulang memakai salinan source Goal 1 dan test yang sama; seluruh budget gagal pada source lama lalu lulus pada implementasi baru. Baseline ekspor berasal dari run terdahulu; hasil sesudahnya diverifikasi kembali pada suite akhir Goal 2. Ini bukan benchmark latency produksi.
+
+#### Cara perubahan menjaga akses
+
+`AccessService::visibleFindingIdsForUsers` membaca assignment/role, unit aktif, permission dan finding beserta induk unit dalam empat SELECT per batch pengguna. Pembacaan finding memakai database saat batch diproses, bukan atribut model yang mungkin sudah stale. Setiap batch pemakai tetap maksimal 100 pengguna; input rekomendasi command juga berasal dari chunk maksimal 100. Hasil hanya array lokal yang dipakai pada batch tersebut, tanpa cache global/request/worker.
+
+Validasi tipe scope diekstrak menjadi `validScope`, dipakai oleh assignment individual maupun batch. Aturan lama tetap: akun aktif, tepat satu assignment efektif pada role aktif, scope global tanpa unit, tipe/klasifikasi unit cocok, permission event dan findings.view, lalu scope finding. Assignment aktif dengan scope invalid tetap dihitung saat mendeteksi duplikasi; assignment pada role nonaktif atau valid_from masa depan diabaikan sebagaimana implementasi lama.
+
+Semua tiga jalur BusinessNotificationService dan kelompok PIC pada command SLA menggunakan hasil batch. ID/event_key, isi pesan, pengecualian actor, penerima, dan insertOrIgnore tetap. `authorize` serta lock/read ulang untuk mutasi sensitif tidak memakai hasil batch dan tidak diubah menjadi cached authorization. Snapshot akses berlaku saat seleksi per batch; pengujian ini bukan bukti atomisitas terhadap pencabutan izin yang bersamaan di tengah satu batch.
+
+#### Bug terkait yang turut diperbaiki
+
+Cabang management overdue command gagal karena variabel `$notifications` tidak masuk closure use. Test baru mereproduksi Undefined variable, kemudian lulus setelah dependency tersebut diteruskan. Test memastikan manager Eselon I menerima event management, PIC/global tidak, notifikasi ambang tetap dikirim sesuai scope, dan pemanggilan ulang tetap terdeduplikasi. Perubahan memperbaiki jalur yang memang sudah dimaksudkan kode; tidak menambah kategori notifikasi baru.
+
+#### Bukti verifikasi dan batasan
+
+- Suite Unit/Feature pada source dan vendor workspace aktual: **181 test, 1.785 assertion, 24 skipped, exit 0**. Ekspor mempertahankan hasil decimal, formula escaping, checksum, snapshot finding, permission revoke/download dan cleanup failure dari Goal 1.
+- PHPStan tiga file produksi Goal 2: exit 0. Pint empat file Goal 2: exit 0. `git diff --check`: exit 0. Tidak mengklaim PHPStan seluruh repository sudah bersih; error global dari tahap sebelumnya belum di-triage ulang.
+- Query budget ketiga layanan notifikasi dan command SLA kini menjadi regression gate. Jumlah query bertambah per chunk, bukan per pengguna. Tidak menyebut total seluruh SQL konstan karena write per penerima tetap diperlukan.
+- Matriks penerima memeriksa global, Eselon I/II dan handling inspectorate; scope/unit/role/akun tidak valid/nonaktif; permission hilang; revoked/future/duplicate assignment; actor; deduplikasi; perubahan scope/permission antar-operasi dengan AccessService yang sama. Test bulk multi-finding juga mencakup finding langsung pada Eselon I dan perubahan database ketika model lama masih berada di memori. Test command multi-finding memeriksa isi pesan dan URL tidak melintasi scope.
+- Pengujian memakai SQLite memory, dummy data, tanpa jaringan, environment allowlist, write hanya pada disk scratch 512 MiB dan blok read .env/database/storage aktif. Memory guard PHP 512 MiB; tidak mengeklaim batas memori native macOS. Suite PostgreSQL/concurrency dan staging tetap gate lanjutan sebelum rilis.
+
+Rollback Goal 2: kembalikan ketiga file produksi batch-access/notifikasi/command sebagai satu perubahan yang koheren; tidak perlu migration atau pemulihan data. Jangan mengembalikan perbaikan keamanan maupun dependency Goal 1. Volume scratch dilepas setelah seluruh proses selesai.
+
+**Checkpoint:** Goal 3 (optimasi dashboard, query/index berdasarkan profiling dan EXPLAIN) menunggu persetujuan pengguna. Tidak memulai Goal 3 dari kelanjutan otomatis chat.
+
+### Histori penutupan Goal 1
+
+Baseline performa, pemeriksaan OWASP pada source lokal, perbaikan temuan yang direproduksi dan patch dependency telah selesai dikerjakan untuk Goal 1. Ini bukan deklarasi aplikasi siap rilis: pemeriksaan konfigurasi server dan PostgreSQL/staging tetap bagian gate lanjutan. Seluruh lima goal optimasi belum selesai.
+
+| Kriteria Goal 1 | Bukti akhir | Hasil |
+|---|---|---|
+| Baseline yang dapat diulang | OptimizationBaselineTest: dashboard/daftar laporan 100 dan 1.000 temuan; lima sampel sesudah warm-up; hitungan query, p50/p95 dan peak; total uang diverifikasi. Notifikasi 10/100/1.000 penerima, ekspor 10/100/1.000 temuan | Selesai; angka adalah fixture lokal, bukan produksi |
+| Sepuluh kategori OWASP ditelaah | Matriks Section 10 memetakan sumber, kontrol, reproduksi, hal yang tidak berlaku pada konfigurasi saat ini dan hal yang perlu bukti deployment | Selesai sebagai audit source; tidak mengeklaim semua konfigurasi produksi terverifikasi |
+| SEC-001 / SEC-002 ditangani | Negative tests ekspor dan impor gagal sebelum fix, lulus sesudah; redaksi root/nested dan pengecekan izin saat download | Fixed locally |
+| Audit perubahan kredensial sesuai FR-03 | SecurityController::update mencatat users.password_changed di transaksi yang sama; test normal/redaksi dan audit-failure rollback | Fixed locally; gap audit A09 (SEC-003), bukan klaim pencurian password |
+| Patch dependency tervalidasi | Tujuh patch dipasang dahulu di salinan disposable lalu workspace lokal. 141 versi installed cocok dengan lock; Composer audit installed dan locked exit 0, advisories/abandoned kosong; OSV lock 452 pasangan tanpa hasil | Selesai pada feed/tanggal pemeriksaan; bukan jaminan zero-day |
+| Integrasi lokal sesudah patch | Suite Unit/Feature pada source dan vendor workspace aktual: 174 test, 1.718 assertion, 24 skipped, exit 0 | Lulus untuk suite tersebut; skipped bukan test lulus |
+| Static/style pada perubahan | PHPStan empat file produksi exit 0; Pint sembilan file exit 0; git diff --check exit 0; composer validate exit 0 | Lulus untuk scope perubahan |
+| Dev server dan data | HEAD /login pada port 8000 sesudah integrasi HTTP 200; tidak menjalankan migration/seeder/key generation pada workspace atau database aktif | Pemeriksaan ketersediaan dasar lulus, bukan E2E |
+
+Batasan yang tetap terbuka sebelum rilis: 95 error analisis statis repository yang ditemukan pada run awal (belum di-triage ulang), suite PostgreSQL/concurrency, browser/E2E, HTTPS/proxy/header/cookie Secure pada staging, PHP-FPM dan CLI global operator, alert/retensi/backup serta kebijakan malware. Tidak ada finding Critical/High aplikasi yang telah direproduksi lalu dibiarkan terbuka; hal yang bergantung deployment diberi status Needs validation, tanpa severity yang dibuat-buat. Perbaikan CI/validasi menyeluruh belum dinyatakan selesai dan harus diselesaikan sebelum Goal 5 ditutup.
+
+Rollback source memakai diff terpisah per perubahan. Untuk dependency, kembalikan lockfile ke versi sebelumnya dan jalankan Composer install tanpa script/plugin; backup vendor sebelum patch tersedia sementara dalam image scratch sesi. Tidak ada schema atau data yang perlu di-rollback. Tidak ada commit/push/deployment remote yang dilakukan.
+
+**Checkpoint pengguna:** minta konfirmasi sebelum Goal 2 (optimasi N+1 ekspor dan notifikasi). Pekerjaan berikutnya tidak boleh dimulai dari pesan kelanjutan otomatis saja. Catatan di bawah bersifat kronologis; status lama seperti vendor belum diperbarui dan Goal 1 masih berjalan tidak menggantikan hasil akhir ini.
+
+### Aturan pengerjaan per goal, 20 November 2026
+
+Sesuai arahan pengguna terbaru, lima tahap dikerjakan sebagai goal berurutan. Setelah satu goal selesai, sampaikan perubahan, hasil pemeriksaan, risiko/batasan dan status kriteria selesai; tunggu konfirmasi eksplisit pengguna sebelum memulai goal berikutnya. Kelanjutan otomatis chat bukan persetujuan melewati batas goal. Pemeriksaan dan perbaikan dalam goal yang sudah disetujui dapat dilanjutkan tanpa meminta izin ulang untuk setiap langkah rutin.
+
+| Goal | Lingkup | Status / persetujuan |
+|---|---|---|
+| 1 | Baseline performa, audit OWASP Top 10:2025 dan perbaikan temuan tervalidasi | Selesai pada source/workspace lokal. Audit dan batasan dipetakan di penutupan Goal 1; bukan sertifikasi produksi. |
+| 2 | Hilangkan N+1 pada ekspor dan notifikasi | Disetujui pengguna 20 November 2026 dan selesai lokal; hasil SELECT dan verifikasi ada di status terkini. |
+| 3 | Optimasi dashboard, streaming, query/index berdasarkan profiling dan EXPLAIN | Menunggu konfirmasi eksplisit setelah Goal 2; jangan memulai dari kelanjutan otomatis. Stream ekspor awal dipertahankan. |
+| 4 | Inventaris dan cleanup tabel/database serta kode tidak terpakai | Menunggu konfirmasi setelah Goal 3; penghapusan data tetap memerlukan otorisasi yang sesuai. |
+| 5 | Regression test menyeluruh, benchmark ulang, validasi staging | Menunggu konfirmasi setelah Goal 4; test yang diperlukan untuk memverifikasi setiap goal tetap dilakukan di goal tersebut. |
+
+Baseline tambahan notifikasi sebelum perubahan: 10/100/1.000 penerima menghasilkan 91/902/9.011 SELECT. `NotificationOptimizationTest` semula dibuat sebagai reproduksi query budget yang gagal. Untuk Goal 1, test kemudian dijadikan characterization baseline dan matriks penerima; pada histori Goal 1 budget optimasi belum diterapkan. Sesudah Goal 2 disetujui, budget diterapkan dan sudah lulus sebagaimana status terkini. Pada Goal 1 belum ada perubahan produksi pada AccessService, BusinessNotificationService, atau command SLA. Sesudah konfirmasi pengguna, ketiganya diubah bersama pada Goal 2. Test baseline ini belum menjadi gate lulus repository.
+
+### Progres implementasi, 20 November 2026
+
+Goal lima tahap tetap aktif. Ekspor Q01/Q04 telah diperbaiki secara lokal dan diverifikasi pada SQLite; notifikasi, audit keamanan lengkap, dashboard/index, inventaris cleanup, serta staging belum selesai. Temuan dan batasan pemeriksaan awal di bawah dipertahankan sebagai histori, bukan klaim kondisi setelah implementasi.
+
+| Requirement | Perubahan / bukti | Status |
+|---|---|---|
+| Q01, batch query ekspor | BuildReportExport::handle memakai chunk 250 dan batch finalization_items; regression test 10/100/1.000 temuan berfinalisasi | Confirmed lokal SQLite |
+| Q04, stream output | CSV memakai php://temp lalu resource dikirim ke Storage; checksum dihitung dari stream; hasil CSV tidak lagi disalin ke string penuh | Confirmed melalui code inspection dan test checksum/size; benchmark peak memory khusus belum selesai |
+| Integritas nilai / CSV | Test memeriksa 802.45 diakui dan 432.11 sisa dari baseline 1234.56, formula escaping, jumlah baris dan ID snapshot | Confirmed untuk fixture yang diuji |
+| Permission dan scope antar-job | Revoke finalizations.view mengubah output menjadi Tidak ada izin; pindah scope menghilangkan temuan dari output berikutnya | Confirmed untuk skenario tersebut, bukan seluruh lifecycle akses |
+| Kegagalan audit completion | Metadata di-rollback, status failed, file ekspor dibersihkan, stream ditutup di finally | Confirmed regression test |
+| Suite Unit/Feature | 167 test, 1.575 assertion, 24 skipped, exit 0 | Partial; skipped dan suite Postgres belum tercakup |
+| Analisis statis | PHPStan file BuildReportExport.php exit 0; analisis repository exit 1 dengan 95 error di luar file job yang diubah | Gate repository belum lulus; perlu triage tersendiri |
+| Format | Pint pada job dan test terkait | Lihat hasil verifikasi terbaru saat perubahan berikutnya |
+
+Baseline menggunakan job dari HEAD `da4711f` yang disalin ke scratch dan di-load sebelum PHPUnit, tanpa mengganti source aktif. Fixture finalisasi yang sama menghasilkan SELECT **45 / 315 / 3.015** sebelum perubahan dan **18 / 18 / 31** sesudah perubahan untuk 10 / 100 / 1.000 temuan. Regression test mendeteksi kegagalan baseline dan lulus pada implementasi baru. Hitungan mengecualikan setup fixture dan mencakup pembacaan job/audit saat handle; bukan klaim latency p95 produksi.
+
+Pengujian berjalan dalam sandbox macOS, network denied, filesystem read-only kecuali scratch `storage/framework/testing/optimization`, environment allowlist, SQLite memory, memory PHP 512 MB, CPU 60 detik dan batas proses/file. Tidak mengakses database aktif. Perubahan pengguna yang terlihat staged pada awal pekerjaan tidak disentuh; HEAD berubah menjadi da4711f selama sesi dan tidak di-reset.
+
+Sisa batasan ekspor: daftar `_finding_ids` tetap tumbuh sesuai jumlah temuan untuk revalidasi cakupan unduhan. Pemrosesan data dan payload CSV sudah per chunk/stream, tetapi total memori belum konstan. Pada run awal siklus pencabutan permission setelah CSV selesai dibuat belum diuji; negative test dan fix SEC-001 kemudian ditambahkan pada Goal 1 sebagaimana dicatat di bawah.
+
+### Goal 1: hasil pemeriksaan lanjutan, 20 November 2026
+
+**Status: masih berjalan.** Goal 2–5 belum mendapat persetujuan untuk dimulai. Tidak ada perubahan produksi pada notifikasi atau dashboard dalam sesi Goal 1 ini.
+
+Baseline `OptimizationBaselineTest` menguji 100 dan 1.000 temuan keuangan dengan nilai 1.234,56 per rekomendasi, satu laporan APIP tahun 2026, assignment global, request Inertia dan satu warm-up sebelum lima sampel per endpoint. Assertions memverifikasi jumlah temuan/rekomendasi serta total uang; setup fixture tidak ikut hitungan query. Data berikut berasal dari run gabungan test terkait, bukan produksi:
+
+| Endpoint | Temuan | SELECT per request | p50 (ms) | p95 sampel (ms) | Peak PHP bytes maksimum |
+|---|---:|---:|---:|---:|---:|
+| /dasbor?year=2026 | 100 | 33 | 10,478 | 11,638 | 69.543.696 |
+| /dasbor?year=2026 | 1.000 | 33 | 61,942 | 62,985 | 74.488.792 |
+| /laporan?year=2026 | 100 | 26 | 1,950 | 2,081 | 69.109.496 |
+| /laporan?year=2026 | 1.000 | 26 | 2,205 | 2,320 | 69.118.616 |
+
+p95 memakai nearest-rank dari lima sampel sehingga sama dengan sampel maksimum dan belum layak menjadi SLA. Peak mencakup framework, fixture dan state proses PHPUnit, bukan memori eksklusif endpoint. Profiling query juga memberi overhead. Untuk perbandingan Goal 3 gunakan command, fixture, PHP/engine/hardware dan warm-up yang sama, jalankan beberapa proses terpisah, dan tambahkan fixture beragam unit/status.
+
+Baseline notifikasi `NotificationOptimizationTest` menghasilkan **91 / 902 / 9.011 SELECT** pada 10 / 100 / 1.000 calon penerima dengan scope Eselon II. Matriks pembanding memverifikasi global, Eselon I/II, inspektorat, salah scope, assignment ganda, revoked/future, role/unit/akun nonaktif, permission hilang, pengecualian actor, deduplikasi dan perubahan scope antar-event. Fixture ini sekarang bersifat characterization/baseline, bukan klaim bahwa budget query Goal 2 sudah lulus. Assertion budget optimasi baru diterapkan saat Goal 2 disetujui.
+
+Dua finding A01 diperbaiki dan diuji:
+1. **SEC-001: unduhan CSV sesudah izin finalisasi dicabut.** Sebelum perbaikan, CSV yang dibuat ketika izin tersedia masih dapat diunduh dengan HTTP 200 setelah `finalizations.view` dicabut pada assignment yang sama. Job sekarang mencatat `_includes_finalizations`; download mengecek izin yang diperlukan, `findings.view`, serta scope snapshot. Untuk ekspor lama tanpa metadata, pemeriksaan konservatif membutuhkan izin finalisasi; pengguna yang tidak memiliki izin itu perlu membuat ekspor baru. Bukti: `app/Http/Controllers/ExportController.php:71`, `app/Jobs/BuildReportExport.php:114`, dua negative tests pada `tests/Feature/ExportOptimizationTest.php:85` dan `:102`. Keduanya gagal dengan 200 sebelum fix dan lulus sesudahnya. Nilai dan cakupan CSV tidak diubah oleh fix ini.
+2. **SEC-002: detail impor historis melewati izin bukti dan nilai finalisasi.** `FindingController` sebelumnya mengirim `evidence_link` dan `followup_amount` dalam props impor serta atribut rekomendasi meskipun section reguler dibatasi permission. Matriks akses menyatakan `evidence.view` untuk bukti dan `finalizations.view` untuk hasil final; ReportController juga sudah membatasi ringkasan nilai historis dengan izin finalisasi. Detail impor kini meredaksi tautan/nilai sebelum menyusun semua salinan payload. Negative test semula menampilkan URL dummy kepada akun tanpa `evidence.view`, kemudian lulus setelah fix; assertion tambahan memeriksa pencabutan izin dan salinan nested. Bukti: `app/Http/Controllers/FindingController.php:77-104`, `tests/Feature/HistoricalFindingImportTest.php:117`.
+
+Klasifikasi kedua finding: **Medium, P1, fixed locally**; dampaknya terbatas pada data dalam scope pengguna yang lolos izin field, bukan bukti akses lintas unit atau pengambilalihan akun. Tidak mengklaim perbaikan sudah ter-deploy.
+
+Verifikasi terbaru: **173 test, 1.712 assertion, 24 skipped, exit 0** pada suite Unit/Feature; Pint pada tujuh file yang disentuh exit 0; PHPStan pada tiga file produksi yang diubah (`BuildReportExport`, `ExportController`, `FindingController`) exit 0; `git diff --check` exit 0. Test Postgres, browser, staging, audit advisory menyeluruh dan gate PHPStan seluruh repository belum selesai. Hasil 167 test di atas adalah histori run sebelumnya, bukan hasil terkini.
+
+Pemeriksaan kredensial terbatas terhadap file tracked menemukan hanya `.env.example` sebagai kandidat path environment dan nol pola literal private key/AWS access key/GitHub token. Nilai secret tidak dicetak; ini tidak membuktikan tidak ada secret di Git history atau konfigurasi server.
+
+Pembacaan advisory upstream menemukan dependency yang perlu ditindaklanjuti pada A03; lihat Section 12. Goal 1 belum boleh dinyatakan selesai hanya berdasarkan dua fix dan test yang hijau.
+
+### Goal 1: audit dependency dan patch lockfile, 20 November 2026
+
+**Status: masih berjalan, belum meminta persetujuan Goal 2.** Tujuh patch dependency sudah disiapkan di `composer.lock`; folder `vendor` dan dev server masih memakai versi lama. Ini belum verifikasi aplikasi dengan dependency baru.
+
+Audit metadata memakai tiga feed publik, tanpa credential registry atau menjalankan installer:
+- OSV `POST https://api.osv.dev/v1/querybatch`: 452 pasangan ecosystem/nama/versi unik dari lockfile, termasuk dependency dev, platform optional dan alias npm yang dinormalisasi ke nama aslinya; pagination ditangani.
+- Packagist `GET https://packagist.org/api/security-advisories/`: 141 nama Composer, 139 record advisory diterima. Sebelum patch, pencocokan menghasilkan 12 record pada tujuh paket. Satu constraint prerelease Guzzle tidak ditangani matcher numerik sederhana; ditinjau terpisah karena versi terkunci 8.3.1 berada di luar semua rentang lama advisory tersebut. Jangan menganggap matcher ini pengganti Composer Semver.
+- npm `POST https://registry.npmjs.org/-/npm/v1/security/advisories/bulk`: 288 nama npm publik beserta seluruh versi yang terkunci, respons `{}`. Feed OSV awal hanya menandai satu record Laravel; perbedaan feed menunjukkan mengapa satu feed saja tidak cukup.
+
+Audit Packagist/npm awal: 2026-11-20 02:53:11 UTC. Hash SHA-256 `composer.lock` sebelum patch: `e08326a3f20f4956da2922423002bfc10c10bb641de79e8031928b591dd9daf5`. Hash sesudah patch: `a22f00f7f1e35b83d94a2cc01546abbfeb7c49ae7e9ea063169345b0f7bc8175`. `package-lock.json` tidak berubah, SHA-256 `33a6a122abae01ec27dda74bf829011d97ed4e91e22d9d9fc687b42c1d72966a`.
+
+Resolusi menggunakan Composer dengan `--no-install --no-plugins --no-scripts --minimal-changes --with-all-dependencies`, HOME/cache terpisah dan constraint sementara hanya untuk tujuh paket yang perlu patch. Dry-run dan penerapan sama-sama menghasilkan **0 paket baru, 7 update, 0 penghapusan**. `composer.json` tetap, PHP 8.3 tetap, tidak ada migration.
+
+Verifikasi metadata sesudah perubahan:
+- `composer audit --locked --no-plugins --no-scripts --format=json`: exit 0, `advisories: []`, `abandoned: []`. Percobaan pertama sempat timeout (exit 100); pemeriksaan diulang setelah proses pertama terminal dan hasil kedua di atas yang digunakan.
+- OSV ulang pada hash lock baru, 2026-11-20 03:01:17 UTC: 452 pasangan diperiksa, nol pasangan ditandai feed tersebut.
+- Perbandingan JSON dengan HEAD memastikan persis tujuh versi/referensi paket yang berubah; tidak ada penambahan/penghapusan paket.
+- `vendor/composer/installed.json` masih menunjukkan Laravel 13.39.0. Audit bersih terhadap lockfile **tidak berarti** vendor terpasang sudah aman.
+
+Verifikasi lokal lanjutan: 13 test terkait, 232 assertion, exit 0 pada versi vendor lama, menggunakan profile yang memblokir network, home, `.env`, database aktif dan storage aktif. Disk scratch HFS+ berkapasitas 128 MiB dipakai untuk membatasi total output; probe sumber dapat dibaca, read/write di luar allowlist ditolak, binding network ditolak dan HOME mengarah scratch. CPU 60 detik, waktu dinding 60 detik, file 32 MiB dan proses 64 dibatasi; PHP `memory_limit=512M`. RLIMIT_DATA/AS/RSS macOS menolak batas memori OS; tidak mengklaim isolasi memori native penuh. Lingkungan lokal disposable dipilih sebagai asumsi kerja setelah isolasi filesystem/disk diperkuat; pengguna belum menjawab pertanyaan lingkungan. Keterbatasan memori native tetap dicatat, tanpa menganggap diam sebagai persetujuan. Docker client ada tetapi daemon lokal tidak aktif. Volume scratch dilepas setelah pemeriksaan agar tidak meninggalkan mount aktif.
+
+Dev server yang ditunjuk pengguna: HEAD `http://127.0.0.1:8000/login` memberi HTTP 200. Session cookie menunjukkan HttpOnly/SameSite=lax; probe HTTP lokal tidak membuktikan konfigurasi HTTPS/Secure produksi. Nilai cookie tidak disertakan dalam laporan. Tidak mengirim mutasi bisnis atau menjalankan migration pada server tersebut.
+
+Berikutnya dalam Goal 1: verifikasi runtime ketujuh patch pada lingkungan disposable sebelum mengganti vendor dev server, selesaikan penelusuran advisory yang belum terbukti reachable, lalu lengkapi acceptance audit OWASP. Belum melakukan optimasi produksi notifikasi/dashboard dan belum menghapus tabel/kode.
 
 ## 2. Audit Metadata
 
@@ -17,10 +169,10 @@ Ditemukan pola query berulang yang nyata; belum ada kerentanan keamanan yang div
 | Branch | main |
 | Commit | ea63d249a4f553c82bb74dfe9fa9d2d11102168b |
 | Auditor | Codebase Architect & Optimization Auditor |
-| Audit Mode | Read-only source inspection; hanya dokumen rencana ditambahkan |
-| Status | Partial; rencana selesai, audit mendalam dan verifikasi runtime dijadwalkan |
+| Audit Mode | Implementation lokal terbatas Goal 1; progres awal ekspor dicatat terpisah |
+| Status | Goal 1 dan Goal 2 selesai lokal; lima-goal keseluruhan belum selesai dan Goal 3 menunggu konfirmasi |
 
-Worktree bersih pada awal pemeriksaan. Tidak menjalankan aplikasi, test suite, migration, atau koneksi database.
+Worktree bersih pada awal pemeriksaan. Pada tahap perencanaan awal tidak menjalankan aplikasi/test/database. Implementasi lanjutan memakai test SQLite memory; tidak mengakses database aktif.
 
 ## 3. Technology Stack
 
@@ -81,22 +233,30 @@ Istilah N+1 di sini mencakup query eksplisit dalam loop, bukan hanya lazy loadin
 
 ## 10. Security Findings
 
-Belum ada finding keamanan terkonfirmasi. Daftar berikut adalah pekerjaan audit, bukan daftar kerentanan. Gunakan [OWASP Top 10:2025](https://top10.owasp.org/2025/0x00_2025-Introduction/) sebagai acuan.
+Pemeriksaan OWASP terarah berbasis sumber dan fixture lokal. Acuan: [OWASP Top 10:2025](https://top10.owasp.org/2025/0x00_2025-Introduction/). Temuan terkonfirmasi dibedakan dari pekerjaan verifikasi dan konfigurasi deployment yang belum diamati.
 
 | ID | Severity | Category | Finding | Evidence | Recommendation | Priority |
 |---|---|---|---|---|---|---|
-| S01 | Informational | A01 Broken Access Control | Perlu matriks akses endpoint dan scope | AccessService.php, routes/web.php, EvidenceController.php, DashboardRecapController.php | Uji permission, lintas unit, UUID/IDOR, download, ekspor, dan impersonasi; tentukan apakah rekap global memang boleh untuk seluruh akun terautentikasi | P1 |
-| S02 | Informational | A02 Security Misconfiguration | Konfigurasi deployment belum diverifikasi | config/session.php, bootstrap/app.php | Periksa debug, cookie, TLS/proxy, CSRF, header, storage privat dan batas upload pada staging | P1 |
-| S03 | Informational | A03 Software Supply Chain Failures | Status advisory belum diperiksa | composer.lock, package-lock.json, .github/workflows/tests.yml | Audit dependency terkunci, action, dan provenance; perbaiki berdasarkan advisory serta kompatibilitas | P1 |
-| S04 | Informational | A04 Cryptographic Failures | Pengelolaan kunci dan data sensitif belum diaudit | FortifyServiceProvider.php, config/session.php | Periksa enkripsi TOTP, hashing, secret handling dan rotasi tanpa menampilkan nilainya | P1 |
-| S05 | Informational | A05 Injection | Perlu penelusuran input ke SQL, HTML, spreadsheet, dan command | BuildReportExport.php:51, csvCell; EvidenceController.php | Uji binding query, dynamic identifier, XSS, CSV formula dan path traversal; binding sudah terlihat pada pencarian ekspor | P1 |
-| S06 | Informational | A06 Insecure Design | Invariant bisnis perlu dijadikan regression gate | FindingWorkflow.php, tests/Postgres | Uji concurrency, versi, finalisasi, batas sumber daya, dan retensi | P1 |
-| S07 | Informational | A07 Authentication Failures | Alur login, reset, TOTP/passkey, sesi dan impersonasi perlu diuji | tests/Feature/Auth, middleware keamanan | Uji throttling, invalidasi sesi, akun nonaktif dan recovery | P1 |
-| S08 | Informational | A08 Software or Data Integrity Failures | Validasi upload/import dan integritas job perlu ditelusuri | EvidenceController.php:49-60, BuildReportExport.php | Verifikasi MIME/isi, checksum, replay dan parser limits. scan_status=validated terlihat diisi saat upload; jangan menganggap itu hasil antivirus | P1 |
-| S09 | Informational | A09 Security Logging and Alerting Failures | Ada audit event; efektivitas alert belum diverifikasi | AppServiceProvider.php, RequestAudit.php, SanitizeLogs.php | Uji redaksi, request ID, kegagalan audit, akses log dan alert insiden | P2 |
-| S10 | Informational | A10 Mishandling of Exceptional Conditions | Jalur kegagalan perlu fault testing | bootstrap/app.php, BuildReportExport.php catch/finally | Uji DB/storage gagal, timeout, retry, rollback dan berkas yatim | P1 |
+| SEC-001 | Medium | A01 Broken Access Control | CSV masih dapat diunduh setelah izin finalisasi dicabut | ExportController::download; negative tests ExportOptimizationTest | Fixed locally: metadata field sensitif dan otorisasi ulang download; fail closed untuk legacy tanpa metadata | P1 |
+| SEC-002 | Medium | A01 Broken Access Control | Payload impor historis menampilkan tautan/nilai tanpa izin field | FindingController::show; HistoricalFindingImportTest::test_historical_details_apply_evidence_and_finalization_permissions | Fixed locally: redaksi sebelum payload root/nested/rekomendasi dibentuk | P1 |
+| SEC-003 | Low | A09 Security Logging and Alerting Failures | Perubahan password mandiri tidak menghasilkan audit event, bertentangan dengan FR-03 | SecurityController::update; docs/rancangan/01-spesifikasi-kebutuhan.md:99; SecurityTest::test_password_can_be_updated dan test_password_change_is_rolled_back_when_its_audit_cannot_be_written | Fixed locally: event users.password_changed, boolean credentials_changed tanpa password, satu transaksi dengan update | P2 |
 
-Jika audit mengonfirmasi bypass akses, injeksi, atau kehilangan data berdampak kritis, naikkan menjadi P0 berdasarkan bukti. Tidak memberi label aman hanya karena seluruh kategori sudah terdaftar.
+### Cakupan OWASP dan pekerjaan yang belum selesai
+
+| Kategori | Bukti diperiksa | Status / batasan |
+|---|---|---|
+| A01 Broken Access Control | AccessService, routes/web, middleware impersonasi, export, detail impor, evidence download, report/administration; scope/impersonation/negative tests | Dua finding diperbaiki lokal; belum seluruh cabang endpoint diperiksa. Rekap global merupakan perilaku eksplisit pada DashboardRecapTest, jangan dinyatakan bypass hanya karena tidak memakai scope live |
+| A02 Security Misconfiguration | bootstrap/app.php, config/session.php, config/filesystems.php, docs/deployment-dev.md | Source memakai storage privat dan cookie HttpOnly/SameSite; debug, Secure cookie, TLS/proxy, document root dan header server perlu bukti staging. Unit tests tidak membuktikan CSRF aktif di deployment |
+| A03 Software Supply Chain Failures | composer/package lock, manifest, workflow SHA-pinned/read permissions, advisory upstream | Audit feed terhadap lockfile selesai dan tujuh patch ditulis; audit lock baru bersih pada feed saat diperiksa. Vendor terpasang dan pengujian runtime patch masih terbuka, lihat Section 12 |
+| A04 Cryptographic Failures | SettingsService Crypt, User hidden fields, Fortify/reset, AuditSanitizationTest dan AdministrationTest | Enkripsi secret setting dan redaksi diuji; tidak memeriksa nilai APP_KEY/backup/kebijakan rotasi server |
+| A05 Injection | Semua kemunculan raw SQL pada app/routes/config, allowlist tabel AdministrationController, Vue v-html/href, csvCell dan validator URL impor/bukti | Raw SQL terinspeksi memakai binding/konstanta, QR SVG berasal dari jalur TOTP internal; bukan bukti bebas injection seluruh parser. Redaksi/CSV test lulus; browser regression masih terbuka |
+| A06 Insecure Design | FindingWorkflow mutate/lock/version, CompletionStatementService, PermanentDeletionService, matriks akses | Alur/stale version/partial scope diuji pada SQLite; concurrency PostgreSQL dan seluruh invariant import belum diverifikasi |
+| A07 Authentication Failures | FortifyServiceProvider, AccountSecurity, ConfirmSensitiveAction, auth/settings/impersonation tests | Login throttling, forced enrollment dan konfirmasi password punya test; 24 test feature-disabled di-skip dan bukan coverage passkey/email verification yang aktif |
+| A08 Software or Data Integrity Failures | Import XLSX archive byte/row limits, digest revalidation, upload validation, checksum ekspor | Checksum/rollback dan import diperiksa; scan_status=validated bukan bukti antivirus; pemindaian malware dan kebijakan isi berkas perlu keputusan sistem |
+| A09 Security Logging and Alerting Failures | AuditService, SanitizeLogs, RequestAudit, config/logging.php, operasi audit | Redaksi nested dan request correlation diuji; gap audit password mandiri SEC-003 diperbaiki dengan rollback test. Tidak semua pilihan kanal log memakai tap sanitasi; kanal aktif/alert/retensi perlu pemeriksaan operasional, tanpa menganggap konfigurasi alternatif pasti digunakan |
+| A10 Mishandling of Exceptional Conditions | bootstrap exception responder, job catch/finally, import reader finally, file cleanup | Test error HTML/Inertia/JSON, audit failure rollback dan berkas ekspor orphan lulus; storage full/timeout/DB outage deployment belum diuji |
+
+Tidak ada severity untuk hal yang masih memerlukan validasi. Tidak menyimpulkan semua kategori aman dari daftar pemeriksaan di atas.
 
 ## 11. Testing & Quality Assurance
 
@@ -107,11 +267,55 @@ Jika audit mengonfirmasi bypass akses, injeksi, atau kehilangan data berdampak k
 
 Acceptance: bandingkan 10/100/1.000 baris untuk read query ekspor serta 10/100/1.000 calon penerima untuk notifikasi. Pertumbuhan harus mengikuti chunk, bukan query akses per baris. Pisahkan read query dari write notifikasi dan setup fixture. Query budget absolut ditetapkan sesudah baseline, bukan angka tebakan.
 
-Uji kesamaan penerima notifikasi, permission, scope, jumlah/urutan CSV yang disepakati, nilai decimal, formula escaping, status arsip, dan hasil dashboard. Semua suite yang disebut belum dijalankan pada tahap ini.
+Uji kesamaan penerima notifikasi, permission, scope, jumlah/urutan CSV yang disepakati, nilai decimal, formula escaping, status arsip, dan hasil dashboard. Rencana awal belum menjalankan suite; hasil eksekusi Goal 1 sekarang dicatat pada penutupan di Section 1. Budget notifikasi kini lulus pada Goal 2; lihat hasil akhir di Section 1.
 
 ## 12. Dependency Audit
 
-Manifest dan lockfile tersedia. Belum menjalankan audit advisory atau analisis unused package. Saat implementasi, jalankan composer audit dan npm audit pada lingkungan yang diizinkan, lalu verifikasi reachable usage setiap kandidat dependency. Dependency build, CSS, plugin, platform-specific optional package dan generated code tidak boleh dihapus hanya karena tidak ada import langsung. Jangan upgrade massal.
+### Patch yang sudah ditulis ke lockfile
+
+| Paket | Vendor / lock sebelum | Lock sesudah | Status runtime |
+|---|---|---|---|
+| laravel/framework | 13.39.0 | 13.43.0 | Terpasang dan diverifikasi lokal |
+| symfony/http-foundation | 7.4.21 | 7.4.23 | Terpasang dan diverifikasi lokal |
+| symfony/http-kernel | 7.4.21 | 7.4.23 | Terpasang dan diverifikasi lokal |
+| symfony/mime | 7.4.19 | 7.4.22 | Terpasang dan diverifikasi lokal |
+| symfony/routing | 7.4.21 | 7.4.23 | Terpasang dan diverifikasi lokal |
+| symfony/serializer | 7.4.21 | 7.4.23 | Terpasang dan diverifikasi lokal |
+| symfony/yaml | 7.4.21 | 7.4.23 | Terpasang dan diverifikasi lokal |
+
+Audit lock baru melalui Composer dan OSV lulus pada feed/tanggal yang dicatat di Section 1. Tahap penutupan kemudian memasang versi baru di salinan disposable dan workspace lokal; 174 test / 1.718 assertion / 24 skipped lulus pada dependency baru. Composer audit terhadap installed packages juga exit 0 dengan advisories/abandoned kosong. Seluruh versi installed dibandingkan dengan lockfile tanpa mismatch.
+
+### Record advisory yang cocok pada lock sebelum patch
+
+| Paket | ID Packagist | Advisory upstream |
+|---|---|---|
+| laravel/framework | PKSA-yxbx-3c9s-cjt9 | [Laravel: Task Output Injection - Concurrency Process](https://github.com/advisories/GHSA-63hm-g96r-2m2q) |
+| symfony/http-foundation | PKSA-nxjs-s6hn-vb6m | [The "private_ranges" Trusted Proxies Shortcut Trusts Clients Presenting an IPv4-Mapped, 6to4, Teredo or NAT64 Address as Reverse Proxies](https://github.com/symfony/symfony/security/advisories/GHSA-xg2q-4rrq-657q) |
+| symfony/http-foundation | PKSA-24ph-xkrh-y79j | [CVE-2026-118514: HEAD Requests Bypass the methods Option of security.access_control Rules and Firewalls: Incomplete Fix for CVE-2026-45075](https://symfony.com/cve-2026-118514) |
+| symfony/http-foundation | PKSA-pr6q-2w5s-kzzf | [Path Rules Enforced in Front of PHP Can Be Bypassed by Appending the Path to the Script Name](https://github.com/symfony/symfony/security/advisories/GHSA-3h27-hjv7-fqjx) |
+| symfony/http-foundation | PKSA-b2gg-vk1g-6d5q | [Generated URLs Can Point to a Host Chosen by the Client](https://github.com/symfony/symfony/security/advisories/GHSA-5mx8-mwrp-5693) |
+| symfony/http-kernel | PKSA-3gxv-7xhq-mgmz | [Inline Fragments Let Untrusted Forwarded Headers Set the Host, Scheme and Port of the URLs Generated for the Main Request](https://github.com/symfony/symfony/security/advisories/GHSA-wg5q-m2ww-f3c9) |
+| symfony/mime | PKSA-wtxr-p26d-nn42 | [CVE-2026-45070: Email Header Injection via Non-Token Characters in Mime Parameter Names](https://symfony.com/cve-2026-45070) |
+| symfony/routing | PKSA-y8c5-1b7f-r1gj | [CVE-2026-118516: Host Placeholders Can Match the Start of the Path in Compiled URL Matchers, Bypassing Path-Based Access Control](https://symfony.com/cve-2026-118516) |
+| symfony/serializer | PKSA-nyd8-k74r-fsf2 | [DataUriNormalizer Opens Data URIs With a Non-Lowercase Scheme as Local Files, Letting a Client Read Any Server File](https://github.com/symfony/symfony/security/advisories/GHSA-pxj9-jh84-vhm5) |
+| symfony/serializer | PKSA-y18k-qjc6-knrv | [ObjectNormalizer Dotted-Key Property-Path Traversal Bypasses #[Ignore] on Nested Objects](https://github.com/symfony/symfony/security/advisories/GHSA-hqp2-7rr8-hf26) |
+| symfony/serializer | PKSA-grh8-hvfp-h9pf | [CVE-2026-118515: The Serializer Builds UploadedFile Objects From Request Data, Letting a Client Point an Upload at Any Server File](https://symfony.com/cve-2026-118515) |
+| symfony/yaml | PKSA-nktx-f1n1-b4yd | [Exponential and Quadratic Parse Times in the YAML Parser Let a Single Document Hold a Process](https://github.com/symfony/symfony/security/advisories/GHSA-hwfg-qwvh-2wfx) |
+
+Kecocokan versi adalah bukti dependency masuk rentang affected, bukan bukti exploit aplikasi. Penelusuran awal:
+- Laravel concurrency: tidak menemukan pemanggilan `Concurrency::run` pada app/routes/config/tests. Registrasi provider di bootstrap cache bukan eksekusi fitur.
+- HTTP Foundation: trusted proxy `private_ranges`, front controller subdirectory, dan perlindungan path pada proxy bergantung konfigurasi deployment. Source tidak menetapkan kondisi tersebut. Jangan mengasumsikan server memenuhi kondisi exploit.
+- HEAD/access_control, fragment Symfony, serializer normalizer dan YAML: tidak menemukan penggunaan API tersebut pada app/routes/config. Laravel route auth tetap berada pada lapisan aplikasi; keberadaan dependency tidak membuktikan firewall Symfony aktif.
+- MIME: syarat advisory adalah nama parameter header yang dikendalikan pengguna, bukan sekadar nilai nama berkas/email. Tidak menemukan app membuat nama parameter header dari input pengguna.
+- Routing host placeholders: tidak menemukan route domain dinamis pada app/routes/config; konfigurasi package/deployment perlu diperiksa jika fitur tersebut diaktifkan.
+
+Advisory tambahan dari halaman upstream dapat mendahului feed: [Laravel signed URL expiry](https://github.com/laravel/framework/security/advisories/GHSA-v5ch-g375-82r6), patch 13.41.0, juga tercakup oleh lock Laravel 13.43.0. Tidak menemukan penggunaan signed URL pada kode aplikasi yang ditelusuri; email verification Fortify disabled pada konfigurasi saat ini.
+
+### Toolchain dan runtime di luar hasil lock audit
+
+`vite-plus` serta alias `vite` tetap 1.4.0. Dua advisory upstream [download manager](https://github.com/voidzero-dev/vite-plus/security/advisories/GHSA-5qr3-w62x-jmwx) dan [env use](https://github.com/voidzero-dev/vite-plus/security/advisories/GHSA-p79r-mf8q-r78h) menyebut jalur CLI global/setup; CLI npm lokal memasuki `node_modules/vite-plus/dist/bin.js`. Belum ada bukti registry berbahaya atau jalur global terdampak dijalankan repository ini. Respons audit npm kosong tidak boleh dipakai untuk mengabaikan advisory CLI global; verifikasi versi/jalur CLI global operator secara terpisah sebelum memutuskan upgrade toolchain. Tidak mengganti toolchain frontend hanya karena nama paket sama.
+
+PHP CLI lokal 8.3.30; versi PHP-FPM server belum diamati. Bandingkan [PHP changelog resmi](https://www.php.net/ChangeLog-8.php) dengan runtime dan ekstensi aktual. Tidak mengubah runtime host. Tidak ada claim dependency bebas kerentanan yang belum dipublikasikan atau belum masuk feed.
 
 ## 13. Database Audit
 
@@ -238,6 +442,16 @@ Definition of done:
 
 ## 22. Audit Limitations
 
-Pemeriksaan selektif terhadap sumber, manifest, routes, middleware, helper akses, ekspor, notifikasi, dashboard, migrations, konfigurasi dan CI. Belum seluruh codebase, dependensi transitif, seluruh test assertion, konfigurasi server atau semua cabang otorisasi ditelusuri. Tidak menjalankan target code atau mengakses database/produksi. Tidak membaca/menampilkan nilai secret. Tidak ada EXPLAIN, telemetry, ukuran tabel, benchmark, atau hasil advisory scan.
+Pemeriksaan selektif terhadap sumber, manifest, routes, middleware, helper akses, ekspor, notifikasi, dashboard, migrations, konfigurasi dan CI. Belum seluruh codebase, seluruh test assertion, konfigurasi server atau semua cabang otorisasi ditelusuri. Tahap lanjutan menjalankan test sintetis SQLite memory, baseline lokal dan audit advisory lockfile sebagaimana dicatat di Section 1/12; belum menguji runtime versi patch. Tidak mengakses database produksi atau menjalankan migration pada dev server pengguna. Belum ada EXPLAIN pada engine produksi, telemetry produksi atau ukuran tabel aktif.
 
 Belum membuktikan adanya tabel database tak terpakai atau dead production code. Engine database produksi, konsumen eksternal, periode retensi dan aturan akses rekap global perlu diverifikasi. Dokumen ini menyelesaikan permintaan rencana implementasi; bukan sertifikasi OWASP, temuan exploit tervalidasi, atau klaim peningkatan performa yang telah terjadi.
+
+### Tambahan batasan verifikasi Goal 1
+
+Suite test lokal terbaru tidak mengakses staging/produksi dan tidak membuktikan konfigurasi server, runtime terpasang, antivirus, alert, atau advisory graph bersih. Angka baseline dan dua reproduksi lokal memiliki lingkup fixture yang disebutkan. Sandbox yang digunakan menolak jaringan dan write di luar scratch serta menggunakan environment allowlist dan batas resource PHP/shell; belum ada bukti quota disk agregat dan isolasi read credential yang lengkap sebagaimana workflow audit keamanan penuh. Jangan menyatakan ini sebagai full audit keamanan dengan seluruh kontrol sandbox tervalidasi. Pemeriksaan berikut yang memerlukan eksekusi target harus terlebih dahulu memperkuat isolasi tersebut atau mencatat kebutuhan validasinya; source inspection tetap dapat dilanjutkan.
+
+### Penutupan verifikasi runtime dependency Goal 1
+
+Pembaruan dependency adalah tahap remediasi code-work yang diotorisasi oleh goal, sesudah audit metadata. Composer install pertama dijalankan hanya pada salinan source/vendor disposable dengan no-plugins/no-scripts. Sesudah suite dan pemeriksaan scope lulus, tujuh patch yang sama diterapkan dari cache ke vendor workspace dengan COMPOSER_DISABLE_NETWORK=1, no-plugins/no-scripts. Installer tidak mengeksekusi migration/seeder/command aplikasi. Kode test kemudian dieksekusi terpisah di sandbox network-denied, SQLite memory, environment allowlist, write hanya disk scratch 512 MiB, source credential/database/storage aktif ditolak. PHP memory_limit 512 MiB digunakan; tidak mengklaim batas native OS macOS yang sebelumnya ditolak. Volume scratch dilepas sesudah semua proses terminal.
+
+Hasil akhir workspace aktual: 174 test, 1.718 assertion, 24 skipped; PHPStan empat file yang berubah tanpa error; Pint sembilan file lulus; Composer installed audit tanpa advisory/abandoned; installed-vs-lock tanpa mismatch; login HEAD HTTP 200. Ini menggantikan status vendor lama pada histori pemeriksaan sebelumnya. Keseluruhan goal belum selesai dan Goal 2 menunggu konfirmasi pengguna.

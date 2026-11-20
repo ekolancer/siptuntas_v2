@@ -74,12 +74,23 @@ class FindingController extends Controller
         $user = $request->user();
         $this->access->authorize($user, 'findings.view', $finding);
         $finding->load(['report', 'recommendations']);
+        $canEvidence = $this->access->permissionAllowed($user, 'evidence.view');
+        $canReview = $this->access->permissionAllowed($user, 'reviews.view');
+        $canFinal = $this->access->permissionAllowed($user, 'finalizations.view');
         $historicalImport = DB::table('historical_import_recommendations as hir')
             ->join('historical_import_batches as hib', 'hib.id', '=', 'hir.batch_id')
             ->where('hir.finding_id', $finding->id)
             ->orderBy('hir.id')
             ->get(['hir.recommendation_id', 'hir.source_report_id', 'hir.source_finding_id', 'hir.source_recommendation_id', 'hir.source_status', 'hir.cutoff_date', 'hir.followup_amount', 'hir.evidence_link', 'hir.source_note', 'hib.imported_at'])
             ->keyBy('recommendation_id');
+        foreach ($historicalImport as $snapshot) {
+            if (! $canEvidence) {
+                $snapshot->evidence_link = null;
+            }
+            if (! $canFinal) {
+                $snapshot->followup_amount = null;
+            }
+        }
         $historicalImportPayload = $historicalImport->isEmpty() ? null : [
             'source_report_id' => $historicalImport->first()->source_report_id,
             'source_finding_id' => $historicalImport->first()->source_finding_id,
@@ -92,9 +103,6 @@ class FindingController extends Controller
             'imported_at' => $historicalImport->first()->imported_at,
             'recommendations' => $historicalImport->all(),
         ];
-        $canEvidence = $this->access->permissionAllowed($user, 'evidence.view');
-        $canReview = $this->access->permissionAllowed($user, 'reviews.view');
-        $canFinal = $this->access->permissionAllowed($user, 'finalizations.view');
         $submission = $canEvidence ? $this->batch('evidence_submissions', $finding->current_submission_id, 'submission_items', 'submission_id') : null;
         $review = $canReview ? $this->batch('review_batches', $finding->current_review_id, 'review_items', 'review_batch_id') : null;
         $finalization = $canFinal ? $this->batch('finalization_batches', $finding->current_finalization_id, 'finalization_items', 'finalization_batch_id') : null;

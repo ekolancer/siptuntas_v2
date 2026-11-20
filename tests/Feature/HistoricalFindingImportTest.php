@@ -114,6 +114,37 @@ class HistoricalFindingImportTest extends TestCase
         unlink($path);
     }
 
+    public function test_historical_details_apply_evidence_and_finalization_permissions(): void
+    {
+        $path = $this->workbook(['SS']);
+        try {
+            $preview = app(HistoricalFindingWorkbook::class)->preview($path, '2026-11-16');
+            $this->postJson('/laporan/impor-historis', ['file' => new UploadedFile($path, 'history.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true), 'cutoff_date' => '2026-11-16', 'digest' => $preview['digest'], 'confirm' => 1])->assertOk();
+        } finally {
+            unlink($path);
+        }
+        $record = DB::table('historical_import_recommendations')->first();
+        DB::table('historical_import_recommendations')->where('id', $record->id)->update(['evidence_link' => 'https://example.test/private-evidence']);
+        $role = DB::table('user_access_assignments')->where('user_id', $this->actor->id)->value('role_id');
+        $url = '/temuan/'.DB::table('findings')->value('public_id');
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('historicalImport.followup_amount', fn ($amount) => bccomp((string) $amount, '1000000.00', 2) === 0)
+            ->where('historicalImport.evidence_link', null));
+        DB::table('permissions')->insert(['code' => 'evidence.view', 'module' => 'evidence', 'description' => 'Read evidence', 'resource_kind' => 'finding']);
+        $permission = DB::table('permissions')->where('code', 'evidence.view')->value('id');
+        DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('historicalImport.evidence_link', 'https://example.test/private-evidence'));
+        DB::table('role_permissions')->where('role_id', $role)->whereIn('permission_id', DB::table('permissions')->whereIn('code', ['evidence.view', 'finalizations.view'])->select('id'))->delete();
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('financialSummary', null)
+            ->where('historicalImport.followup_amount', null)
+            ->where('historicalImport.evidence_link', null)
+            ->where('historicalImport.recommendations.'.$record->recommendation_id.'.followup_amount', null)
+            ->where('historicalImport.recommendations.'.$record->recommendation_id.'.evidence_link', null)
+            ->where('finding.recommendations.0.historical_followup_amount', null));
+    }
+
     public function test_historical_import_requires_its_own_permission(): void
     {
         DB::table('role_permissions')->where('role_id', DB::table('user_access_assignments')->where('user_id', $this->actor->id)->value('role_id'))->where('permission_id', DB::table('permissions')->where('code', 'reports.historical_import')->value('id'))->delete();

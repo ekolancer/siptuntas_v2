@@ -3,7 +3,9 @@
 namespace Tests\Feature\Settings;
 
 use App\Models\User;
+use App\Services\AuditService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -149,8 +151,31 @@ class SecurityTest extends TestCase
             ->assertRedirect(route('security.edit'));
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+        $this->assertDatabaseHas('audit_logs', ['actor_user_id' => $user->id, 'resource_id' => $user->id, 'action' => 'users.password_changed']);
+        $changes = DB::table('audit_logs')->where('action', 'users.password_changed')->value('sanitized_changes');
+        $this->assertStringNotContainsString('new-password', $changes);
+        $this->assertStringNotContainsString('password_confirmation', $changes);
         $this->getJson(route('password.confirmation'))->assertJsonPath('confirmed', true);
         $this->get(route('security.edit'))->assertOk();
+    }
+
+    public function test_password_change_is_rolled_back_when_its_audit_cannot_be_written(): void
+    {
+        $user = User::factory()->create();
+        $audit = new class extends AuditService
+        {
+            public function record(string $action, string $resourceType, int|string|null $resourceId, array $changes = [], ?string $reason = null, string $result = 'succeeded'): void
+            {
+                throw new \RuntimeException('Audit fixture unavailable');
+            }
+        };
+        $this->app->instance(AuditService::class, $audit);
+        config(['app.debug' => false]);
+        $this->actingAs($user)->put(route('user-password.update'), [
+            'current_password' => 'password', 'password' => 'new-password', 'password_confirmation' => 'new-password',
+        ])->assertServerError();
+        $this->assertTrue(Hash::check('password', $user->refresh()->password));
+        $this->assertDatabaseCount('audit_logs', 0);
     }
 
     public function test_correct_password_must_be_provided_to_update_password()

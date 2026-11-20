@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Jobs\BuildReportExport;
 use App\Services\AccessService;
-use App\Support\PublicId;
 use App\Services\AuditService;
+use App\Support\PublicId;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,7 +53,7 @@ class ExportController extends Controller
     {
         $access->authorize($request->user(), 'reports.export');
         $job = PublicId::where(DB::table('export_jobs'), $export)->where('requested_by', $request->user()->id)->first();
-        abort_unless($job, 404);
+        abort_unless($job !== null, 404);
         abort_unless((int) $access->assignment($request->user())?->id === (int) $job->assignment_id, 403);
 
         return response()->json(['id' => $job->id, 'status' => $job->status]);
@@ -69,6 +69,11 @@ class ExportController extends Controller
         abort_unless($asset && Storage::disk('local')->exists($asset->storage_key), 404);
         // A reassignment after export may alter which findings are visible.
         $filters = json_decode($job->filters, true);
+        // Older exports did not record whether protected finalization columns were included.
+        if (($filters['_includes_finalizations'] ?? true) !== false) {
+            $access->authorize($request->user(), 'finalizations.view');
+        }
+        $access->authorize($request->user(), 'findings.view');
         $snapshot = $filters['_finding_ids'] ?? [];
         abort_unless(count($snapshot) === $access->findings($request->user())->whereIn('id', $snapshot)->count(), 403, 'Cakupan ekspor telah berubah. Buat ekspor baru.');
         $audit->record('reports.export_downloaded', 'export', $job->id);

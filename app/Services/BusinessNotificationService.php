@@ -14,8 +14,9 @@ class BusinessNotificationService
     {
         $access = app(AccessService::class);
         User::where('is_active', true)->chunkById(100, function ($users) use ($access, $finding, $recommendation, $reason, $daysRemaining) {
+            $visible = $access->visibleFindingIdsForUsers($users, [$finding->id], 'evidence.submit');
             foreach ($users as $user) {
-                if (! $access->permissionAllowed($user, 'evidence.submit') || ! $access->findings($user)->whereKey($finding->id)->exists()) {
+                if (! isset($visible[$user->id])) {
                     continue;
                 }
                 $eventKey = "recommendation:{$recommendation->id}:returned:{$finding->lock_version}";
@@ -35,11 +36,9 @@ class BusinessNotificationService
     {
         $access = app(AccessService::class);
         User::where('is_active', true)->chunkById(100, function ($users) use ($access, $finding, $recommendation, $days) {
+            $visible = $access->visibleFindingIdsForUsers($users, [$finding->id], 'dashboards.view', 'audited_eselon1');
             foreach ($users as $user) {
-                $assignment = $access->assignment($user);
-                if ($assignment?->scope_type !== 'audited_eselon1'
-                    || ! $access->permissionAllowed($user, 'dashboards.view')
-                    || ! $access->findings($user)->whereKey($finding->id)->exists()) {
+                if (! isset($visible[$user->id])) {
                     continue;
                 }
                 $eventKey = "recommendation:{$recommendation->id}:sla:management-overdue";
@@ -84,8 +83,9 @@ class BusinessNotificationService
         };
         $access = app(AccessService::class);
         User::where('is_active', true)->whereKeyNot($actor->id)->chunkById(100, function ($users) use ($access, $permission, $title, $next, $finding, $actor, $event, $key, $action, $summary) {
+            $visible = $access->visibleFindingIdsForUsers($users, [$finding->id], $permission);
             foreach ($users as $user) {
-                if (! $access->permissionAllowed($user, $permission) || ! $access->findings($user)->whereKey($finding->id)->exists()) {
+                if (! isset($visible[$user->id])) {
                     continue;
                 }
                 $eventKey = "finding:{$finding->id}:{$event}:{$key}";

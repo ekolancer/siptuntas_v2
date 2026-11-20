@@ -23,7 +23,7 @@ class SipTuntasSlaNotifications extends Command
     {
         $thresholds = $settings->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
         Recommendation::query()->whereNull('archived_at')->whereHas('finding', fn ($q) => $q->whereIn('workflow_stage', ['awaiting_evidence', 'pic_revision']))
-            ->with('finding')->orderBy('id')->chunkById(100, function ($recommendations) use ($sla, $access, $thresholds) {
+            ->with('finding')->orderBy('id')->chunkById(100, function ($recommendations) use ($sla, $access, $thresholds, $notifications) {
                 $managementOverdue = [];
                 $picEvents = [];
                 $results = $sla->evaluateMany($recommendations->map(fn ($recommendation) => (object) ['recommendation_id' => $recommendation->id])->all());
@@ -59,11 +59,10 @@ class SipTuntasSlaNotifications extends Command
                 foreach ($picEvents as $bucket => $items) {
                     $eventKey = 'recommendations:sla:'.$bucket;
                     User::where('is_active', true)->chunkById(100, function ($users) use ($access, $items, $eventKey) {
+                        $findingIds = array_values(array_unique(array_map(fn ($item) => (int) $item['recommendation']->finding_id, $items)));
+                        $visibleByUser = $access->visibleFindingIdsForUsers($users, $findingIds, 'evidence.submit');
                         foreach ($users as $user) {
-                            if (! $access->permissionAllowed($user, 'evidence.submit')) {
-                                continue;
-                            }
-                            $visible = array_values(array_filter($items, fn ($item) => $access->findings($user)->whereKey($item['recommendation']->finding_id)->exists()));
+                            $visible = array_values(array_filter($items, fn ($item) => in_array((int) $item['recommendation']->finding_id, $visibleByUser[$user->id] ?? [], true)));
                             if (! $visible) {
                                 continue;
                             }

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Finding;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AccessService
@@ -35,20 +36,80 @@ class AccessService
             return null;
         }
         $assignment = $rows->first();
+        $unit = $assignment->scope_type === 'global' ? null
+            : DB::table('organizational_units')->where('id', $assignment->scope_unit_id)->where('is_active', true)->first();
+
+        return $this->validScope($assignment, $unit) ? $assignment : null;
+    }
+
+    private function validScope(\stdClass $assignment, ?\stdClass $unit): bool
+    {
         if ($assignment->scope_type === 'global') {
-            return $assignment->scope_unit_id === null ? $assignment : null;
+            return $assignment->scope_unit_id === null;
         }
-        $unit = DB::table('organizational_units')->where('id', $assignment->scope_unit_id)->where('is_active', true)->first();
-        if (! $unit) {
-            return null;
+        if ($unit === null) {
+            return false;
         }
 
         return match ($assignment->scope_type) {
-            'audited_eselon1' => $unit->organization_level === 'eselon1' ? $assignment : null,
-            'audited_eselon2' => $unit->organization_level === 'eselon2' ? $assignment : null,
-            'handling_inspectorate' => $unit->organization_level === 'eselon2' && $unit->classification === 'inspectorate' ? $assignment : null,
-            default => null,
+            'audited_eselon1' => $unit->organization_level === 'eselon1',
+            'audited_eselon2' => $unit->organization_level === 'eselon2',
+            'handling_inspectorate' => $unit->organization_level === 'eselon2' && $unit->classification === 'inspectorate',
+            default => false,
         };
+    }
+
+    /**
+     * @param  Collection<int, User>  $users
+     * @param  list<int>  $findingIds
+     * @return array<int, list<int>>
+     */
+    public function visibleFindingIdsForUsers(Collection $users, array $findingIds, string $permission, ?string $scopeType = null): array
+    {
+        $userIds = $users->filter(fn (User $user) => $user->is_active)->pluck('id')->all();
+        if ($userIds === [] || $findingIds === []) {
+            return [];
+        }
+        $assignments = DB::table('user_access_assignments as a')->join('roles as r', 'r.id', '=', 'a.role_id')
+            ->whereIn('a.user_id', $userIds)->whereNull('a.revoked_at')->where('a.valid_from', '<=', now())
+            ->where('r.is_active', true)->get(['a.*']);
+        $units = DB::table('organizational_units')->whereIn('id', $assignments->pluck('scope_unit_id')->filter()->unique())
+            ->where('is_active', true)->get()->keyBy('id');
+        $permissions = DB::table('permissions as p')->join('role_permissions as rp', 'p.id', '=', 'rp.permission_id')
+            ->whereIn('rp.role_id', $assignments->pluck('role_id')->unique())
+            ->whereIn('p.code', [$permission, 'findings.view'])->get(['rp.role_id', 'p.code'])->groupBy('role_id');
+        $findings = DB::table('findings as f')->leftJoin('organizational_units as ou', 'ou.id', '=', 'f.audited_unit_id')
+            ->whereIn('f.id', $findingIds)->get(['f.id', 'f.audited_unit_id', 'f.handling_unit_id', 'ou.parent_id', 'ou.organization_level']);
+        $visible = [];
+        foreach ($assignments->groupBy('user_id') as $userId => $rows) {
+            if ($rows->count() !== 1) {
+                continue;
+            }
+            $assignment = $rows->first();
+            if (! $this->validScope($assignment, $units->get($assignment->scope_unit_id))
+                || ($scopeType !== null && $assignment->scope_type !== $scopeType)) {
+                continue;
+            }
+            $codes = $permissions->get($assignment->role_id, collect())->pluck('code')->all();
+            if (! in_array($permission, $codes, true) || ! in_array('findings.view', $codes, true)) {
+                continue;
+            }
+            foreach ($findings as $finding) {
+                $allowed = match ($assignment->scope_type) {
+                    'global' => true,
+                    'handling_inspectorate' => (int) $finding->handling_unit_id === (int) $assignment->scope_unit_id,
+                    'audited_eselon2' => (int) $finding->audited_unit_id === (int) $assignment->scope_unit_id,
+                    'audited_eselon1' => (int) $finding->audited_unit_id === (int) $assignment->scope_unit_id
+                        || ((int) $finding->parent_id === (int) $assignment->scope_unit_id && $finding->organization_level === 'eselon2'),
+                    default => false,
+                };
+                if ($allowed) {
+                    $visible[(int) $userId][] = (int) $finding->id;
+                }
+            }
+        }
+
+        return $visible;
     }
 
     /**
