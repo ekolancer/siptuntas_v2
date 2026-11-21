@@ -53,7 +53,8 @@ class BuildReportExport implements ShouldQueue
                     $q->whereRaw('LOWER(ar.title) LIKE ?', [$term])->orWhereRaw('LOWER(ar.report_number) LIKE ?', [$term]);
                 });
             }
-            $rows = $query->select('findings.id', 'ar.source', 'ar.report_date', 'ar.title as report_title', 'findings.title', 'ou.name as unit', 'findings.business_status', 'findings.effective_baseline_amount', 'findings.current_finalization_id');
+            $rows = $query->join('recommendations as r', 'r.finding_id', '=', 'findings.id')->whereNull('r.archived_at')
+                ->select('r.id', 'ar.source', 'ar.report_date', 'ar.title as report_title', 'findings.title', 'ou.name as unit', 'r.business_status', 'r.effective_baseline_amount', 'r.current_finalization_id', 'findings.id as finding_id', 'r.content_version');
             $stream = fopen('php://temp', 'w+');
             if ($stream === false) {
                 throw new \RuntimeException('Cannot open export stream.');
@@ -69,30 +70,28 @@ class BuildReportExport implements ShouldQueue
                 $items = $canViewFinalizations && $finalizationIds !== []
                     ? DB::table('finalization_items as fi')
                         ->join('recommendations as r', 'r.id', '=', 'fi.recommendation_id')
-                        ->whereIn('fi.finalization_batch_id', $finalizationIds)->where('r.kind', 'financial')
-                        ->get(['fi.finalization_batch_id', 'fi.recognized_amount', 'r.effective_baseline_amount'])
-                        ->groupBy('finalization_batch_id')
+                        ->whereIn('fi.finalization_batch_id', $finalizationIds)
+                        ->whereColumn('fi.finalization_batch_id', 'r.current_finalization_id')
+                        ->whereColumn('fi.recommendation_version', 'r.content_version')
+                        ->get(['fi.recommendation_id', 'fi.recognized_amount', 'r.effective_baseline_amount', 'r.kind'])
+                        ->keyBy('recommendation_id')
                     : collect();
                 foreach ($chunk as $row) {
-                    $findingIds[] = (int) $row->id;
+                    $findingIds[] = (int) $row->getAttribute('finding_id');
                     $recognized = 'Belum final';
                     $remaining = 'Belum final';
                     if (! $canViewFinalizations) {
                         $recognized = 'Tidak ada izin';
                         $remaining = 'Tidak ada izin';
-                    } elseif ($row->current_finalization_id) {
-                        $recognized = '0.00';
-                        $remaining = '0.00';
-                        foreach ($items->get($row->current_finalization_id, collect()) as $item) {
-                            $recognized = bcadd($recognized, FindingWorkflow::amount($item->recognized_amount), 2);
-                            $remaining = bcadd($remaining, bcsub(FindingWorkflow::amount($item->effective_baseline_amount), FindingWorkflow::amount($item->recognized_amount), 2), 2);
-                        }
+                    } elseif ($item = $items->get($row->id)) {
+                        $recognized = $item->kind === 'financial' ? FindingWorkflow::amount($item->recognized_amount) : '0.00';
+                        $remaining = $item->kind === 'financial' ? bcsub(FindingWorkflow::amount($item->effective_baseline_amount), $recognized, 2) : '0.00';
                     }
                     $values = $row->getAttributes();
-                    unset($values['current_finalization_id']);
+                    unset($values['current_finalization_id'], $values['finding_id'], $values['content_version']);
                     fputcsv($stream, array_map(self::csvCell(...), [...array_values($values), $recognized, $remaining]), ',', '"', '');
                 }
-            }, 'findings.id', 'id');
+            }, 'r.id', 'id');
             rewind($stream);
             $hash = hash_init('sha256');
             hash_update_stream($hash, $stream);
@@ -111,7 +110,7 @@ class BuildReportExport implements ShouldQueue
                     'mime_type' => 'text/csv', 'size_bytes' => $size, 'checksum' => $checksum,
                     'uploaded_by' => $user->id, 'scan_status' => 'validated', 'access_class' => 'private', 'created_at' => now(), 'updated_at' => now()]);
                 DB::table('export_jobs')->where('id', $job->id)->update(['status' => 'completed', 'result_asset_id' => $asset,
-                    'filters' => json_encode([...$filters, '_finding_ids' => $findingIds, '_includes_finalizations' => $includesFinalizations]), 'expires_at' => now()->addDay(), 'updated_at' => now()]);
+                    'filters' => json_encode([...$filters, '_finding_ids' => array_values(array_unique($findingIds)), '_includes_finalizations' => $includesFinalizations]), 'expires_at' => now()->addDay(), 'updated_at' => now()]);
                 $audit->record('reports.export_completed', 'export', $job->id);
             });
             $key = null;

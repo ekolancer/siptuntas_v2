@@ -33,8 +33,8 @@ class ReportController extends Controller
             $prefix.'title' => ['required', 'string', 'max:255'], $prefix.'description' => ['nullable', 'string', 'max:20000'],
             $prefix.'audited_unit_id' => ['required', 'integer', 'exists:organizational_units,id'],
             $prefix.'handling_unit_id' => ['required', 'integer', 'exists:organizational_units,id'],
-            $prefix.'recommendations' => ['required', 'array', 'size:1'],
-            $prefix.'recommendations.*.id' => ['nullable', 'integer'],
+            $prefix.'recommendations' => ['required', 'array', 'min:1', 'max:200'],
+            $prefix.'recommendations.*.id' => ['nullable', 'integer', 'distinct'],
             $prefix.'recommendations.*.content' => ['required', 'string', 'max:20000'],
             $prefix.'recommendations.*.kind' => ['required', Rule::in(['financial', 'nonfinancial'])],
             $prefix.'recommendations.*.amount' => ['nullable', 'string', 'max:32'],
@@ -162,33 +162,25 @@ class ReportController extends Controller
         if ($this->access->permissionAllowed($request->user(), 'finalizations.view')) {
             foreach ($visible as $finding) {
                 $historical = ($historicalByFinding->get($finding->id) ?? collect())->keyBy('recommendation_id');
-                $hasOpenHistoricalRecommendation = $historical->contains(fn ($item) => $item->source_status !== 'SS' || $finding->business_status !== 'SS');
-                if (! $finding->current_finalization_id) {
-                    if (! $historical->isEmpty()) {
-                        if ($hasOpenHistoricalRecommendation) {
-                            $financialSummary['unfinalized']++;
-                        }
-                        foreach ($finding->recommendations as $recommendation) {
-                            $snapshot = $historical->get($recommendation->id);
-                            if ($recommendation->kind !== 'financial' || ! $snapshot) {
-                                continue;
-                            }
-                            $amount = FindingWorkflow::amount($snapshot->followup_amount ?? '0');
-                            if ($snapshot->source_status === 'SS' && $finding->business_status === 'SS') {
-                                $financialSummary['recognized'] = bcadd($financialSummary['recognized'], $amount, 2);
-                            }
-                        }
+                $items = DB::table('recommendations as r')->leftJoin('finalization_items as fi', function ($join) {
+                    $join->on('fi.finalization_batch_id', '=', 'r.current_finalization_id')
+                        ->on('fi.recommendation_id', '=', 'r.id')->on('fi.recommendation_version', '=', 'r.content_version');
+                })->where('r.finding_id', $finding->id)->whereNull('r.archived_at')->where('r.kind', 'financial')
+                    ->get(['r.id', 'r.business_status', 'r.effective_baseline_amount', 'fi.recognized_amount']);
+                foreach ($items as $item) {
+                    $snapshot = $historical->get($item->id);
+                    $recognized = $item->recognized_amount;
+                    if ($recognized === null && $snapshot?->source_status === 'SS' && $item->business_status === 'SS') {
+                        $recognized = $snapshot->followup_amount ?? '0';
+                    }
+                    if ($recognized === null) {
+                        $financialSummary['unfinalized']++;
 
                         continue;
                     }
-                    $financialSummary['unfinalized']++;
-
-                    continue;
-                }
-                $items = DB::table('finalization_items as fi')->join('recommendations as r', 'r.id', '=', 'fi.recommendation_id')->where('fi.finalization_batch_id', $finding->current_finalization_id)->where('r.kind', 'financial')->select('fi.recognized_amount', 'r.effective_baseline_amount')->get();
-                foreach ($items as $item) {
-                    $financialSummary['recognized'] = bcadd($financialSummary['recognized'], FindingWorkflow::amount($item->recognized_amount), 2);
-                    $financialSummary['remaining'] = bcadd($financialSummary['remaining'], bcsub(FindingWorkflow::amount($item->effective_baseline_amount), FindingWorkflow::amount($item->recognized_amount), 2), 2);
+                    $recognized = FindingWorkflow::amount($recognized);
+                    $financialSummary['recognized'] = bcadd($financialSummary['recognized'], $recognized, 2);
+                    $financialSummary['remaining'] = bcadd($financialSummary['remaining'], bcsub(FindingWorkflow::amount($item->effective_baseline_amount), $recognized, 2), 2);
                 }
             }
         } else {

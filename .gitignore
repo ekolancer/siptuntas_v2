@@ -50,6 +50,9 @@ Homestead.yaml
 /.vscode
 /.zed
 
+# Generated knowledge graph, extraction caches, and machine-local paths
+/graphify-out/
+
 # Local AI tooling
 /.agents
 /.amp

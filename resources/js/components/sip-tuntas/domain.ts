@@ -1,4 +1,13 @@
 export type Recommendation = {
+    business_status: string;
+    workflow_stage: string;
+    lock_version: number;
+    current_submission_id: number | null;
+    current_review_id: number | null;
+    current_finalization_id: number | null;
+    submission: Submission | null;
+    review: Review | null;
+    finalization: Finalization | null;
     remaining_amount?: string | null;
     sla?: {
         days: number;

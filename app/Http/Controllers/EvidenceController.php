@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Str;
 use App\Models\Finding;
 use App\Services\AccessService;
-use App\Support\PublicId;
 use App\Services\AuditService;
 use App\Services\FindingWorkflow;
+use App\Support\PublicId;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -29,10 +29,10 @@ class EvidenceController extends Controller
             'items.*.recommendation_id' => ['required', 'integer', 'distinct'], 'items.*.claimed_amount' => ['nullable', 'string', 'max:32'],
             'items.*.followup_description' => ['required', 'string', 'max:20000'],
             'links' => ['nullable', 'array', 'max:20'], 'links.*.url' => ['required', 'url:http,https', 'max:2048'],
-            'links.*.description' => ['required', 'string', 'max:2000'], 'links.*.recommendation_ids' => ['required', 'array', 'min:1'], 'links.*.recommendation_ids.*' => ['required', 'integer', 'distinct'],
+            'links.*.description' => ['required', 'string', 'max:2000'], 'links.*.recommendation_ids' => ['required', 'array', 'size:1'], 'links.*.recommendation_ids.*' => ['required', 'integer', 'distinct'],
             'files' => ['nullable', 'array', 'max:10'], 'files.*' => ['required', 'file', 'max:10240', 'mimes:pdf,png,jpg,jpeg,docx,xlsx,csv,txt'],
             'file_descriptions' => ['nullable', 'array'], 'file_descriptions.*' => ['required', 'string', 'max:2000'],
-            'file_recommendation_ids' => ['nullable', 'array'], 'file_recommendation_ids.*' => ['required', 'array', 'min:1'], 'file_recommendation_ids.*.*' => ['required', 'integer', 'distinct'],
+            'file_recommendation_ids' => ['nullable', 'array'], 'file_recommendation_ids.*' => ['required', 'array', 'size:1'], 'file_recommendation_ids.*.*' => ['required', 'integer', 'distinct'],
         ]);
         $paths = [];
         try {
@@ -68,7 +68,7 @@ class EvidenceController extends Controller
             throw $e;
         }
 
-        return back()->with('success', 'Pengajuan bukti tersimpan. Review dan finalisasi temuan ini harus diulang.');
+        return back()->with('success', 'Pengajuan bukti tersimpan. Review dan finalisasi saran yang diajukan harus diulang.');
     }
 
     public function download(Request $request, string $attachment): StreamedResponse|RedirectResponse

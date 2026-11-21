@@ -111,7 +111,21 @@ class FindingController extends Controller
             ->map(fn ($recommendation) => (object) ['recommendation_id' => $recommendation->id])->all());
         $financialSummary = ['recognized' => '0.00', 'remaining' => '0.00', 'unfinalized' => 0];
         foreach ($finding->recommendations as $recommendation) {
-            $item = $finalization?->items->firstWhere('recommendation_id', $recommendation->id);
+            $recSubmission = $canEvidence ? $this->batch('evidence_submissions', $recommendation->current_submission_id, 'submission_items', 'submission_id') : null;
+            $recReview = $canReview ? $this->batch('review_batches', $recommendation->current_review_id, 'review_items', 'review_batch_id') : null;
+            $recFinal = $canFinal ? $this->batch('finalization_batches', $recommendation->current_finalization_id, 'finalization_items', 'finalization_batch_id') : null;
+            foreach ([$recSubmission, $recReview, $recFinal] as $batch) {
+                if ($batch) {
+                    $batch->items = $batch->items->where('recommendation_id', $recommendation->id)->values();
+                    if (isset($batch->attachments)) {
+                        $batch->attachments = $batch->attachments->filter(fn ($a) => $a->recommendation_ids->contains($recommendation->id))->values();
+                    }
+                }
+            }
+            $recommendation->setAttribute('submission', $recSubmission);
+            $recommendation->setAttribute('review', $recReview);
+            $recommendation->setAttribute('finalization', $recFinal);
+            $item = $recFinal?->items->firstWhere('recommendation_id', $recommendation->id);
             $historical = $historicalImport->get($recommendation->id);
             $recommendation->setAttribute('historical_status', $historical?->source_status);
             $recommendation->setAttribute('historical_followup_amount', $historical?->followup_amount);
@@ -170,12 +184,12 @@ class FindingController extends Controller
             $version->snapshot = json_decode($version->snapshot, true);
         }
 
-        return Inertia::render('Findings/Show', ['finding' => $finding, 'submission' => $submission, 'review' => $review, 'finalization' => $finalization, 'history' => $history, 'financialSummary' => $canFinal ? $financialSummary : null, 'historicalImport' => $historicalImportPayload, 'historicallyComplete' => $this->workflow->isHistoricallyComplete($finding), 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+        return Inertia::render('Findings/Show', ['finding' => $finding, 'submission' => $submission, 'review' => $review, 'finalization' => $finalization, 'history' => $history, 'recommendationProgress' => ['total' => $finding->recommendations->count(), 'BTL' => $finding->recommendations->where('business_status', 'BTL')->count(), 'BSS' => $finding->recommendations->where('business_status', 'BSS')->count(), 'SS' => $finding->recommendations->where('business_status', 'SS')->count()], 'financialSummary' => $canFinal ? $financialSummary : null, 'historicalImport' => $historicalImportPayload, 'historicallyComplete' => $this->workflow->isHistoricallyComplete($finding), 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
     }
 
     public function correct(Request $request, Finding $finding): RedirectResponse
     {
-        $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'max:2000'], ...ReportController::findingRules()]);
+        $data = $request->validate(['affected_recommendation_ids' => ['sometimes', 'array'], 'affected_recommendation_ids.*' => ['integer', 'distinct'], 'lock_version' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'max:2000'], ...ReportController::findingRules()]);
         $this->workflow->correct($request->user(), $finding, $data);
 
         return back()->with('success', 'Koreksi dicatat dan penilaian temuan ini perlu diulang.');
@@ -215,7 +229,8 @@ class FindingController extends Controller
             'external_result_date' => ['required_if:decision_source,external', 'nullable', 'date_format:Y-m-d'],
             'external_result_reference' => ['required_if:decision_source,external', 'nullable', 'string', 'max:255'],
             'reason' => ['required_if:action,return_pic', 'nullable', 'string', 'max:2000'],
-            'recommendation_ids' => ['exclude_unless:action,return_pic', 'required', 'array', 'min:1'],
+            'recommendation_id' => ['sometimes', 'integer'],
+            'recommendation_ids' => [Rule::requiredIf(fn () => $request->input('action') === 'return_pic' && ! $request->filled('recommendation_id')), 'array'],
             'recommendation_ids.*' => ['required', 'integer', 'distinct'],
         ]);
         $this->workflow->finalize($request->user(), $finding, $data);
@@ -229,7 +244,8 @@ class FindingController extends Controller
             'lock_version' => ['required', 'integer', 'min:0'], 'content_version' => ['required', 'integer', 'min:1'],
             'submission_id' => ['required', 'integer'], 'review_id' => ['required', 'integer'],
             'reason' => ['required', 'string', 'max:2000'],
-            'recommendation_ids' => ['required', 'array', 'min:1'], 'recommendation_ids.*' => ['required', 'integer', 'distinct'],
+            'recommendation_id' => ['sometimes', 'integer'],
+            'recommendation_ids' => ['sometimes', 'array', 'min:1'], 'recommendation_ids.*' => ['required', 'integer', 'distinct'],
         ]);
         $this->workflow->returnToVerifier($request->user(), $finding, $data);
 

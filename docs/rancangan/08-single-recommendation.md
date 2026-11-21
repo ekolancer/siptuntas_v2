@@ -1,5 +1,7 @@
 # Perubahan dan validasi: satu rekomendasi aktif per temuan
 
+> **Riwayat:** aturan satu saran dalam dokumen ini digantikan oleh [workflow mandiri per saran](11-workflow-per-saran.md). Hasil validasi berikut hanya berlaku untuk implementasi 2 November 2026.
+
 > **Jenis dokumen:** Catatan perubahan, migrasi, dan validasi
 >
 > **Status:** Diterapkan pada kode dan database pengembangan lokal; tes alur terkait lulus

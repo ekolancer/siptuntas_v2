@@ -72,12 +72,6 @@ class DashboardController extends Controller
             ->filter(fn ($unit) => $unit && ($scope === 'audited_eselon2' || $unit->organization_level === 'eselon1'))
             ->unique('id')->sortBy('name')->values()
             ->map(fn ($unit) => ['id' => $unit->id, 'name' => $unit->name]);
-        $scopedFindingIds = (clone $base)->select('findings.id')->pluck('findings.id');
-        $latestReturnIds = DB::table('finding_returns')->whereIn('finding_id', $scopedFindingIds)
-            ->selectRaw('MAX(id)')->groupBy('finding_id', 'destination');
-        $latestReturns = DB::table('finding_returns')->whereIn('id', $latestReturnIds)
-            ->get(['finding_id', 'destination', 'recommendation_ids'])
-            ->keyBy(fn ($row) => $row->finding_id.':'.$row->destination);
         $unitRows = [];
         $unitFindingIds = [];
         $directEselon1Rows = [];
@@ -102,9 +96,9 @@ class DashboardController extends Controller
             ->join('recommendations as r', 'r.finding_id', '=', 'findings.id')->whereNull('r.archived_at')
             ->join('audit_reports as item_report', 'item_report.id', '=', 'findings.audit_report_id')
             ->leftJoin('finalization_items as fi', function ($join) {
-                $join->on('fi.finalization_batch_id', '=', 'findings.current_finalization_id')
+                $join->on('fi.finalization_batch_id', '=', 'r.current_finalization_id')
                     ->on('fi.recommendation_id', '=', 'r.id')->on('fi.recommendation_version', '=', 'r.content_version');
-            })->select('ar.audit_year', 'item_report.report_number', 'findings.id as finding_id', 'findings.workflow_stage', 'findings.business_status',
+            })->select('ar.audit_year', 'item_report.report_number', 'findings.id as finding_id', 'r.workflow_stage', 'r.business_status',
                 'ou.id as unit_id', 'r.id as recommendation_id', 'r.kind', 'r.effective_baseline_amount',
                 'item_report.source', 'fi.final_status')
             ->selectRaw('EXISTS (SELECT 1 FROM historical_import_recommendations hir WHERE hir.recommendation_id = r.id) as is_historical')
@@ -149,17 +143,7 @@ class DashboardController extends Controller
 
             if ($status !== 'SS') {
                 $stage = $item->workflow_stage;
-                $queued = false;
-                if (isset($queues[$stage]) && ! in_array($stage, ['pic_revision', 'verifier_revision'], true)) {
-                    $queued = true;
-                } elseif (in_array($stage, ['pic_revision', 'verifier_revision'], true)) {
-                    $destination = $stage === 'pic_revision' ? 'pic' : 'verifier';
-                    $return = $latestReturns->get($item->finding_id.':'.$destination);
-                    $returnedIds = $return ? json_decode($return->recommendation_ids, true) : [];
-                    if (in_array($item->recommendation_id, array_map('intval', $returnedIds ?: []), true)) {
-                        $queued = true;
-                    }
-                }
+                $queued = isset($queues[$stage]);
                 if ($queued) {
                     $queues[$stage]++;
                     if ($scope === 'audited_eselon2') {
@@ -291,24 +275,16 @@ class DashboardController extends Controller
             ->join('audit_reports as ar', 'ar.id', '=', 'f.audit_report_id')
             ->join('organizational_units as ou', 'ou.id', '=', 'f.audited_unit_id')
             ->leftJoin('finalization_items as fi', function ($join) {
-                $join->on('fi.finalization_batch_id', '=', 'f.current_finalization_id')
+                $join->on('fi.finalization_batch_id', '=', 'r.current_finalization_id')
                     ->on('fi.recommendation_id', '=', 'r.id')->on('fi.recommendation_version', '=', 'r.content_version');
             })->whereNull('r.archived_at')->whereNull('f.archived_at')->whereNull('ar.archived_at')
             ->where(fn ($query) => $query->whereNull('fi.final_status')->orWhere('fi.final_status', '!=', 'SS'))
-            ->get(['r.id as recommendation_id', 'f.id as finding_id', 'f.workflow_stage', 'ou.id as unit_id', 'fi.final_status']);
-        $latestReturns = DB::table('finding_returns')->whereIn('finding_id', $items->pluck('finding_id')->unique())
-            ->where('destination', 'pic')->orderByDesc('id')->get(['finding_id', 'recommendation_ids'])
-            ->unique('finding_id')->keyBy('finding_id');
+            ->get(['r.id as recommendation_id', 'f.id as finding_id', 'r.workflow_stage', 'ou.id as unit_id', 'fi.final_status']);
         $sla = app(RecommendationPicSla::class)->evaluateMany($items->all());
         $summary = [];
         foreach ($items as $item) {
             $stage = $item->workflow_stage;
-            $picHasItem = in_array($stage, ['awaiting_evidence', 'awaiting_verification', 'awaiting_validation'], true);
-            if (in_array($stage, ['pic_revision', 'verifier_revision'], true)) {
-                $return = $latestReturns->get($item->finding_id);
-                $returnedIds = $return ? json_decode($return->recommendation_ids, true) : [];
-                $picHasItem = $stage === 'pic_revision' && in_array($item->recommendation_id, array_map('intval', $returnedIds ?: []), true);
-            }
+            $picHasItem = in_array($stage, ['awaiting_evidence', 'awaiting_verification', 'awaiting_validation', 'pic_revision'], true);
             $age = $sla[$item->recommendation_id] ?? null;
             if (! $picHasItem || ! $age || $age['paused'] || $age['finished']) {
                 continue;

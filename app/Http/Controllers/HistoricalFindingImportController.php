@@ -85,47 +85,70 @@ class HistoricalFindingImportController extends Controller
                 ]);
             }
             $findingRows = [];
+            $units = DB::table('organizational_units')->where('is_active', true)->pluck('id', 'code');
+            $groups = [];
             foreach ($preview['recommendations'] as $source) {
-                $unitId = DB::table('organizational_units')->where('code', $source['Kode unit diperiksa'])->where('is_active', true)->value('id');
-                $inspectorateId = DB::table('organizational_units')->where('code', $source['Kode inspektorat'])->where('is_active', true)->value('id');
+                $key = json_encode([$source['ID laporan sumber'], $source['ID temuan asal']], JSON_THROW_ON_ERROR);
+                $groups[$key][] = $source;
+            }
+            foreach ($groups as $sourceRows) {
+                $sources = collect($sourceRows);
+                $source = $sources->first();
+                $unitId = $units->get($source['Kode unit diperiksa']);
+                $inspectorateId = $units->get($source['Kode inspektorat']);
                 if (! $unitId || ! $inspectorateId) {
                     throw ValidationException::withMessages(['file' => 'Kode unit berubah atau tidak aktif. Jalankan pratinjau kembali.']);
                 }
-                $amount = in_array($source['Jenis saran'], ['Keuangan', 'financial'], true) ? FindingWorkflow::amount($source['Nilai acuan (Rp)']) : null;
+                $amount = null;
+                $btlAmount = null;
+                foreach ($sources as $item) {
+                    if (in_array($item['Jenis saran'], ['Keuangan', 'financial'], true)) {
+                        $amount = bcadd($amount ?? '0.00', FindingWorkflow::amount($item['Nilai acuan (Rp)']), 2);
+                        if ($item['Status per cutoff'] !== 'SS') {
+                            $btlAmount = bcadd($btlAmount ?? '0.00', FindingWorkflow::amount($item['Nilai acuan (Rp)']), 2);
+                        }
+                    }
+                }
+                $statuses = $sources->pluck('Status per cutoff');
+                $status = $statuses->every(fn ($status) => $status === 'SS') ? 'SS' : ($statuses->every(fn ($status) => $status === 'BTL') ? 'BTL' : 'BSS');
                 $report = $reports[$source['ID laporan sumber']];
                 $finding = Finding::create([
                     'audit_report_id' => $report->id, 'audited_unit_id' => $unitId, 'handling_unit_id' => $inspectorateId,
                     'title' => $source['Judul temuan'], 'description' => $source['Uraian temuan'] ?: null, 'original_amount' => $amount,
-                    'initial_btl_amount' => in_array($source['Status per cutoff'], ['BSS', 'BTL'], true) ? $amount : null,
-                    'effective_baseline_amount' => $amount, 'content_version' => 1, 'business_status' => $source['Status per cutoff'],
+                    'initial_btl_amount' => $btlAmount,
+                    'effective_baseline_amount' => $amount, 'content_version' => 1, 'business_status' => $status,
                 ]);
-                $recommendation = Recommendation::create([
-                    'finding_id' => $finding->id, 'sequence' => 1, 'content' => $source['Isi saran'],
-                    'kind' => in_array($source['Jenis saran'], ['Keuangan', 'financial'], true) ? 'financial' : 'nonfinancial',
-                    'original_baseline_amount' => $amount, 'effective_baseline_amount' => $amount, 'content_version' => 1,
-                ]);
-                DB::table('recommendation_versions')->insert([
-                    'recommendation_id' => $recommendation->id, 'version' => 1, 'finding_content_version' => 1,
-                    'content' => $recommendation->content, 'kind' => $recommendation->kind, 'baseline_amount' => $amount,
-                    'reason' => 'Impor data historis pada cutoff '.$preview['cutoff_date'], 'recorded_by' => $user->id, 'created_at' => now(),
-                ]);
+                foreach ($sources->values() as $sequence => $source) {
+                    $amount = in_array($source['Jenis saran'], ['Keuangan', 'financial'], true) ? FindingWorkflow::amount($source['Nilai acuan (Rp)']) : null;
+                    $recommendation = Recommendation::create([
+                        'finding_id' => $finding->id, 'sequence' => $sequence + 1, 'content' => $source['Isi saran'],
+                        'business_status' => $source['Status per cutoff'], 'workflow_stage' => $source['Status per cutoff'] === 'SS' ? 'completed' : 'awaiting_evidence',
+                        'kind' => in_array($source['Jenis saran'], ['Keuangan', 'financial'], true) ? 'financial' : 'nonfinancial',
+                        'original_baseline_amount' => $amount, 'effective_baseline_amount' => $amount, 'content_version' => 1,
+                    ]);
+                    DB::table('recommendation_versions')->insert([
+                        'recommendation_id' => $recommendation->id, 'version' => 1, 'finding_content_version' => 1,
+                        'content' => $recommendation->content, 'kind' => $recommendation->kind, 'baseline_amount' => $amount,
+                        'reason' => 'Impor data historis pada cutoff '.$preview['cutoff_date'], 'recorded_by' => $user->id, 'created_at' => now(),
+                    ]);
+                    DB::table('historical_import_recommendations')->insert([
+                        'batch_id' => $batchId, 'audit_report_id' => $report->id, 'finding_id' => $finding->id,
+                        'recommendation_id' => $recommendation->id, 'source_report_id' => $source['ID laporan sumber'],
+                        'source_namespace' => $report->source,
+                        'source_finding_id' => $source['ID temuan asal'], 'source_recommendation_id' => $source['ID saran sumber'],
+                        'source_status' => $source['Status per cutoff'], 'cutoff_date' => $preview['cutoff_date'],
+                        'followup_amount' => $source['Nilai tindak lanjut (Rp)'] === '' ? null : FindingWorkflow::amount($source['Nilai tindak lanjut (Rp)']),
+                        'evidence_link' => $source['Tautan bukti'] ?: null, 'source_note' => $source['Catatan'] ?: null,
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                    $this->audit->record('findings.historical_imported', 'finding', $finding->id, ['batch_id' => $batchId, 'source_finding_id' => $source['ID temuan asal'], 'source_recommendation_id' => $source['ID saran sumber'], 'business_status' => $source['Status per cutoff'], 'cutoff_date' => $preview['cutoff_date']]);
+                }
                 DB::table('finding_versions')->insert([
                     'finding_id' => $finding->id, 'version' => 1,
                     'snapshot' => json_encode($finding->fresh()->load('recommendations')->toArray(), JSON_THROW_ON_ERROR),
                     'reason' => 'Impor data historis pada cutoff '.$preview['cutoff_date'], 'recorded_by' => $user->id, 'created_at' => now(),
                 ]);
-                DB::table('historical_import_recommendations')->insert([
-                    'batch_id' => $batchId, 'audit_report_id' => $report->id, 'finding_id' => $finding->id,
-                    'recommendation_id' => $recommendation->id, 'source_report_id' => $source['ID laporan sumber'],
-                    'source_namespace' => $report->source,
-                    'source_finding_id' => $source['ID temuan asal'], 'source_recommendation_id' => $source['ID saran sumber'],
-                    'source_status' => $source['Status per cutoff'], 'cutoff_date' => $preview['cutoff_date'],
-                    'followup_amount' => $source['Nilai tindak lanjut (Rp)'] === '' ? null : FindingWorkflow::amount($source['Nilai tindak lanjut (Rp)']),
-                    'evidence_link' => $source['Tautan bukti'] ?: null, 'source_note' => $source['Catatan'] ?: null,
-                    'created_at' => now(), 'updated_at' => now(),
-                ]);
-                $findingRows[] = [$finding, $recommendation, $source];
-                $this->audit->record('findings.historical_imported', 'finding', $finding->id, ['batch_id' => $batchId, 'source_finding_id' => $source['ID temuan asal'], 'source_recommendation_id' => $source['ID saran sumber'], 'business_status' => $source['Status per cutoff'], 'cutoff_date' => $preview['cutoff_date']]);
+                $findingRows[] = $finding;
             }
             foreach ($reports as $sourceId => $report) {
                 if ($report->lifecycle_status === 'closed') {
@@ -138,7 +161,7 @@ class HistoricalFindingImportController extends Controller
                 $this->audit->record('reports.historical_imported', 'audit_report', $report->id, ['batch_id' => $batchId, 'source_report_id' => $sourceId, 'cutoff_date' => $preview['cutoff_date'], 'lifecycle_status' => $report->lifecycle_status]);
             }
 
-            return ['batch_id' => $batchId, 'reports' => count($reports), 'findings' => count($findingRows), 'recommendations' => count($findingRows), 'cutoff_date' => $preview['cutoff_date']];
+            return ['batch_id' => $batchId, 'reports' => count($reports), 'findings' => count($findingRows), 'recommendations' => count($preview['recommendations']), 'cutoff_date' => $preview['cutoff_date']];
         }, 3);
 
         return response()->json($result);

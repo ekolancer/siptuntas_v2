@@ -25,6 +25,7 @@ const form = useForm({
     content_version: props.finding.content_version,
     submission_id: props.submission.id,
     review_id: props.review.id,
+    recommendation_id: props.finding.recommendations[0].id,
     action: 'approve',
     reason: '',
     recommendation_ids: [...bssIds.value],

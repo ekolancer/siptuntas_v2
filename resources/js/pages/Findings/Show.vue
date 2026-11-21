@@ -10,9 +10,7 @@ import { computed, ref } from 'vue';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import FindingTimeline from '@/components/sip-tuntas/FindingTimeline.vue';
 import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
-import EvidenceForm from '@/components/sip-tuntas/EvidenceForm.vue';
-import ReviewForm from '@/components/sip-tuntas/ReviewForm.vue';
-import FinalizationForm from '@/components/sip-tuntas/FinalizationForm.vue';
+import RecommendationWorkflow from '@/components/sip-tuntas/RecommendationWorkflow.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
 import type {
     FindingInput,
@@ -23,6 +21,7 @@ import type {
     Submission,
     Review,
     Finalization,
+    Recommendation,
 } from '@/components/sip-tuntas/domain';
 import { useAccess, money, dateTime } from '@/composables/useAccess';
 const props = defineProps<{
@@ -41,10 +40,11 @@ const correctionDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const assignmentDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const historicalExpanded = ref(false);
 const correction = useForm<
-    FindingInput & { lock_version: number; reason: string }
+    FindingInput & { lock_version: number; reason: string; affected_recommendation_ids: number[] }
 >({
     lock_version: props.finding.lock_version,
     reason: '',
+    affected_recommendation_ids: [],
     title: props.finding.title,
     description: props.finding.description ?? '',
     audited_unit_id: props.finding.audited_unit_id,
@@ -65,7 +65,7 @@ function unit(id: number) {
     return props.units.find((u) => u.id === id)?.name ?? 'Unit tidak tersedia';
 }
 function final(id: number) {
-    return props.finalization?.items.find((r) => r.recommendation_id === id);
+    return props.finding.recommendations.find((r) => r.id === id)?.finalization?.items.find((r) => r.recommendation_id === id);
 }
 function historical(id: number) {
     return props.historicalImport?.recommendations[id];
@@ -110,6 +110,14 @@ function submitCorrection() {
         },
     });
 }
+const findingProgress = computed(() => {
+    const completed = props.finding.recommendations.filter((r) => finalStatus(r.id) === 'SS').length;
+    return {
+        completed,
+        total: props.finding.recommendations.length,
+        label: completed === props.finding.recommendations.length ? 'Tuntas' : completed > 0 ? 'Parsial' : 'Belum ada saran SS',
+    };
+});
 const stageNames: Record<string, string> = {
     awaiting_evidence: 'Menunggu bukti PIC',
     awaiting_verification: 'Menunggu Verifikator',
@@ -241,8 +249,9 @@ const sectionNames: Record<string, string> = {
                     </h2>
                 </div>
                 <div class="finding-status">
-                    <span>Status rekomendasi</span
-                    ><StatusBadge :status="finding.business_status" />
+                    <span>Progres saran</span>
+                    <strong>{{ findingProgress.label }}</strong>
+                    <span>{{ findingProgress.completed }} dari {{ findingProgress.total }} saran SS</span>
                 </div>
             </div>
             <dl class="finding-responsibility">
@@ -326,6 +335,14 @@ const sectionNames: Record<string, string> = {
                 <fieldset :disabled="correction.processing">
                     <legend class="sr-only">Data temuan dan alasan koreksi</legend>
                     <FindingFields v-model="correction" :units="units" audited-unit-level="eselon2" prefix="correction-" />
+                <fieldset class="sip-tuntas-item">
+                    <legend>Saran terdampak perubahan substansi bersama temuan</legend>
+                    <p class="sip-tuntas-muted">Wajib dipilih bila judul, uraian, atau unit temuan berubah. Perubahan isi saran membuka ulang saran tersebut secara otomatis.</p>
+                    <label v-for="rec in finding.recommendations" :key="rec.id" class="sip-tuntas-check">
+                        <input v-model="correction.affected_recommendation_ids" type="checkbox" :value="rec.id" />
+                        {{ rec.content }}
+                    </label>
+                </fieldset>
                     <div class="sip-tuntas-field mt-4">
                         <label for="correction-reason">Alasan koreksi</label>
                         <FormTextarea id="correction-reason" v-model="correction.reason" required maxlength="2000" />
@@ -528,155 +545,13 @@ const sectionNames: Record<string, string> = {
                 pengajuan dan review tidak otomatis mengurangi sisa.
             </p>
         </section>
-        <div v-if="active === 'evidence'">
-            <section class="sip-tuntas-section">
-                <h2>Pengajuan terbaru</h2>
-                <p v-if="!submission" class="sip-tuntas-empty">
-                    Belum ada pengajuan bukti untuk temuan ini.
-                </p>
-                <template v-else
-                    ><p class="sip-tuntas-muted">
-                        Revisi {{ submission.revision_no }} ·
-                        {{ dateTime(submission.submitted_at) }}
-                    </p>
-                    <div
-                        v-for="item in submission.items"
-                        :key="item.recommendation_id"
-                        class="sip-tuntas-item"
-                    >
-                        <h3>
-                            {{
-                                finding.recommendations.find(
-                                    (r) => r.id === item.recommendation_id,
-                                )?.content
-                            }}
-                        </h3>
-                        <p>{{ money(item.claimed_amount) }}</p>
-                        <p class="mt-2 text-sm whitespace-pre-wrap">
-                            {{ item.followup_description }}
-                        </p>
-                    </div>
-                    <ul class="mt-4">
-                        <li
-                            v-for="file in submission.attachments"
-                            :key="file.id"
-                            class="sip-tuntas-item"
-                        >
-                            <p class="font-medium">
-                                {{ file.description }}
-                            </p>
-                            <a
-                                v-if="can('evidence.download')"
-                                class="sip-tuntas-link inline-flex min-h-11 items-center"
-                                :href="'/bukti/' + file.public_id + '/unduh'"
-                                target="_blank"
-                                rel="noopener"
-                                >{{
-                                    file.kind === 'link'
-                                        ? 'Buka tautan bukti'
-                                        : 'Unduh berkas bukti'
-                                }}</a
-                            >
-                        </li>
-                    </ul></template
-                >
-            </section>
-            <section
-                v-if="
-                    can('evidence.submit') &&
-                    !historicallyComplete &&
-                    ['awaiting_evidence', 'pic_revision'].includes(
-                        finding.workflow_stage ?? 'awaiting_evidence',
-                    ) &&
-                    finding.report.lifecycle_status === 'open'
-                "
-                class="sip-tuntas-section"
-            >
-                <h2>Kirim pengajuan bukti</h2>
-                <EvidenceForm
-                    :key="`evidence-${finding.id}-${finding.content_version}-${finding.lock_version}`"
-                    :finding="finding"
-                />
-            </section>
-        </div>
-        <div v-if="active === 'assessment'">
-            <section
-                v-if="review && can('reviews.view')"
-                class="sip-tuntas-section"
-            >
-                <h2>Penilaian Verifikator yang berlaku</h2>
-                <div
-                    v-for="item in review.items"
-                    :key="item.recommendation_id"
-                    class="sip-tuntas-item"
-                >
-                    <h3>
-                        {{
-                            finding.recommendations.find(
-                                (r) => r.id === item.recommendation_id,
-                            )?.content
-                        }}
-                    </h3>
-                    <p>
-                        <StatusBadge :status="item.recommended_status" />
-                        · {{ money(item.reviewed_amount) }}
-                    </p>
-                    <p class="mt-2 text-sm whitespace-pre-wrap">
-                        {{ item.review_description }}
-                    </p>
-                    <p
-                        v-if="item.improvement_guidance"
-                        class="mt-2 text-sm whitespace-pre-wrap"
-                    >
-                        <strong>Arahan perbaikan:</strong>
-                        {{ item.improvement_guidance }}
-                    </p>
-                </div>
-            </section>
-            <section
-                v-if="
-                    can('evidence.review') &&
-                    ['awaiting_verification', 'verifier_revision'].includes(
-                        finding.workflow_stage ?? 'awaiting_verification',
-                    ) &&
-                    submission &&
-                    finding.report.lifecycle_status === 'open'
-                "
-                class="sip-tuntas-section"
-            >
-                <h2>Verifikasi rekomendasi</h2>
-                <ReviewForm
-                    :key="`review-${finding.id}-${finding.content_version}-${finding.lock_version}-${submission.id}`"
-                    :finding="finding"
-                    :submission="submission"
-                />
-            </section>
-            <section
-                v-if="
-                    can('findings.finalize') &&
-                    finding.workflow_stage === 'awaiting_validation' &&
-                    submission &&
-                    review &&
-                    finding.report.lifecycle_status === 'open'
-                "
-                class="sip-tuntas-section"
-            >
-                <h2>Validasi Admin</h2>
-                <FinalizationForm
-                    :key="`validation-${finding.id}-${finding.content_version}-${finding.lock_version}-${submission.id}-${review.id}`"
-                    :finding="finding"
-                    :submission="submission"
-                    :review="review"
-                />
-            </section>
-            <p v-if="!submission || !review" class="sip-tuntas-notice">
-                {{
-                    !submission
-                        ? 'Pengajuan bukti diperlukan sebelum verifikasi.'
-                        : 'Penilaian Verifikator atas bukti terbaru diperlukan sebelum validasi Admin.'
-                }}
-            </p>
-        </div>
+        <RecommendationWorkflow
+            v-for="rec in ['evidence', 'assessment'].includes(active) ? finding.recommendations : []"
+            :key="rec.id"
+            :finding="finding"
+            :recommendation="rec"
+            :section="active"
+        />
         <section v-if="active === 'history'" class="sip-tuntas-section">
             <h2>Riwayat temuan</h2>
             <p class="sip-tuntas-muted">

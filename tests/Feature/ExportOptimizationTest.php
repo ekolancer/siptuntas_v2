@@ -67,10 +67,26 @@ class ExportOptimizationTest extends TestCase
         $this->assertLessThanOrEqual($counts[0] + 20, $counts[2], json_encode($counts));
     }
 
+    public function test_export_keeps_recommendations_separate_and_ignores_finding_finalization_pointer(): void
+    {
+        $report = AuditReport::create(['source' => 'APIP', 'report_date' => '2026-11-01', 'title' => 'Audit', 'normalized_title' => 'audit']);
+        $finding = Finding::create(['audit_report_id' => $report->id, 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->unit, 'title' => 'Shared finding']);
+        $this->finalizeFixture($finding);
+        DB::table('recommendations')->insert(['finding_id' => $finding->id, 'sequence' => 2, 'content' => 'Pending second recommendation', 'kind' => 'nonfinancial']);
+        [, $csv] = $this->export();
+        $lines = array_map(fn ($line) => str_getcsv($line, ',', '"', ''), explode("\n", trim($csv)));
+        $this->assertCount(3, $lines);
+        $this->assertSame(['802.45', '432.11'], array_slice($lines[1], 8));
+        $this->assertSame(['Belum final', 'Belum final'], array_slice($lines[2], 8));
+        $this->assertSame('BSS', $lines[1][6]);
+        $this->assertSame('BTL', $lines[2][6]);
+    }
+
     public function test_export_rechecks_permission_and_scope_on_each_job(): void
     {
         $report = AuditReport::create(['source' => 'APIP', 'report_date' => '2026-11-01', 'title' => 'Audit', 'normalized_title' => 'audit']);
-        Finding::create(['audit_report_id' => $report->id, 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->unit, 'title' => 'Visible']);
+        $finding = Finding::create(['audit_report_id' => $report->id, 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->unit, 'title' => 'Visible']);
+        DB::table('recommendations')->insert(['finding_id' => $finding->id, 'sequence' => 1, 'content' => 'Pending recommendation', 'kind' => 'nonfinancial']);
         [, $csv] = $this->export();
         $this->assertStringContainsString('Belum final', $csv);
         DB::table('role_permissions')->where('role_id', $this->role)->where('permission_id', DB::table('permissions')->where('code', 'finalizations.view')->value('id'))->delete();
@@ -140,7 +156,7 @@ class ExportOptimizationTest extends TestCase
         $reviewItem = DB::table('review_items')->insertGetId(['review_batch_id' => $review, 'recommendation_id' => $recommendation, 'recommendation_version' => 1, 'recommended_status' => 'BSS', 'review_description' => 'Reviewed']);
         $finalization = DB::table('finalization_batches')->insertGetId(['finding_id' => $finding->id, 'review_batch_id' => $review, 'finding_content_version' => 1, 'revision_no' => 1, 'finalized_at' => now(), 'assignment_snapshot' => '{}', 'request_id' => (string) Str::uuid()]);
         DB::table('finalization_items')->insert(['finalization_batch_id' => $finalization, 'review_item_id' => $reviewItem, 'recommendation_id' => $recommendation, 'recommendation_version' => 1, 'final_status' => 'BSS', 'recognized_amount' => '802.45', 'amount_source' => 'manual', 'verification_description' => 'Verified']);
-        $finding->update(['current_finalization_id' => $finalization]);
+        DB::table('recommendations')->where('id', $recommendation)->update(['current_finalization_id' => $finalization, 'business_status' => 'BSS']);
     }
 
     /** @return array{int, string, int} */

@@ -111,7 +111,8 @@ class WorkflowSmokeTest extends TestCase
         $this->assertSame('closed', $report->fresh()->lifecycle_status);
         $this->postJson('/temuan/'.$a->id.'/review', ['lock_version' => $a->lock_version, 'content_version' => $a->content_version, 'submission_id' => $a->current_submission_id, 'items' => [['recommendation_id' => $a->recommendations()->first()->id, 'recommended_status' => 'SS', 'reviewed_amount' => '100000000', 'review_description' => 'Cannot change closed report']]])->assertUnprocessable();
         $this->post('/laporan/'.$report->id.'/reopen', ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Revisit finding A only', 'affected_finding_ids' => [$a->id]])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertNull($a->fresh()->current_finalization_id);
+        $this->assertNotNull($a->fresh()->current_finalization_id);
+        $this->assertNull($report->fresh()->current_completion_statement_id);
         $this->assertSame('SS', $b->fresh()->business_status);
         $this->assertNotNull($b->fresh()->current_finalization_id);
         $this->assertDatabaseHas('report_lifecycle_events', ['audit_report_id' => $report->id, 'action' => 'closed']);

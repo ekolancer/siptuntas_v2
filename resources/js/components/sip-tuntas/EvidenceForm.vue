@@ -45,9 +45,8 @@ function submit() {
 <template>
     <form @submit.prevent="submit">
         <p class="sip-tuntas-muted mb-4">
-            Pengiriman baru menghasilkan revisi dan membatalkan review serta
-            finalisasi aktif pada temuan ini. Rincian temuan lainnya tetap
-            berlaku.
+            Pengiriman baru membatalkan review dan persetujuan saran ini saja.
+            Hasil saran lain tetap berlaku.
         </p>
         <div
             v-for="(item, index) in form.items"

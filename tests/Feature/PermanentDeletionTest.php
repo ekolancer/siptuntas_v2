@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AuditReport;
 use App\Models\User;
 use App\Services\FindingWorkflow;
+use App\Services\PermanentDeletionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -107,6 +108,28 @@ class PermanentDeletionTest extends TestCase
         DB::table('audit_reports')->where('id', $report->id)->update(['lifecycle_status' => 'closed']);
         $this->delete('/temuan/'.$finding->id, $payload + [])->assertSessionHasErrors('reason');
         $this->assertDatabaseCount('findings', 2);
+    }
+
+    public function test_closed_report_cannot_be_deleted_until_reopened(): void
+    {
+        $report = $this->report();
+        DB::table('audit_reports')->where('id', $report->id)->update(['lifecycle_status' => 'closed']);
+        $payload = ['lock_version' => $report->lock_version, 'reason' => 'Delete closed fixture', 'confirmation' => 'HAPUS'];
+        $this->delete('/laporan/'.$report->id, $payload)->assertSessionHasErrors('reason');
+        $this->assertDatabaseHas('audit_reports', ['id' => $report->id]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'reports.deleted']);
+    }
+
+    public function test_historical_rows_removed_but_import_batch_retained(): void
+    {
+        $report = $this->report();
+        $finding = $report->findings()->firstOrFail();
+        $rec = $finding->recommendations()->firstOrFail();
+        $batch = DB::table('historical_import_batches')->insertGetId(['digest' => str_repeat('a', 64), 'cutoff_date' => '2026-11-01', 'imported_by' => $this->actor->id, 'report_count' => 1, 'finding_count' => 1, 'recommendation_count' => 1, 'source_metadata' => '{}', 'imported_at' => now()]);
+        DB::table('historical_import_recommendations')->insert(['batch_id' => $batch, 'audit_report_id' => $report->id, 'finding_id' => $finding->id, 'recommendation_id' => $rec->id, 'source_report_id' => '1', 'source_namespace' => 'APIP', 'source_finding_id' => '1', 'source_recommendation_id' => '1', 'source_status' => 'BT', 'cutoff_date' => '2026-11-01']);
+        app(PermanentDeletionService::class)->report($this->actor, $report->id, $report->lock_version, 'Delete imported fixture');
+        $this->assertDatabaseCount('historical_import_recommendations', 0);
+        $this->assertDatabaseHas('historical_import_batches', ['id' => $batch]);
     }
 
     public function test_unused_accounts_roles_and_employees_can_be_deleted(): void

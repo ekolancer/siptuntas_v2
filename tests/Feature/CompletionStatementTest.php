@@ -42,6 +42,21 @@ class CompletionStatementTest extends TestCase
         ]);
     }
 
+    public function test_fingerprint_tracks_recommendation_state_not_finding_pointers(): void
+    {
+        $service = app(CompletionStatementService::class);
+        $finding = $this->report->findings()->firstOrFail();
+        $rec = $finding->recommendations()->firstOrFail();
+        $before = $service->fingerprint($this->report);
+        $finding->update(['business_status' => 'SS']);
+        $this->assertSame($before, $service->fingerprint($this->report));
+        foreach (['content_version' => 2, 'current_submission_id' => 10, 'current_review_id' => 20, 'current_finalization_id' => 30, 'business_status' => 'BSS'] as $field => $value) {
+            $before = $service->fingerprint($this->report);
+            DB::table('recommendations')->where('id', $rec->id)->update([$field => $value]);
+            $this->assertNotSame($before, $service->fingerprint($this->report), $field);
+        }
+    }
+
     private function complete(): void
     {
         $workflow = app(FindingWorkflow::class);

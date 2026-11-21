@@ -6,12 +6,71 @@ use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Models\User;
 use App\Notifications\BusinessNotification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class PermanentDeletionService
 {
     public function __construct(private AccessService $access, private AuditService $audit) {}
+
+    /**
+     * @param  array<string, mixed>  $scope
+     * @return Builder<AuditReport>
+     */
+    public function scopedReports(array $scope): Builder
+    {
+        return AuditReport::query()
+            ->when($scope['source'] ?? null, fn ($q, $source) => $q->where('source', $source))
+            ->when($scope['year'] ?? null, fn ($q, $year) => $q->where('audit_year', $year))
+            ->when($scope['unit'] ?? null, fn ($q, $unit) => $q
+                ->whereHas('findings', fn ($f) => $f->where('audited_unit_id', $unit))
+                ->whereDoesntHave('findings', fn ($f) => $f->where('audited_unit_id', '!=', $unit)->orWhereNull('audited_unit_id')))
+            ->when($scope['ids'] ?? [], fn ($q, $ids) => $q->whereIn('id', $ids))
+            ->orderBy('id');
+    }
+
+    /** @param list<int> $ids */
+    public function reportSnapshot(array $ids, bool $lock = false): string
+    {
+        $rows = [];
+        $findings = DB::table('findings')->whereIn('audit_report_id', $ids)->select('id');
+        $submissions = DB::table('evidence_submissions')->whereIn('finding_id', $findings)->select('id');
+        foreach ([
+            DB::table('audit_reports')->whereIn('id', $ids),
+            DB::table('findings')->whereIn('audit_report_id', $ids),
+            DB::table('recommendations')->whereIn('finding_id', $findings),
+            DB::table('submission_attachments')->whereIn('submission_id', $submissions),
+            DB::table('completion_statements')->whereIn('audit_report_id', $ids),
+        ] as $query) {
+            $query->orderBy('id');
+            $rows[] = ($lock ? $query->lockForUpdate() : $query)->get()->all();
+        }
+
+        return hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR));
+    }
+
+    /** @param array<string, mixed> $scope
+     * @param  array<int, int>  $versions
+     */
+    public function reports(User $actor, array $scope, array $versions, string $snapshot, string $reason): void
+    {
+        if (! array_filter($scope) || ! $versions || mb_strlen(trim($reason)) < 5 || mb_strlen($reason) > 2000) {
+            throw ValidationException::withMessages(['scope' => 'Explicit nonempty scope, targets, and a reason of 5 to 2000 characters are required.']);
+        }
+        DB::transaction(function () use ($actor, $scope, $versions, $snapshot, $reason) {
+            $this->access->authorize($actor, 'reports.delete');
+            $reports = $this->scopedReports($scope)->lockForUpdate()->get();
+            if ($reports->modelKeys() !== array_keys($versions)
+                || $this->reportSnapshot($reports->modelKeys(), true) !== $snapshot) {
+                throw ValidationException::withMessages(['scope' => 'Target scope or data changed since preview. Run again.']);
+            }
+            foreach ($reports as $report) {
+                $this->report($actor, $report->id, $versions[$report->id], $reason);
+            }
+        });
+    }
 
     public function report(User $actor, int $id, int $version, string $reason): void
     {
@@ -20,6 +79,9 @@ class PermanentDeletionService
             $this->access->authorize($actor, 'reports.delete');
             abort_unless($this->access->coversReport($actor, $id), 404);
             $this->version($report->lock_version, $version);
+            if ($report->lifecycle_status === 'closed') {
+                throw ValidationException::withMessages(['reason' => 'Laporan masih ditutup. Buka kembali laporan sebelum menghapus laporan.']);
+            }
             $findings = Finding::where('audit_report_id', $id)->orderBy('id')->lockForUpdate()->get();
             $this->audit->record('reports.deleted', 'audit_reports', $id, ['title' => $report->title, 'finding_ids' => $findings->modelKeys()], $reason);
             foreach ($findings as $finding) {
@@ -72,6 +134,18 @@ class PermanentDeletionService
         $attachments = DB::table('submission_attachments')->whereIn('submission_id', $submissions)->pluck('id');
         $assets = DB::table('submission_attachments')->whereIn('id', $attachments)->whereNotNull('file_asset_id')->pluck('file_asset_id')->map(fn ($id) => (int) $id)->values()->all();
         $finding->update(['current_submission_id' => null, 'current_review_id' => null, 'current_finalization_id' => null]);
+        $pointers = [];
+        foreach (['current_submission_id', 'current_review_id', 'current_finalization_id'] as $column) {
+            if (Schema::hasColumn('recommendations', $column)) {
+                $pointers[$column] = null;
+            }
+        }
+        if ($pointers) {
+            DB::table('recommendations')->whereIn('id', $recommendations)->update($pointers);
+        }
+        if (Schema::hasTable('historical_import_recommendations')) {
+            DB::table('historical_import_recommendations')->where('finding_id', $id)->delete();
+        }
         DB::table('report_event_findings')->where('finding_id', $id)->delete();
         DB::table('finding_returns')->where('finding_id', $id)->delete();
         DB::table('assessment_invalidations')->where('finding_id', $id)->delete();

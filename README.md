@@ -135,6 +135,10 @@ Jalankan scheduler pengembangan:
 php artisan schedule:work
 ```
 
+Impor historis menerima 1–200 saran berbeda untuk satu ID temuan sumber pada laporan yang sama. Kolom identitas, unit, judul, dan uraian temuan harus konsisten antarbaris. Nilai acuan temuan merupakan total saran keuangan; status, nilai tindak lanjut, dan tautan bukti tetap terpisah per saran.
+
+CSV memuat satu baris per saran aktif. Status dan nilai final dibaca dari pointer finalisasi serta versi konten saran, bukan pointer temuan. Surat Pernyataan Tuntas memakai fingerprint versi konten dan pointer kiriman, penilaian, serta finalisasi setiap saran aktif.
+
 Ekspor masuk antrean, lalu tersedia di halaman Laporan. Perbarui status untuk mengambil hasil. Unduhan privat memeriksa ulang permission dan scope. Hasil ekspor kedaluwarsa setelah 24 jam sebagai nilai awal teknis. Job gagal dapat diperiksa dengan `php artisan queue:failed` dan dicoba ulang setelah penyebabnya diselesaikan.
 
 SMTP dapat dikonfigurasi di Pengaturan Aplikasi. Password tersimpan terenkripsi dan tidak dikirim kembali sebagai nilai form. Tombol uji mengirim email hanya ketika operator mengeksekusinya dengan alamat penerima yang disetujui. Status transport menerima pesan tidak membuktikan email tiba di inbox.

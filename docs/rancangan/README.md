@@ -1,5 +1,7 @@
 # Dokumentasi rancangan SIP-TUNTAS
 
+- [Workflow mandiri per saran](11-workflow-per-saran.md): aturan terbaru, 1–200 saran aktif per temuan, proses mandiri, koreksi terarah, dan progres Parsial/Tuntas.
+
 - [Penghapusan permanen](10-penghapusan-permanen.md): permission per modul, konfirmasi, batas cascade, audit, dan penanganan kesalahan.
 
 - [Rencana fokus modul temuan](09-rencana-fokus-modul-temuan.md): status penghapusan Berita, Dokumen, Persuratan, Disposisi, dan portal publik; perlindungan aset inti serta arsip data lama.
@@ -15,4 +17,4 @@
 
 - [Perubahan satu rekomendasi aktif per temuan](08-single-recommendation.md): aturan kardinalitas terbaru, migration, pemeriksaan data lama, dan tempat pencatatan hasil validasi aktual.
 
-Dokumen 01–04 dan 07 dipertahankan sebagai riwayat. Ketentuan banyak rekomendasi per temuan pada dokumen lama telah digantikan oleh aturan satu rekomendasi aktif dalam dokumen 05 dan 08; satu laporan tetap dapat memiliki banyak temuan.
+Dokumen 01–08 dipertahankan sebagai riwayat rancangan dan validasi saat itu. Aturan satu rekomendasi aktif pada dokumen 05 dan 08 telah digantikan oleh [workflow mandiri per saran](11-workflow-per-saran.md). Hasil pengujian lama bukan bukti validasi workflow baru.

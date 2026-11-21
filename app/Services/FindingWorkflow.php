@@ -6,6 +6,7 @@ use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Models\Recommendation;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -130,8 +131,8 @@ class FindingWorkflow
      */
     private function baseline(array $data): ?string
     {
-        if (! isset($data['recommendations']) || ! is_array($data['recommendations']) || count($data['recommendations']) !== 1) {
-            $this->problem('Setiap temuan wajib memiliki tepat satu saran. Buat temuan terpisah untuk saran lainnya.', 'recommendations');
+        if (! isset($data['recommendations']) || ! is_array($data['recommendations']) || $data['recommendations'] === [] || count($data['recommendations']) > 200) {
+            $this->problem('Setiap temuan wajib memiliki 1 sampai 200 saran.', 'recommendations');
         }
         $sum = '0.00';
         $financial = false;
@@ -152,12 +153,13 @@ class FindingWorkflow
 
     /**
      * @param  list<array<string, mixed>>  $items
+     * @param  list<int>  $affected
      */
-    private function writeRecommendations(User $user, Finding $finding, array $items, string $reason): void
+    private function writeRecommendations(User $user, Finding $finding, array $items, string $reason, array $affected = []): void
     {
         $existing = $finding->recommendations()->get()->keyBy('id');
-        if (count($items) !== 1 || $existing->count() > 1) {
-            $this->problem('Setiap temuan wajib memiliki tepat satu saran. Data lama perlu ditata tanpa menghapus riwayat.', 'recommendations');
+        if ($items === [] || count($items) > 200) {
+            $this->problem('Setiap temuan wajib memiliki 1 sampai 200 saran.', 'recommendations');
         }
         $retainedIds = array_filter(array_column($items, 'id'));
         $finding->recommendations()->whereNotIn('id', $retainedIds)->update(['archived_at' => now()]);
@@ -169,7 +171,16 @@ class FindingWorkflow
                     $this->problem('Identitas saran tidak valid atau berulang.', "recommendations.$i.id");
                 }
                 $recommendation = $existing[$item['id']];
-                $recommendation->update(['content' => $item['content'], 'kind' => $item['kind'], 'effective_baseline_amount' => $amount, 'sequence' => $i + 1, 'content_version' => $recommendation->content_version + 1]);
+                $changed = in_array((int) $recommendation->id, $affected, true) || $recommendation->content !== $item['content'] || $recommendation->kind !== $item['kind'] || bccomp($recommendation->effective_baseline_amount ?? '0', $amount ?? '0', 2) !== 0;
+                if ($changed) {
+                    $this->invalidateRecommendation($user, $recommendation, 'recommendation.corrected', $recommendation->id, $reason, true, true);
+                }
+                $recommendation->update(['content' => $item['content'], 'kind' => $item['kind'], 'effective_baseline_amount' => $amount, 'sequence' => $i + 1, 'content_version' => $recommendation->content_version + ($changed ? 1 : 0)]);
+                if (! $changed) {
+                    $kept[] = (int) $recommendation->id;
+
+                    continue;
+                }
             } else {
                 $recommendation = Recommendation::create(['finding_id' => $finding->id, 'sequence' => $i + 1, 'content' => $item['content'], 'kind' => $item['kind'], 'original_baseline_amount' => $amount, 'effective_baseline_amount' => $amount, 'content_version' => 1]);
             }
@@ -221,6 +232,7 @@ class FindingWorkflow
                 $this->problem('Substansi temuan sudah berubah.', 'content_version');
             }
             $operation($finding);
+            $this->syncFinding($finding);
             $finding->increment('lock_version');
             $report->increment('lock_version');
 
@@ -228,23 +240,49 @@ class FindingWorkflow
         });
     }
 
-    private function invalidate(User $user, Finding $finding, string $cause, ?int $causeId, string $reason, bool $clearReview = true): void
+    private function invalidateRecommendation(User $user, Recommendation $rec, string $cause, ?int $causeId, string $reason, bool $clearReview = true, bool $clearSubmission = false): void
     {
+        $finding = $rec->finding()->firstOrFail();
         app(CompletionStatementService::class)->invalidate($finding->report()->firstOrFail());
-        if ($finding->current_review_id || $finding->current_finalization_id) {
+        if ($rec->current_review_id || $rec->current_finalization_id) {
             DB::table('assessment_invalidations')->insert([
-                'finding_id' => $finding->id, 'invalidated_review_id' => $clearReview ? $finding->current_review_id : null,
-                'invalidated_finalization_id' => $finding->current_finalization_id, 'cause_type' => $cause, 'cause_id' => $causeId,
-                'reason' => $reason, 'actor_id' => $user->id, 'created_at' => now(),
+                'finding_id' => $finding->id, 'recommendation_id' => $rec->id,
+                'invalidated_review_id' => $clearReview ? $rec->current_review_id : null,
+                'invalidated_finalization_id' => $rec->current_finalization_id,
+                'cause_type' => $cause, 'cause_id' => $causeId, 'reason' => $reason,
+                'actor_id' => $user->id, 'created_at' => now(),
             ]);
         }
-        $finding->current_finalization_id = null;
+        $rec->current_finalization_id = null;
         if ($clearReview) {
-            $finding->current_review_id = null;
+            $rec->current_review_id = null;
         }
-        $finding->business_status = 'BTL';
-        $finding->workflow_stage = $finding->current_submission_id ? 'awaiting_verification' : 'awaiting_evidence';
-        $finding->save();
+        if ($clearSubmission) {
+            $rec->current_submission_id = null;
+        }
+        $rec->business_status = 'BTL';
+        $rec->workflow_stage = $rec->current_submission_id ? 'awaiting_verification' : 'awaiting_evidence';
+        $rec->save();
+    }
+
+    private function syncFinding(Finding $finding): void
+    {
+        $recs = $finding->recommendations()->get();
+        $allSs = $recs->isNotEmpty() && $recs->every(fn ($r) => $r->business_status === 'SS');
+        $status = $allSs ? 'SS' : ($recs->contains('business_status', 'BSS') || $recs->contains('business_status', 'SS') ? 'BSS' : 'BTL');
+        $stage = 'awaiting_evidence';
+        foreach (['awaiting_evidence', 'pic_revision', 'awaiting_verification', 'verifier_revision', 'awaiting_validation'] as $candidate) {
+            if ($recs->contains('workflow_stage', $candidate)) {
+                $stage = $candidate;
+                break;
+            }
+        }
+        $values = ['business_status' => $status, 'workflow_stage' => $allSs ? 'completed' : $stage];
+        foreach (['submission', 'review', 'finalization'] as $kind) {
+            $field = 'current_'.$kind.'_id';
+            $values[$field] = $recs->count() === 1 ? $recs->first()->$field : null;
+        }
+        $finding->update($values);
     }
 
     /**
@@ -254,19 +292,33 @@ class FindingWorkflow
     {
         return $this->mutate($user, $finding, $data, 'findings.correct', function (Finding $f) use ($user, $data) {
             $reason = $this->reason($data);
-            if ($f->recommendations()->count() !== 1) {
-                $this->problem('Temuan lama harus ditata menjadi satu saran sebelum dikoreksi; riwayat tidak boleh dihapus.', 'recommendations');
+            $findingChanged = $f->title !== $data['title'] || $f->description !== ($data['description'] ?? null) || (int) $f->audited_unit_id !== (int) $data['audited_unit_id'];
+            $affected = array_values(array_map(fn ($id): int => (int) $id, $data['affected_recommendation_ids'] ?? []));
+            $activeIds = $f->recommendations()->pluck('id')->all();
+            if ($findingChanged && ! $affected && count($activeIds) === 1) {
+                $affected = array_values(array_map(fn ($id): int => (int) $id, $activeIds));
+            }
+            if (array_diff($affected, $activeIds) || count(array_unique($affected)) !== count($affected) || ($findingChanged && ! $affected)) {
+                $this->problem('Pilih saran terdampak koreksi substansi temuan.', 'affected_recommendation_ids');
             }
             $this->validateUnits($data);
             $amount = $this->baseline($data);
             if ((int) $data['handling_unit_id'] !== (int) $f->handling_unit_id) {
                 $this->problem('Gunakan tindakan pengalihan inspektorat untuk mengganti penanggung jawab.', 'handling_unit_id');
             }
-            $this->invalidate($user, $f, 'finding.corrected', $f->id, $reason);
-            $f->update(['title' => $data['title'], 'description' => $data['description'] ?? null, 'audited_unit_id' => $data['audited_unit_id'], 'effective_baseline_amount' => $amount, 'content_version' => $f->content_version + 1, 'current_submission_id' => null, 'workflow_stage' => 'awaiting_evidence']);
+            $existing = $f->recommendations()->get()->keyBy('id');
+            $substantive = $findingChanged || $affected !== [] || count($data['recommendations']) !== $existing->count();
+            foreach ($data['recommendations'] as $item) {
+                $old = $existing->get($item['id'] ?? 0);
+                $substantive = $substantive || ! $old || $old->content !== $item['content'] || $old->kind !== $item['kind'] || bccomp($old->effective_baseline_amount ?? '0', $item['amount'] ?? '0', 2) !== 0;
+            }
+            $f->update(['title' => $data['title'], 'description' => $data['description'] ?? null, 'audited_unit_id' => $data['audited_unit_id'], 'effective_baseline_amount' => $amount, 'content_version' => $f->content_version + ($substantive ? 1 : 0)]);
             $this->access->authorize($user, 'findings.correct', $f);
-            $this->writeRecommendations($user, $f, $data['recommendations'], $reason);
-            $this->snapshot($user, $f, $reason);
+            $this->writeRecommendations($user, $f, $data['recommendations'], $reason, $affected);
+            app(CompletionStatementService::class)->invalidate($f->report()->firstOrFail());
+            if ($substantive) {
+                $this->snapshot($user, $f, $reason);
+            }
             $this->audit->record('findings.corrected', 'finding', $f->id, ['content_version' => $f->content_version], $reason);
             app(BusinessNotificationService::class)->finding('corrected', $f, $user, (string) $f->content_version);
         });
@@ -295,9 +347,10 @@ class FindingWorkflow
     {
         $recommendations = $finding->recommendations()->get()->keyBy('id');
         $ids = array_map(fn ($i) => (int) ($i['recommendation_id'] ?? 0), $items);
-        if ($recommendations->count() !== 1 || count($ids) !== $recommendations->count() || count(array_unique($ids)) !== count($ids) || array_diff($ids, $recommendations->keys()->all())) {
-            $this->problem('Temuan wajib memiliki tepat satu saran aktif dan saran tersebut harus diisi tepat satu kali.', 'items');
+        if (! $ids || count(array_unique($ids)) !== count($ids) || array_diff($ids, $recommendations->keys()->all())) {
+            $this->problem('Pilih saran aktif yang sah, masing-masing tepat satu kali.', 'items');
         }
+        $recommendations = $recommendations->whereIn('id', $ids)->keyBy('id');
 
         return [$recommendations, collect($items)->keyBy('recommendation_id')];
     }
@@ -334,7 +387,7 @@ class FindingWorkflow
             $supported = [];
             foreach ($attachments as $a) {
                 $targetIds = array_values(array_unique(array_map('intval', $a['recommendation_ids'])));
-                if (! $targetIds || array_diff($targetIds, array_keys($itemIds))) {
+                if (count($targetIds) !== 1 || array_diff($targetIds, array_keys($itemIds))) {
                     $this->problem('Hubungan lampiran ke saran tidak valid.', 'links');
                 }
                 $attachmentId = DB::table('submission_attachments')->insertGetId(['public_id' => (string) Str::uuid(), 'submission_id' => $id, 'kind' => $a['kind'], 'file_asset_id' => $a['file_asset_id'] ?? null, 'external_url' => $a['external_url'] ?? null, 'description' => $a['description'], 'created_by' => $user->id, 'created_at' => now()]);
@@ -346,8 +399,10 @@ class FindingWorkflow
             if (count($supported) !== count($itemIds)) {
                 $this->problem('Semua saran harus mempunyai hubungan bukti dukung.', 'links');
             }
-            $this->invalidate($user, $f, 'evidence.revised', $id, 'Pengajuan bukti versi baru');
-            $f->update(['current_submission_id' => $id, 'workflow_stage' => 'awaiting_verification']);
+            foreach ($recommendations as $rec) {
+                $this->invalidateRecommendation($user, $rec, 'evidence.revised', $id, 'Pengajuan bukti versi baru');
+                $rec->update(['current_submission_id' => $id, 'workflow_stage' => 'awaiting_verification']);
+            }
             $this->audit->record('evidence.submitted', 'finding', $f->id, ['submission_id' => $id, 'revision_no' => $revision]);
             app(BusinessNotificationService::class)->finding('submitted', $f, $user, (string) $id);
         });
@@ -356,10 +411,12 @@ class FindingWorkflow
     /**
      * @param  array<array-key, mixed>  $data
      */
-    private function currentSubmission(Finding $f, array $data): \stdClass
+    private function currentSubmission(Finding $f, array $data, ?Recommendation $rec = null): \stdClass
     {
-        $submission = $f->current_submission_id ? DB::table('evidence_submissions')->where('id', $f->current_submission_id)->where('finding_id', $f->id)->first() : null;
-        if (! $submission || (string) ($data['submission_id'] ?? '') !== (string) $submission->id || (int) $submission->finding_content_version !== (int) $f->content_version) {
+        $pointer = $rec ? $rec->current_submission_id : $f->current_submission_id;
+        $submission = $pointer ? DB::table('evidence_submissions')->where('id', $pointer)->where('finding_id', $f->id)->first() : null;
+        $validItem = ! $rec || DB::table('submission_items')->where('submission_id', $pointer)->where('recommendation_id', $rec->id)->where('recommendation_version', $rec->content_version)->exists();
+        if (! $submission || ! $validItem || (string) ($data['submission_id'] ?? '') !== (string) $submission->id) {
             $this->problem('Pengajuan terbaru wajib digunakan. Muat ulang halaman.', 'submission_id');
         }
 
@@ -372,11 +429,14 @@ class FindingWorkflow
     public function review(User $user, Finding $finding, array $data): Finding
     {
         return $this->mutate($user, $finding, $data, 'evidence.review', function (Finding $f) use ($user, $data) {
-            if ($f->workflow_stage === 'pic_revision') {
-                $this->problem('PIC harus mengirim bukti perbaikan sebelum verifikasi ulang.');
-            }
-            $submission = $this->currentSubmission($f, $data);
             [$recommendations] = $this->completeItems($f, $data['items']);
+            foreach ($recommendations as $rec) {
+                if ($rec->workflow_stage === 'pic_revision') {
+                    $this->problem('PIC harus mengirim bukti perbaikan sebelum verifikasi ulang.');
+                }
+                $this->currentSubmission($f, $data, $rec);
+            }
+            $submission = $this->currentSubmission($f, $data, $recommendations->first());
             $revision = (int) DB::table('review_batches')->where('finding_id', $f->id)->max('revision_no') + 1;
             $id = DB::table('review_batches')->insertGetId(['finding_id' => $f->id, 'submission_id' => $submission->id, 'finding_content_version' => $f->content_version, 'revision_no' => $revision, 'status' => 'submitted', 'reviewed_by' => $user->id, 'reviewed_at' => now(), 'supersedes_id' => $f->current_review_id, 'created_at' => now(), 'updated_at' => now()]);
             foreach ($data['items'] as $i => $item) {
@@ -399,8 +459,10 @@ class FindingWorkflow
                 }
                 DB::table('review_items')->insert(['review_batch_id' => $id, 'recommendation_id' => $rec->id, 'recommendation_version' => $rec->content_version, 'recommended_status' => $item['recommended_status'], 'reviewed_amount' => $amount, 'review_description' => $item['review_description'], 'improvement_guidance' => $item['improvement_guidance'] ?? null]);
             }
-            $this->invalidate($user, $f, 'review.revised', $id, 'Review versi baru', false);
-            $f->update(['current_review_id' => $id, 'workflow_stage' => 'awaiting_validation']);
+            foreach ($recommendations as $rec) {
+                $this->invalidateRecommendation($user, $rec, 'review.revised', $id, 'Review versi baru', false);
+                $rec->update(['current_review_id' => $id, 'workflow_stage' => 'awaiting_validation']);
+            }
             $this->audit->record('evidence.reviewed', 'finding', $f->id, ['review_id' => $id, 'revision_no' => $revision]);
             app(BusinessNotificationService::class)->finding('reviewed', $f, $user, (string) $id);
         });
@@ -409,11 +471,30 @@ class FindingWorkflow
     /**
      * @param  array<array-key, mixed>  $data
      */
-    private function pendingReview(Finding $f, array $data): \stdClass
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @return Collection<int, Recommendation>
+     */
+    private function targets(Finding $f, array $data): Collection
     {
-        $submission = $this->currentSubmission($f, $data);
-        $review = $f->current_review_id ? DB::table('review_batches')->where('id', $f->current_review_id)->where('finding_id', $f->id)->first() : null;
-        if ($f->workflow_stage !== 'awaiting_validation' || ! $review || (string) ($data['review_id'] ?? '') !== (string) $review->id || (string) $review->submission_id !== (string) $submission->id || (int) $review->finding_content_version !== (int) $f->content_version) {
+        $ids = isset($data['recommendation_id']) ? [(int) $data['recommendation_id']] : array_map('intval', $data['recommendation_ids'] ?? []);
+        $all = $f->recommendations()->get();
+        if (! $ids && $all->count() === 1) {
+            $ids = $all->modelKeys();
+        }
+        if (! $ids || count(array_unique($ids)) !== count($ids) || array_diff($ids, $all->modelKeys())) {
+            $this->problem('Pilih saran aktif yang sah.', 'recommendation_ids');
+        }
+
+        return $all->whereIn('id', $ids);
+    }
+
+    /** @param array<array-key, mixed> $data */
+    private function pendingReview(Finding $f, array $data, Recommendation $rec): \stdClass
+    {
+        $submission = $this->currentSubmission($f, $data, $rec);
+        $review = $rec->current_review_id ? DB::table('review_batches')->where('id', $rec->current_review_id)->where('finding_id', $f->id)->first() : null;
+        if ($rec->workflow_stage !== 'awaiting_validation' || ! $review || (string) ($data['review_id'] ?? '') !== (string) $review->id || (string) $review->submission_id !== (string) $submission->id) {
             $this->problem('Penilaian terbaru yang menunggu validasi wajib digunakan.', 'review_id');
         }
 
@@ -424,23 +505,28 @@ class FindingWorkflow
     private function recordReturn(User $user, Finding $f, array $data, string $destination, ?int $finalizationId = null): void
     {
         $reason = $this->reason($data);
-        $ids = array_map('intval', $data['recommendation_ids'] ?? []);
+        $targets = $this->targets($f, $data);
+        $ids = $targets->modelKeys();
         $allowed = $f->recommendations()->pluck('id')->all();
         if (! $ids || count(array_unique($ids)) !== count($ids) || array_diff($ids, $allowed)) {
             $this->problem('Pilih rekomendasi terdampak yang sah.', 'recommendation_ids');
         }
         if ($destination === 'pic') {
-            $bss = DB::table('review_items')->where('review_batch_id', $f->current_review_id)->where('recommended_status', 'BSS')->pluck('recommendation_id')->map(fn ($id) => (int) $id)->all();
-            if (! $bss || array_diff($ids, $bss) || array_diff($bss, $ids)) {
-                $this->problem('Pengembalian PIC harus mencakup seluruh rekomendasi BSS.', 'recommendation_ids');
+            $bss = DB::table('review_items')->whereIn('recommendation_id', $ids)->where('review_batch_id', $data['review_id'])->where('recommended_status', 'BSS')->pluck('recommendation_id')->map(fn ($id) => (int) $id)->all();
+            if (! $bss) {
+                $this->problem('Tidak ada saran BSS untuk dikembalikan.', 'recommendation_ids');
             }
+            $targets = $targets->whereIn('id', $bss);
+            $ids = $targets->modelKeys();
         }
         $id = DB::table('finding_returns')->insertGetId([
-            'finding_id' => $f->id, 'submission_id' => $f->current_submission_id, 'review_id' => $f->current_review_id,
+            'finding_id' => $f->id, 'submission_id' => $data['submission_id'], 'review_id' => $data['review_id'],
             'finalization_id' => $finalizationId, 'destination' => $destination, 'reason' => $reason,
             'recommendation_ids' => json_encode($ids, JSON_THROW_ON_ERROR), 'actor_id' => $user->id, 'created_at' => now(),
         ]);
-        $f->update(['workflow_stage' => $destination === 'pic' ? 'pic_revision' : 'verifier_revision']);
+        foreach ($targets as $rec) {
+            $rec->update(['workflow_stage' => $destination === 'pic' ? 'pic_revision' : 'verifier_revision']);
+        }
         $this->audit->record('findings.returned', 'finding', $f->id, ['return_id' => $id, 'destination' => $destination, 'recommendation_ids' => $ids], $reason);
         if ($destination === 'pic') {
             $sla = app(RecommendationPicSla::class);
@@ -456,7 +542,9 @@ class FindingWorkflow
     public function returnToVerifier(User $user, Finding $finding, array $data): Finding
     {
         return $this->mutate($user, $finding, $data, 'findings.finalize', function (Finding $f) use ($user, $data) {
-            $this->pendingReview($f, $data);
+            foreach ($this->targets($f, $data) as $rec) {
+                $this->pendingReview($f, $data, $rec);
+            }
             $this->recordReturn($user, $f, $data, 'verifier');
         });
     }
@@ -472,10 +560,13 @@ class FindingWorkflow
             if (! in_array($action, ['approve', 'return_pic'], true)) {
                 $this->problem('Tindakan validasi tidak sah.', 'action');
             }
-            $review = $this->pendingReview($f, $data);
-            $recommendations = $f->recommendations()->get();
+            $recommendations = $this->targets($f, $data);
+            foreach ($recommendations as $rec) {
+                $this->pendingReview($f, $data, $rec);
+            }
+            $review = $this->pendingReview($f, $data, $recommendations->first());
             $reviews = DB::table('review_items')->where('review_batch_id', $review->id)->get()->keyBy('recommendation_id');
-            if ($recommendations->count() !== 1 || $reviews->count() !== $recommendations->count()) {
+            if ($reviews->only($recommendations->modelKeys())->count() !== $recommendations->count()) {
                 $this->problem('Verifikasi seluruh rekomendasi belum lengkap.');
             }
             $sum = '0.00';
@@ -499,9 +590,6 @@ class FindingWorkflow
                     $this->problem('Rekomendasi nonkeuangan tidak memakai nominal.');
                 }
             }
-            if ($f->effective_baseline_amount !== null && bccomp($sum, $f->effective_baseline_amount, 2) !== 0) {
-                $this->problem('Alokasi rekomendasi belum direkonsiliasi dengan nilai temuan.');
-            }
             if (! $allSs && $action !== 'return_pic') {
                 $this->problem('Setujui BSS sekaligus kembalikan ke PIC untuk perbaikan.', 'action');
             }
@@ -514,11 +602,12 @@ class FindingWorkflow
             foreach ($recommendations as $rec) {
                 $item = $reviews->get($rec->id);
                 $sla = app(RecommendationPicSla::class)->snapshot($rec, $slaSettings);
+                $rec->update(['current_finalization_id' => $id, 'business_status' => $item->recommended_status, 'workflow_stage' => $item->recommended_status === 'SS' ? 'completed' : 'pic_revision']);
                 DB::table('finalization_items')->insert(['finalization_batch_id' => $id, 'review_item_id' => $item->id, 'recommendation_id' => $rec->id, 'recommendation_version' => $rec->content_version, 'final_status' => $item->recommended_status, 'recognized_amount' => $rec->kind === 'financial' ? self::amount($item->reviewed_amount) : null, 'amount_source' => $rec->kind === 'financial' ? 'review' : 'not_applicable', 'verification_description' => $item->review_description,
                     'sla_pic_days' => $item->recommended_status === 'SS' ? $sla['days'] : null,
                     'sla_thresholds' => $item->recommended_status === 'SS' ? json_encode($slaSettings + ['category' => $sla['category']['name']], JSON_THROW_ON_ERROR) : null]);
             }
-            $f->update(['current_finalization_id' => $id, 'business_status' => $allSs ? 'SS' : 'BSS', 'workflow_stage' => $allSs ? 'completed' : 'pic_revision']);
+            $this->syncFinding($f);
             if ($action === 'return_pic') {
                 $this->recordReturn($user, $f, $data, 'pic', $id);
             }
@@ -530,7 +619,9 @@ class FindingWorkflow
     public function isHistoricallyComplete(Finding $finding): bool
     {
         return $finding->business_status === 'SS'
-            && ! $finding->current_finalization_id
+            && ! $finding->recommendations()->whereNotNull('current_finalization_id')->exists()
+            && $finding->recommendations()->count() > 0
+            && ! $finding->recommendations()->whereNotIn('id', DB::table('historical_import_recommendations')->where('finding_id', $finding->id)->where('source_status', 'SS')->select('recommendation_id'))->exists()
             && DB::table('historical_import_recommendations')
                 ->where('finding_id', $finding->id)
                 ->where('source_status', 'SS')
@@ -541,38 +632,26 @@ class FindingWorkflow
     public function isComplete(Finding $finding): bool
     {
         if ($this->isHistoricallyComplete($finding)) {
-            return true;
+            return $finding->recommendations()->get()->every(fn ($rec) => DB::table('historical_import_recommendations')->where('recommendation_id', $rec->id)->where('source_status', 'SS')->exists());
         }
+        $recs = $finding->recommendations()->get();
 
-        if ($finding->business_status !== 'SS' || ! $finding->current_submission_id || ! $finding->current_review_id || ! $finding->current_finalization_id) {
-            return false;
-        }
-        $submission = DB::table('evidence_submissions')->where('id', $finding->current_submission_id)->where('finding_id', $finding->id)->where('finding_content_version', $finding->content_version)->first();
-        $review = DB::table('review_batches')->where('id', $finding->current_review_id)->where('finding_id', $finding->id)->where('submission_id', $finding->current_submission_id)->where('finding_content_version', $finding->content_version)->first();
-        $final = DB::table('finalization_batches')->where('id', $finding->current_finalization_id)->where('finding_id', $finding->id)->where('review_batch_id', $finding->current_review_id)->where('finding_content_version', $finding->content_version)->first();
-        if (! $submission || ! $review || ! $final) {
-            return false;
-        }
-        $recommendations = $finding->recommendations()->get();
-        $items = DB::table('finalization_items')->where('finalization_batch_id', $final->id)->get()->keyBy('recommendation_id');
-        if ($recommendations->count() !== 1 || $recommendations->count() !== $items->count()) {
-            return false;
-        }
-        foreach ($recommendations as $rec) {
-            $item = $items->get($rec->id);
-            if (! $item || $item->final_status !== 'SS' || (int) $item->recommendation_version !== (int) $rec->content_version) {
+        return $recs->isNotEmpty() && $recs->every(function (Recommendation $rec) {
+            if ($rec->business_status !== 'SS') {
                 return false;
             }
-            $reviewItem = DB::table('review_items')->where('id', $item->review_item_id)->where('review_batch_id', $review->id)->where('recommendation_id', $rec->id)->where('recommendation_version', $rec->content_version)->first();
-            if (! $reviewItem) {
+            if (! $rec->current_finalization_id) {
+                return DB::table('historical_import_recommendations')->where('recommendation_id', $rec->id)->where('source_status', 'SS')->exists();
+            }
+            $final = DB::table('finalization_items')->where('finalization_batch_id', $rec->current_finalization_id)->where('recommendation_id', $rec->id)->where('recommendation_version', $rec->content_version)->where('final_status', 'SS')->first();
+            if (! $final || ! $rec->current_review_id || ! $rec->current_submission_id) {
                 return false;
             }
-            if ($rec->kind === 'financial' && ($item->amount_source !== 'review' || bccomp($item->recognized_amount ?? '-1', $rec->effective_baseline_amount, 2) !== 0 || bccomp($reviewItem->reviewed_amount ?? '-1', $rec->effective_baseline_amount, 2) !== 0)) {
-                return false;
-            }
-        }
+            $review = DB::table('review_items')->where('id', $final->review_item_id)->where('review_batch_id', $rec->current_review_id)->where('recommendation_id', $rec->id)->where('recommendation_version', $rec->content_version)->first();
+            $submission = DB::table('submission_items')->where('submission_id', $rec->current_submission_id)->where('recommendation_id', $rec->id)->where('recommendation_version', $rec->content_version)->exists();
 
-        return true;
+            return $review && $submission && ($rec->kind !== 'financial' || ($final->amount_source === 'review' && bccomp($final->recognized_amount ?? '-1', $rec->effective_baseline_amount, 2) === 0 && bccomp($review->reviewed_amount ?? '-1', $rec->effective_baseline_amount, 2) === 0));
+        });
     }
 
     /**
@@ -610,7 +689,6 @@ class FindingWorkflow
                 $isAffected = $reopen && in_array((int) $finding->id, $affected, true);
                 DB::table('report_event_findings')->insert(['event_id' => $eventId, 'finding_id' => $finding->id, 'finalization_batch_id' => $finding->current_finalization_id, 'content_version' => $finding->content_version, 'is_affected' => $isAffected, 'snapshot' => json_encode($finding->toArray(), JSON_THROW_ON_ERROR)]);
                 if ($isAffected) {
-                    $this->invalidate($user, $finding, 'report.reopened', $eventId, $reason);
                     $finding->increment('lock_version');
                 }
             }
@@ -633,11 +711,7 @@ class FindingWorkflow
             if (AuditReport::where('source', $report->source)->whereDate('report_date', $data['report_date'])->where('normalized_title', $normalized)->whereKeyNot($report->id)->exists()) {
                 $this->problem('Identitas laporan sudah digunakan.', 'title');
             }
-            foreach ($report->findings()->whereNull('archived_at')->orderBy('id')->lockForUpdate()->get() as $finding) {
-                $this->invalidate($user, $finding, 'report.corrected', $report->id, $reason);
-                $finding->update(['content_version' => $finding->content_version + 1, 'lock_version' => $finding->lock_version + 1, 'current_submission_id' => null, 'workflow_stage' => 'awaiting_evidence']);
-                $this->snapshot($user, $finding, $reason);
-            }
+            app(CompletionStatementService::class)->invalidate($report);
             $before = $report->only(['title', 'report_date', 'report_number', 'issuer']);
             $report->update(['title' => $data['title'], 'normalized_title' => $normalized, 'report_date' => $data['report_date'], 'report_number' => $data['report_number'] ?? null, 'issuer' => $data['issuer'] ?? null, 'lock_version' => $report->lock_version + 1]);
             $this->audit->record('reports.corrected', 'audit_report', $report->id, ['before' => $before, 'after' => $report->only(['title', 'report_date', 'report_number', 'issuer'])], $reason);

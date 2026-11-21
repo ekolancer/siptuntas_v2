@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Str;
 use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CompletionStatementService
@@ -17,7 +17,9 @@ class CompletionStatementService
 
     public function fingerprint(AuditReport $report): string
     {
-        $findings = $report->findings()->whereNull('archived_at')->orderBy('id')->get(['id', 'content_version', 'current_submission_id', 'current_review_id', 'current_finalization_id', 'business_status']);
+        $findings = $report->findings()->whereNull('archived_at')->orderBy('id')
+            ->with(['recommendations' => fn ($query) => $query->whereNull('archived_at')->orderBy('id')->select(['id', 'finding_id', 'content_version', 'current_submission_id', 'current_review_id', 'current_finalization_id', 'business_status', 'workflow_stage'])])
+            ->get(['id', 'content_version']);
 
         return hash('sha256', json_encode([
             $report->only(['id', 'source', 'title', 'report_date', 'report_number', 'issuer']),

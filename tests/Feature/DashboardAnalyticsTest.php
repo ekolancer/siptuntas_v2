@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AuditReport;
 use App\Models\Finding;
 use App\Models\User;
+use App\Services\RecommendationAgeSla;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
@@ -116,6 +117,9 @@ class DashboardAnalyticsTest extends TestCase
             ->where('analytics.totals.recommendations', 2)->where('analytics.totals.amount', '200000000.00'));
         DB::table('findings')->where('id', $ss->id)->update(['current_finalization_id' => null]);
         $this->get('/dasbor')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('analytics.totals.statuses.SS.count', 1));
+        $ss->recommendations()->update(['current_finalization_id' => null]);
+        $this->get('/dasbor')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('analytics.totals.statuses.SS.count', 0)->where('analytics.totals.statuses.BTL.count', 3));
     }
 
@@ -150,7 +154,7 @@ class DashboardAnalyticsTest extends TestCase
     {
         $finding = $this->createReport()->findings()->firstOrFail();
         $recommendation = $finding->recommendations()->firstOrFail();
-        DB::table('findings')->where('id', $finding->id)->update(['workflow_stage' => 'awaiting_validation']);
+        DB::table('recommendations')->where('id', $recommendation->id)->update(['workflow_stage' => 'awaiting_validation']);
         DB::table('user_access_assignments')->where('user_id', $this->actor->id)
             ->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->unit]);
 
@@ -204,7 +208,7 @@ class DashboardAnalyticsTest extends TestCase
             ->where('globalAnalytics.ageBuckets.2.value', 2)
             ->where('globalAnalytics.ageBuckets.3.value', 1));
 
-        $settings = ['sla.normal_name' => 'Pantau', 'sla.normal_days' => 31] + \App\Services\RecommendationAgeSla::DEFAULTS;
+        $settings = ['sla.normal_name' => 'Pantau', 'sla.normal_days' => 31] + RecommendationAgeSla::DEFAULTS;
         $this->withSession(['auth.password_confirmed_at' => time()])
             ->putJson('/pengaturan/aplikasi', ['settings' => array_replace($settings, ['sla.urgent_days' => 31])])
             ->assertUnprocessable()->assertJsonValidationErrors('sla');

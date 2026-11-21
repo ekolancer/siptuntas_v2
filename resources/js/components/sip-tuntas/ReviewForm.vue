@@ -28,9 +28,9 @@ function submit() {
 <template>
     <form @submit.prevent="submit">
         <p class="sip-tuntas-muted mb-4">
-            Periksa seluruh saran atas pengajuan revisi
-            {{ submission.revision_no }}. Penilaian baru membatalkan persetujuan
-            Admin yang merujuk penilaian sebelumnya.
+            Periksa saran ini atas pengajuan revisi
+            {{ submission.revision_no }}. Penilaian baru hanya membatalkan persetujuan
+            Admin untuk saran ini; saran lain tetap berlaku.
         </p>
         <div
             v-for="(item, index) in form.items"

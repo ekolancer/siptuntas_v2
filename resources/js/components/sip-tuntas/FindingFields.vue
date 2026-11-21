@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toRaw } from 'vue';
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
@@ -23,55 +24,22 @@ export type FindingInput = {
     recommendations: RecommendationInput[];
 };
 const model = defineModel<FindingInput>({ required: true });
-import { onBeforeUnmount, onMounted, ref } from 'vue';
-const container = ref<HTMLDivElement>();
-const warning = ref<HTMLDivElement>();
-let formElement: HTMLFormElement | null = null;
-function blockInvalidRecommendationCount(event: Event) {
-    if (model.value.recommendations.length === 1) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    warning.value?.focus();
+const recommendationLimit = 200;
+const keys = new WeakMap<RecommendationInput, number>();
+let nextKey = 0;
+function recommendationKey(item: RecommendationInput) {
+    const raw = toRaw(item);
+    if (!keys.has(raw)) keys.set(raw, ++nextKey);
+    return keys.get(raw)!;
 }
-onMounted(() => {
-    formElement = container.value?.closest('form') ?? null;
-    formElement?.addEventListener(
-        'submit',
-        blockInvalidRecommendationCount,
-        true,
-    );
-});
-onBeforeUnmount(() => {
-    formElement?.removeEventListener(
-        'submit',
-        blockInvalidRecommendationCount,
-        true,
-    );
-});
 defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string }>();
 </script>
 <template>
-    <div ref="container">
-        <div
-            v-if="model.recommendations.length !== 1"
-            ref="warning"
-            role="alert"
-            tabindex="-1"
-            class="sip-tuntas-notice danger mb-4"
-        >
-            <h3>Formulir tidak dapat disimpan</h3>
-            <p>
-                Setiap temuan wajib memiliki tepat satu rekomendasi. Data ini
-                memiliki {{ model.recommendations.length }} rekomendasi. Hubungi
-                Admin untuk penanganan data sebelum melakukan koreksi. Semua
-                rekomendasi tetap disimpan; tidak ada yang dihapus otomatis.
-            </p>
-        </div>
-        <p v-else class="sip-tuntas-muted mb-4">
-            Setiap temuan memiliki satu rekomendasi. Untuk rekomendasi lain,
-            catat sebagai temuan terpisah dalam laporan yang sama.
+    <div>
+        <p class="sip-tuntas-muted mb-4">
+            Tambahkan satu atau lebih saran. Setiap saran akan diproses secara terpisah.
         </p>
-        <fieldset :disabled="model.recommendations.length !== 1">
+        <fieldset>
             <div class="sip-tuntas-form-grid">
                 <div class="sip-tuntas-field wide">
                     <label :for="prefix + 'title'">Judul temuan</label
@@ -129,17 +97,16 @@ defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string }>();
             </div>
             <div
                 v-for="(item, index) in model.recommendations"
-                :key="index"
+                :key="item.id ?? recommendationKey(item)"
                 class="sip-tuntas-item"
             >
                 <div class="sip-tuntas-heading">
                     <h3>
                         {{
-                            model.recommendations.length === 1
-                                ? 'Rekomendasi'
-                                : 'Rekomendasi lama ' + (index + 1)
+                            'Saran ' + (index + 1)
                         }}
                     </h3>
+                    <button type="button" class="sip-tuntas-button secondary" :disabled="model.recommendations.length <= 1" :aria-label="`Hapus saran ${index + 1}`" @click="model.recommendations.splice(index, 1)">Hapus saran</button>
                 </div>
                 <div class="sip-tuntas-form-grid">
                     <div class="sip-tuntas-field wide">
@@ -181,6 +148,19 @@ defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string }>();
                         />
                     </div>
                 </div>
+            </div>
+            <div class="sip-tuntas-actions mt-4">
+                <button
+                    type="button"
+                    class="sip-tuntas-button secondary"
+                    :disabled="model.recommendations.length >= recommendationLimit"
+                    @click="model.recommendations.push({ content: '', kind: 'financial', amount: '' })"
+                >
+                    Tambah saran
+                </button>
+                <p class="sip-tuntas-muted" aria-live="polite">
+                    {{ model.recommendations.length }} dari {{ recommendationLimit }} saran
+                </p>
             </div>
         </fieldset>
     </div>

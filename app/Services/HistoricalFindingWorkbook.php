@@ -93,13 +93,23 @@ class HistoricalFindingWorkbook
             $findingId = $r['ID temuan asal'];
             $recId = $r['ID saran sumber'];
             if ($findingId !== '') {
-                $key = $reportId.'|'.$findingId;
+                $key = json_encode([$reportId, $findingId]);
                 if (isset($sourceFindings[$key])) {
-                    $add('Temuan dan Saran', $row, 'ID temuan asal', 'Satu ID temuan sumber hanya boleh dipasangkan dengan satu saran. Buat ID temuan terpisah untuk saran berikutnya.');
-                } $sourceFindings[$key] = $row;
+                    foreach (['Kode unit diperiksa', 'Kode inspektorat', 'Judul temuan', 'Uraian temuan'] as $field) {
+                        if ($sourceFindings[$key]['source'][$field] !== $r[$field]) {
+                            $add('Temuan dan Saran', $row, $field, 'Data temuan harus sama untuk ID temuan sumber yang sama.');
+                        }
+                    }
+                    $sourceFindings[$key]['count']++;
+                    if ($sourceFindings[$key]['count'] > 200) {
+                        $add('Temuan dan Saran', $row, 'ID temuan asal', 'Maksimal 200 saran aktif per temuan.');
+                    }
+                } else {
+                    $sourceFindings[$key] = ['source' => $r, 'count' => 1];
+                }
             }
             if ($recId !== '') {
-                $key = $reportId.'|'.$findingId.'|'.$recId;
+                $key = json_encode([$reportId, $findingId, $recId]);
                 if (isset($sourceRecs[$key])) {
                     $add('Temuan dan Saran', $row, 'ID saran sumber', 'ID saran sumber berulang.');
                 } $sourceRecs[$key] = $row;
@@ -135,6 +145,16 @@ class HistoricalFindingWorkbook
                 $reportStatus[$reportId][] = $r['Status per cutoff'];
             }
         }
+        $totals = [];
+        foreach ($recommendations as $row => $r) {
+            if (in_array($r['Jenis saran'], ['Keuangan', 'financial'], true) && $this->validAmount($r['Nilai acuan (Rp)'])) {
+                $key = json_encode([$r['ID laporan sumber'], $r['ID temuan asal']]);
+                $totals[$key] = bcadd($totals[$key] ?? '0.00', FindingWorkflow::amount($r['Nilai acuan (Rp)']), 2);
+                if (bccomp($totals[$key], '9999999999999999999999.99', 2) > 0) {
+                    $add('Temuan dan Saran', $row, 'Nilai acuan (Rp)', 'Total nilai acuan temuan melebihi 22 digit dan 2 desimal.');
+                }
+            }
+        }
         foreach ($reportMap as $id => $report) {
             if (! ($findingCount[$id] ?? 0)) {
                 $add('Laporan', $reportRowNumbers[$id], 'ID laporan sumber', 'Laporan ini belum memiliki temuan dan saran.');
@@ -150,10 +170,14 @@ class HistoricalFindingWorkbook
         if ($existing) {
             $add('File', 0, 'Berkas', 'Berkas yang sama dengan tanggal cutoff ini sudah pernah diimpor. Impor ulang akan membuat data ganda.');
         }
+        $importedIdentities = DB::table('historical_import_recommendations')
+            ->whereIn('source_report_id', array_keys($reportMap))
+            ->get(['source_namespace', 'source_report_id', 'source_finding_id', 'source_recommendation_id'])
+            ->mapWithKeys(fn ($r) => [json_encode([$r->source_namespace, $r->source_report_id, $r->source_finding_id, $r->source_recommendation_id]) => true]);
         foreach ($recommendations as $row => $r) {
             $sourceReport = $reportMap[$r['ID laporan sumber']] ?? null;
             $source = $sourceReport['Sumber audit'] ?? null;
-            if ($source && DB::table('historical_import_recommendations')->where('source_namespace', $source)->where('source_report_id', $r['ID laporan sumber'])->where('source_finding_id', $r['ID temuan asal'])->where('source_recommendation_id', $r['ID saran sumber'])->exists()) {
+            if ($source && $importedIdentities->has(json_encode([$source, $r['ID laporan sumber'], $r['ID temuan asal'], $r['ID saran sumber']], JSON_THROW_ON_ERROR))) {
                 $add('Temuan dan Saran', $row, 'ID saran sumber', 'Identitas sumber ini sudah pernah diimpor. Periksa riwayat impor sebelum mengubah isi.');
             }
             foreach ([['Judul temuan', 255], ['Uraian temuan', 20000], ['Isi saran', 20000], ['Tautan bukti', 2048], ['Catatan', 20000]] as [$field, $limit]) {
@@ -170,7 +194,7 @@ class HistoricalFindingWorkbook
             }
         }
 
-        return ['digest' => $digest, 'cutoff_date' => $cutoff, 'reports' => array_values($reportMap), 'recommendations' => $recommendations, 'units' => $units->map(fn ($unit) => (int) $unit->id)->all(), 'issues' => $issues, 'summary' => ['reports' => count($reportMap), 'findings' => count($recommendations), 'recommendations' => count($recommendations), 'closed_reports' => count(array_filter($reportMap, fn ($r) => $r['Status laporan asal'] === 'Ditutup')), 'open_reports' => count(array_filter($reportMap, fn ($r) => $r['Status laporan asal'] === 'Terbuka'))], 'already_imported' => $existing];
+        return ['digest' => $digest, 'cutoff_date' => $cutoff, 'reports' => array_values($reportMap), 'recommendations' => $recommendations, 'units' => $units->map(fn ($unit) => (int) $unit->id)->all(), 'issues' => $issues, 'summary' => ['reports' => count($reportMap), 'findings' => count($sourceFindings), 'recommendations' => count($recommendations), 'closed_reports' => count(array_filter($reportMap, fn ($r) => $r['Status laporan asal'] === 'Ditutup')), 'open_reports' => count(array_filter($reportMap, fn ($r) => $r['Status laporan asal'] === 'Terbuka'))], 'already_imported' => $existing];
     }
 
     /** @return array<string, list<list<string>>> */
