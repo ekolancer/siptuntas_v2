@@ -6,7 +6,9 @@ use App\Models\Recommendation;
 use App\Models\User;
 use App\Services\FindingWorkflow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -113,6 +115,13 @@ class RecommendationLifecycleTest extends TestCase
         ])->assertRedirect('/temuan/'.$finding->public_id)->assertSessionHasNoErrors();
         $added = $finding->recommendations()->where('content', 'Additional action')->firstOrFail();
         $this->assertDatabaseHas('recommendation_versions', ['recommendation_id' => $added->id, 'reason' => 'Penambahan saran']);
+        Storage::fake('local');
+        $this->post('/temuan/'.$finding->public_id.'/bukti', $version() + [
+            'items' => [['recommendation_id' => $added->id, 'followup_description' => 'Tindak lanjut dengan berkas']],
+            'files' => [UploadedFile::fake()->createWithContent('bukti.txt', 'Bukti tindak lanjut')],
+            'file_recommendation_ids' => [[$added->id]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('submission_attachments', ['submission_id' => $added->fresh()->current_submission_id, 'kind' => 'file', 'description' => 'bukti.txt']);
         $this->assertSame($approved, $first->fresh()->current_finalization_id);
     }
 }

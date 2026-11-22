@@ -31,7 +31,6 @@ class EvidenceController extends Controller
             'links' => ['nullable', 'array', 'max:20'], 'links.*.url' => ['required', 'url:http,https', 'max:2048'],
             'links.*.description' => ['required', 'string', 'max:2000'], 'links.*.recommendation_ids' => ['required', 'array', 'size:1'], 'links.*.recommendation_ids.*' => ['required', 'integer', 'distinct'],
             'files' => ['nullable', 'array', 'max:10'], 'files.*' => ['required', 'file', 'max:10240', 'mimes:pdf,png,jpg,jpeg,docx,xlsx,csv,txt'],
-            'file_descriptions' => ['nullable', 'array'], 'file_descriptions.*' => ['required', 'string', 'max:2000'],
             'file_recommendation_ids' => ['nullable', 'array'], 'file_recommendation_ids.*' => ['required', 'array', 'size:1'], 'file_recommendation_ids.*.*' => ['required', 'integer', 'distinct'],
         ]);
         $paths = [];
@@ -42,10 +41,10 @@ class EvidenceController extends Controller
                     $attachments[] = ['kind' => 'link', 'external_url' => $link['url'], 'description' => $link['description'], 'recommendation_ids' => $link['recommendation_ids']];
                 }
                 foreach ($request->file('files', []) as $i => $file) {
-                    $description = trim((string) ($data['file_descriptions'][$i] ?? ''));
+                    $description = $file->getClientOriginalName();
                     $recIds = $data['file_recommendation_ids'][$i] ?? [];
-                    if ($description === '' || ! $recIds) {
-                        throw ValidationException::withMessages(['files' => 'Deskripsi dan hubungan saran wajib untuk setiap berkas.']);
+                    if (! $recIds) {
+                        throw ValidationException::withMessages(['files' => 'Hubungan saran wajib untuk setiap berkas.']);
                     }
                     $path = $file->store('evidence', 'local');
                     if (! $path) {

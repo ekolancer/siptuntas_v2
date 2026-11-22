@@ -111,7 +111,8 @@ const sectionNames: Record<string, string> = {
         back-label="Kembali ke laporan"
         :description="finding.report.title === finding.title ? undefined : `Laporan: ${finding.report.title}`"
         :errors="assignment.errors"
-        ><template #actions>
+    >
+        <template #actions>
             <PermanentDeleteButton
                 v-if="can('findings.delete')"
                 icon-only
@@ -121,374 +122,465 @@ const sectionNames: Record<string, string> = {
                 :version="finding.lock_version"
                 impact="Temuan beserta saran, bukti, penilaian, dan validasi akan dihapus. Surat Pernyataan Tuntas laporan menjadi tidak berlaku."
             />
-            <ActionTooltip label="Koreksi temuan" v-if="
-                    can('findings.correct') &&
-                    finding.report.lifecycle_status === 'open'
-                "><button
-                type="button"
-                class="sip-tuntas-button secondary report-action-icon"
-                aria-label="Koreksi temuan"
-
-                @click="router.get(`/temuan/${finding.public_id}/correct`)"
-            >
-                <ClipboardPen :size="18" aria-hidden="true" /></button
-            ></ActionTooltip><ActionTooltip label="Alihkan inspektorat" v-if="
-                    can('findings.reassign') &&
-                    finding.report.lifecycle_status === 'open'
-                "><button
-                type="button"
-                class="sip-tuntas-button secondary report-action-icon"
-                aria-label="Alihkan inspektorat"
-
-                aria-haspopup="dialog"
-                @click="assignmentDialog?.showModal()"
-            >
-                <ArrowRightLeft :size="18" aria-hidden="true" />
-            </button></ActionTooltip></template
-        >
-        <section v-if="historicalImport && active === 'history'" class="sip-tuntas-section finding-import" aria-labelledby="finding-import-title">
-            <h2 id="finding-import-title" class="finding-import-heading">
+            <ActionTooltip v-if="can('findings.correct') && finding.report.lifecycle_status === 'open'" label="Koreksi temuan">
                 <button
                     type="button"
-                    class="finding-import-toggle"
-                    :aria-expanded="historicalExpanded"
-                    aria-controls="finding-import-content"
-                    @click="historicalExpanded = !historicalExpanded"
+                    class="sip-tuntas-button secondary report-action-icon"
+                    aria-label="Koreksi temuan"
+                    @click="router.get(`/temuan/${finding.public_id}/correct`)"
                 >
-                    Data impor historis
-                    <ChevronDown :size="18" aria-hidden="true" />
+                    <ClipboardPen :size="18" aria-hidden="true" />
                 </button>
-            </h2>
-            <div v-show="historicalExpanded" id="finding-import-content" class="finding-import-content">
-                <p class="sip-tuntas-muted">Status dan nilai di bawah berasal dari file sumber pada tanggal cutoff.</p>
-                <dl class="report-record-details finding-import-data">
-                    <div>
-                        <dt>ID laporan sumber</dt>
-                        <dd>{{ historicalImport.source_report_id }}</dd>
+            </ActionTooltip>
+            <ActionTooltip v-if="can('findings.reassign') && finding.report.lifecycle_status === 'open'" label="Alihkan inspektorat">
+                <button
+                    type="button"
+                    class="sip-tuntas-button secondary report-action-icon"
+                    aria-label="Alihkan inspektorat"
+                    aria-haspopup="dialog"
+                    @click="assignmentDialog?.showModal()"
+                >
+                    <ArrowRightLeft :size="18" aria-hidden="true" />
+                </button>
+            </ActionTooltip>
+        </template>
+
+        <div class="fd-stack">
+            <!-- 1. Status laporan: informasi paling penting ditaruh paling atas -->
+            <p v-if="finding.report.lifecycle_status === 'closed'" class="fd-banner" role="status">
+                <strong>Laporan ditutup.</strong>
+                Pengiriman bukti, review, finalisasi, dan koreksi terkunci sampai laporan dibuka kembali oleh petugas berwenang.
+            </p>
+
+            <!-- 2. Ringkasan temuan: siapa yang bertanggung jawab, berapa nilainya, sejauh mana progresnya -->
+            <section class="fd-card" aria-labelledby="finding-identity-title">
+                <header class="fd-card-head">
+                    <h2 id="finding-identity-title">Identitas dan tanggung jawab</h2>
+                </header>
+                <dl class="fd-parties">
+                    <div class="fd-party">
+                        <dt>Unit diperiksa</dt>
+                        <dd>{{ unit(finding.audited_unit_id) }}</dd>
                     </div>
-                    <div>
-                        <dt>ID temuan sumber</dt>
-                        <dd>{{ historicalImport.source_finding_id }}</dd>
+                    <div class="fd-party">
+                        <dt>Inspektorat penanggung jawab</dt>
+                        <dd>{{ unit(finding.handling_unit_id) }}</dd>
                     </div>
                 </dl>
-                <div v-for="{ id, index, snapshot } in importedRecommendations" :key="id" class="finding-import-record">
-                    <div class="report-record-heading">
-                        <h3>Saran {{ String(index + 1).padStart(2, '0') }}</h3>
-                        <StatusBadge :status="snapshot.source_status" />
+                <dl class="fd-kpis">
+                    <div class="fd-kpi">
+                        <dt>Nilai temuan pertama dicatat</dt>
+                        <dd>{{ money(finding.original_amount) }}</dd>
                     </div>
-                    <dl class="report-record-details finding-import-data">
-                        <div>
-                            <dt>ID saran sumber</dt>
-                            <dd>{{ snapshot.source_recommendation_id }}</dd>
-                        </div>
-                        <div>
-                            <dt>Tanggal cutoff</dt>
-                            <dd><time :datetime="snapshot.cutoff_date">{{ snapshot.cutoff_date }}</time></dd>
-                        </div>
-                        <div v-if="snapshot.followup_amount != null">
-                            <dt>Nilai tindak lanjut saat cutoff</dt>
-                            <dd>{{ money(snapshot.followup_amount) }}</dd>
-                        </div>
-                    </dl>
-                    <p v-if="snapshot.source_note" class="finding-import-note">
-                        <strong>Catatan sumber</strong>
-                        <span>{{ snapshot.source_note }}</span>
-                    </p>
-                    <a v-if="snapshot.evidence_link" class="sip-tuntas-link finding-import-evidence" :href="snapshot.evidence_link" target="_blank" rel="noopener noreferrer">
-                        Buka bukti dari file sumber
-                        <ExternalLink :size="14" aria-hidden="true" />
-                    </a>
-                </div>
-            </div>
-        </section>
-        <section
-            class="sip-tuntas-section finding-identity"
-            aria-labelledby="finding-identity-title"
-        >
-            <div class="finding-panel-heading">
-                <div>
-                    <h2 id="finding-identity-title">
-                        Identitas dan tanggung jawab
-                    </h2>
-                </div>
-            </div>
-            <dl class="finding-responsibility">
-                <div>
-                    <dt>Unit diperiksa</dt>
-                    <dd>{{ unit(finding.audited_unit_id) }}</dd>
-                </div>
-                <div>
-                    <dt>Inspektorat penanggung jawab</dt>
-                    <dd>{{ unit(finding.handling_unit_id) }}</dd>
-                </div>
-            </dl>
-            <dl class="finding-reference-values">
-                <div>
-                    <dt>Nilai temuan pertama dicatat</dt>
-                    <dd>{{ money(finding.original_amount) }}</dd>
-                </div>
-                <div class="finding-current-baseline">
-                    <dt>Nilai acuan berlaku</dt>
-                    <dd>{{ money(finding.effective_baseline_amount) }}</dd>
-                </div>
-                <div class="finding-progress-value">
-                    <dt>Progres saran</dt>
-                    <dd>{{ findingProgress.label }}<small class="finding-progress-caption">{{ findingProgress.completed }} dari {{ findingProgress.total }} saran SS</small></dd>
-                </div>
-            </dl>
-        </section>
-        <p
-            v-if="finding.report.lifecycle_status === 'closed'"
-            class="sip-tuntas-notice"
-        >
-            Laporan ditutup. Pengiriman bukti, review, finalisasi, dan koreksi
-            terkunci sampai laporan dibuka kembali oleh petugas berwenang.
-        </p>
+                    <div class="fd-kpi fd-kpi--primary">
+                        <dt>Nilai acuan berlaku</dt>
+                        <dd>{{ money(finding.effective_baseline_amount) }}</dd>
+                    </div>
+                    <div class="fd-kpi" :class="{ 'is-done': findingProgress.total > 0 && findingProgress.completed === findingProgress.total, 'is-partial': findingProgress.completed > 0 && findingProgress.completed < findingProgress.total }">
+                        <dt>Progres saran</dt>
+                        <dd class="fd-progress-label">{{ findingProgress.label }}</dd>
+                        <span class="fd-progress-bar" aria-hidden="true"><i :style="{ width: (findingProgress.total ? (findingProgress.completed / findingProgress.total) * 100 : 0) + '%' }" /></span>
+                        <small class="fd-progress-caption">{{ findingProgress.completed }} dari {{ findingProgress.total }} saran SS</small>
+                    </div>
+                </dl>
+            </section>
 
-        <WorkspaceDialog ref="assignmentDialog" title="Alihkan Inspektorat" compact>
-            <template #icon><ArrowRightLeft :size="20" aria-hidden="true" /></template>
-            <form class="finding-correction-form" :aria-busy="assignment.processing" @submit.prevent="submitAssignment">
-                <p class="sip-tuntas-notice">Pengalihan inspektorat mengubah cakupan akses dan tidak otomatis membatalkan penilaian.</p>
-                <div class="sip-tuntas-field"><span class="sip-tuntas-muted">Inspektorat saat ini</span><strong>{{ unit(finding.handling_unit_id) }}</strong></div>
-                <fieldset :disabled="assignment.processing">
-                    <legend class="sr-only">Tujuan dan alasan pengalihan</legend>
-                <div class="sip-tuntas-form-grid">
-                    <div class="sip-tuntas-field wide">
-                        <label for="handling-unit">Inspektorat baru</label
-                        ><FormSelect
-                            id="handling-unit"
-                            v-model="assignment.handling_unit_id"
-                            required
-                        >
-                            <option
-                                v-for="u in units.filter(
-                                    (u) => u.classification === 'inspectorate',
-                                )"
-                                :key="u.id"
-                                :value="u.id"
-                            >
-                                {{ u.name }}
-                            </option>
-                        </FormSelect>
-                    </div>
-                    <div class="sip-tuntas-field wide">
-                        <label for="assignment-reason">Alasan pengalihan</label
-                        ><FormTextarea
-                            id="assignment-reason"
-                            v-model="assignment.reason"
-                            required
-                            maxlength="2000"
-                        />
-                    </div>
-                </div>
-                </fieldset>
-                <div v-if="Object.keys(assignment.errors).length" class="sip-tuntas-notice danger" role="alert">
-                    <p v-for="(message, key) in assignment.errors" :key="key">{{ message }}</p>
-                </div>
-                <footer class="finding-correction-actions">
-                    <button type="button" class="sip-tuntas-button secondary" :disabled="assignment.processing" @click="assignmentDialog?.close()">Batal</button>
-                    <button type="submit" class="sip-tuntas-button" :disabled="assignment.processing">{{ assignment.processing ? 'Mengalihkan…' : 'Alihkan inspektorat' }}</button>
-                </footer>
-            </form>
-        </WorkspaceDialog>
-        <nav class="report-tabs finding-section-nav" aria-label="Bagian temuan">
-            <button
-                v-for="tab in [
-                    { id: 'overview', name: 'Saran dan penilaian' },
-                    { id: 'evidence', name: 'Bukti dan pengajuan' },
-                    { id: 'assessment', name: 'Verifikasi & validasi' },
-                    { id: 'history', name: 'Riwayat' },
-                ]"
-                :key="tab.id"
-                class="report-tab"
-                :aria-pressed="active === tab.id"
-                @click="active = tab.id"
-            >
-                {{ tab.name }}
-            </button>
-        </nav>
-        <section
-            v-if="active === 'overview'"
-            class="sip-tuntas-section finding-decisions"
-            aria-labelledby="finding-decisions-title"
-        >
-            <div class="report-section-heading">
-                <div>
-                    <h2 id="finding-decisions-title">
-                        Saran dan keputusan aktif
-                    </h2>
-                </div>
-                <ActionTooltip v-if="can('findings.correct') && finding.report.lifecycle_status === 'open' && finding.recommendations.length < 200" label="Tambah saran">
-                    <Link :href="`/temuan/${finding.public_id}/saran/tambah`" class="sip-tuntas-button report-action-icon" aria-label="Tambah saran">
-                        <ListPlus :size="18" aria-hidden="true" />
-                    </Link>
-                </ActionTooltip>
-            </div>
-            <div
-                v-if="finding.description"
-                class="report-description-panel report-finding-description"
-            >
-                <h3>Uraian temuan</h3>
-                <p v-if="finding.description" class="finding-description-copy">
-                    {{ finding.description }}
-                </p>
-            </div>
-            <div class="report-recommendations">
-                <article
-                    v-for="(rec, index) in finding.recommendations"
-                    :key="rec.id"
-                    class="report-recommendation"
+            <!-- 3. Navigasi bagian -->
+            <nav class="fd-tabs" aria-label="Bagian temuan">
+                <button
+                    v-for="tab in [
+                        { id: 'overview', name: 'Saran dan penilaian' },
+                        { id: 'evidence', name: 'Bukti dan pengajuan' },
+                        { id: 'assessment', name: 'Verifikasi & validasi' },
+                        { id: 'history', name: 'Riwayat' },
+                    ]"
+                    :key="tab.id"
+                    type="button"
+                    class="fd-tab"
+                    :aria-pressed="active === tab.id"
+                    @click="active = tab.id"
                 >
-                    <div class="finding-recommendation-actions">
-                        <Link v-if="can('findings.correct') && finding.report.lifecycle_status === 'open'" :href="`/temuan/${finding.public_id}/saran/${rec.id}/correct`" class="sip-tuntas-button secondary">Koreksi saran {{ index + 1 }}</Link>
-                    </div>
-                    <RecommendationTimeline :recommendation="rec" :history="history" />
-                    <div class="report-record-heading">
-                        <h3 class="report-recommendation-label">
-                            Saran
-                            {{ String(index + 1).padStart(2, '0') }}
-                            <span
-                                >·
-                                {{
-                                    rec.kind === 'financial'
-                                        ? 'Keuangan'
-                                        : 'Nonkeuangan'
-                                }}</span
-                            >
-                        </h3>
-                    </div>
-                    <p class="finding-recommendation-content">
-                        {{ rec.content }}
-                    </p>
-                    <p
-                        v-if="final(rec.id)?.verification_description"
-                        class="report-decision-note"
-                    >
-                        {{ final(rec.id)?.verification_description }}
-                    </p>
-                    <dl v-if="rec.sla" class="report-record-details report-recommendation-sla">
+                    {{ tab.name }}
+                    <span v-if="tab.id === 'overview'" class="fd-tab-count">{{ finding.recommendations.length }}</span>
+                </button>
+            </nav>
+
+            <!-- 4a. Saran: uraian, lalu tiap saran dari isi → posisi → nilai → waktu -->
+            <section v-if="active === 'overview'" class="fd-card" aria-labelledby="finding-decisions-title">
+                <header class="fd-card-head">
+                    <h2 id="finding-decisions-title">Saran dan keputusan aktif</h2>
+                    <ActionTooltip v-if="can('findings.correct') && finding.report.lifecycle_status === 'open' && finding.recommendations.length < 200" label="Tambah saran">
+                        <Link :href="`/temuan/${finding.public_id}/saran/tambah`" class="sip-tuntas-button report-action-icon" aria-label="Tambah saran">
+                            <ListPlus :size="18" aria-hidden="true" />
+                        </Link>
+                    </ActionTooltip>
+                </header>
+
+                <div v-if="finding.description" class="fd-desc">
+                    <h3>Uraian temuan</h3>
+                    <p v-if="finding.description" class="fd-desc-copy">{{ finding.description }}</p>
+                </div>
+
+                <div class="fd-recs">
+                    <article v-for="(rec, index) in finding.recommendations" :key="rec.id" class="fd-rec" :data-final="finalStatus(rec.id)">
+                        <header class="fd-rec-head">
+                            <span class="fd-rec-num" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+                            <div class="fd-rec-title">
+                                <h3 class="fd-rec-label">Saran {{ String(index + 1).padStart(2, '0') }}</h3>
+                                <div class="fd-rec-tags">
+                                    <StatusBadge :status="rec.kind === 'nonfinancial' ? 'Nonkeuangan' : 'Keuangan'" />
+                                </div>
+                            </div>
+                            <Link v-if="can('findings.correct') && finding.report.lifecycle_status === 'open'" :href="`/temuan/${finding.public_id}/saran/${rec.id}/correct`" class="sip-tuntas-button secondary" :aria-label="`Koreksi saran ${index + 1}`">
+                                <ClipboardPen :size="18" aria-hidden="true" />
+                            </Link>
+                        </header>
+
+                        <div class="fd-rec-body">
+                            <p class="fd-rec-content">{{ rec.content }}</p>
+
+                            <div v-if="final(rec.id)?.verification_description" class="fd-note">
+                                <strong>Keterangan verifikasi</strong>
+                                <p>{{ final(rec.id)?.verification_description }}</p>
+                            </div>
+
+                            <div class="fd-block">
+                                <h4 class="fd-block-title">Posisi tindak lanjut</h4>
+                                <RecommendationTimeline :recommendation="rec" :history="history" />
+                            </div>
+
+                            <div class="fd-block">
+                                <h4 class="fd-block-title">Nilai</h4>
+                                <dl class="fd-values">
+                                    <div>
+                                        <dt>Nilai acuan</dt>
+                                        <dd>{{ money(rec.effective_baseline_amount) }}</dd>
+                                    </div>
+                                    <div>
+                                        <dt>{{ historical(rec.id) && !final(rec.id) ? 'Nilai tindak lanjut per cutoff' : 'Nilai diakui final' }}</dt>
+                                        <dd>
+                                            {{
+                                                final(rec.id)
+                                                    ? money(final(rec.id)?.recognized_amount)
+                                                    : historical(rec.id)
+                                                      ? (historical(rec.id)?.followup_amount ? money(historical(rec.id)?.followup_amount) : 'Nominal historis tidak tercatat')
+                                                      : 'Belum disetujui'
+                                            }}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt>Sisa nilai tindak lanjut</dt>
+                                        <dd>
+                                            {{
+                                                rec.kind === 'nonfinancial'
+                                                    ? 'Tidak berlaku'
+                                                    : final(rec.id)
+                                                      ? money(rec.remaining_amount)
+                                                      : historical(rec.id)
+                                                        ? (historicalStatus(rec.id) === 'SS' ? 'Selesai pada cutoff' : 'Menunggu nilai yang diakui')
+                                                        : 'Belum disetujui'
+                                            }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
+
+                            <div v-if="rec.sla" class="fd-block">
+                                <dl class="fd-facts">
+                                    <div>
+                                        <dt>Waktu pengerjaan PIC</dt>
+                                        <dd>{{ rec.sla.category }} · {{ rec.sla.days }} hari terpakai</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Status tenggat</dt>
+                                        <dd v-if="rec.sla.finished" class="fd-sla fd-sla--done">Selesai{{ rec.sla.finished_at ? ` · ${dateTime(rec.sla.finished_at)}` : '' }}</dd>
+                                        <dd v-else-if="rec.sla.historical" class="fd-sla fd-sla--bad">Lewat SLA sejak cutoff</dd>
+                                        <dd v-else-if="rec.sla.paused" class="fd-sla fd-sla--warn">SLA dijeda · {{ rec.sla.days_remaining > 0 ? `Sisa ${rec.sla.days_remaining} hari` : rec.sla.days_remaining === 0 ? 'Tenggat hari ini' : `Terlambat ${rec.sla.days_overdue} hari` }}</dd>
+                                        <dd v-else-if="rec.sla.days_overdue > 0" class="fd-sla fd-sla--bad">Terlambat {{ rec.sla.days_overdue }} hari</dd>
+                                        <dd v-else-if="rec.sla.days_remaining === 0" class="fd-sla fd-sla--warn">Tenggat hari ini</dd>
+                                        <dd v-else class="fd-sla">Sisa {{ rec.sla.days_remaining }} hari</dd>
+                                    </div>
+                                </dl>
+                                <p v-if="rec.sla?.is_legacy_snapshot" class="fd-muted">Kategori saat keputusan selesai tidak tercatat pada data historis ini.</p>
+                            </div>
+                        </div>
+                    </article>
+                    <p v-if="!finding.recommendations.length" class="fd-empty">Belum ada rekomendasi yang dapat ditampilkan.</p>
+                </div>
+
+                <p class="fd-footnote">Sisa dihitung dari keputusan final yang masih berlaku. Nilai pengajuan dan review tidak otomatis mengurangi sisa.</p>
+            </section>
+
+            <!-- 4b. Bukti, verifikasi, validasi: komponen terpisah (tidak diubah) -->
+            <RecommendationWorkflow
+                v-for="rec in ['evidence', 'assessment'].includes(active) ? finding.recommendations : []"
+                :key="rec.id"
+                :finding="finding"
+                :recommendation="rec"
+                :section="active"
+                :history="history"
+            />
+
+            <!-- 4c. Riwayat: data sumber impor, lalu catatan per jenis peristiwa -->
+            <section v-if="historicalImport && active === 'history'" class="fd-card fd-import" aria-labelledby="finding-import-title">
+                <h2 id="finding-import-title" class="fd-import-heading">
+                    <button type="button" class="fd-import-toggle" :aria-expanded="historicalExpanded" aria-controls="finding-import-content" @click="historicalExpanded = !historicalExpanded">
+                        Data impor historis
+                        <ChevronDown :size="18" aria-hidden="true" />
+                    </button>
+                </h2>
+                <div v-show="historicalExpanded" id="finding-import-content" class="fd-import-content">
+                    <p class="fd-muted">Status dan nilai di bawah berasal dari file sumber pada tanggal cutoff.</p>
+                    <dl class="fd-facts">
                         <div>
-                            <dt>Waktu pengerjaan PIC</dt>
-                            <dd>{{ rec.sla.category }} · {{ rec.sla.days }} hari terpakai</dd>
+                            <dt>ID laporan sumber</dt>
+                            <dd>{{ historicalImport.source_report_id }}</dd>
                         </div>
                         <div>
-                            <dt>Status tenggat</dt>
-                            <dd v-if="rec.sla.finished">Selesai{{ rec.sla.finished_at ? ` · ${dateTime(rec.sla.finished_at)}` : '' }}</dd>
-                            <dd v-else-if="rec.sla.historical">Lewat SLA sejak cutoff</dd>
-                            <dd v-else-if="rec.sla.paused">SLA dijeda · {{ rec.sla.days_remaining > 0 ? `Sisa ${rec.sla.days_remaining} hari` : rec.sla.days_remaining === 0 ? 'Tenggat hari ini' : `Terlambat ${rec.sla.days_overdue} hari` }}</dd>
-                            <dd v-else-if="rec.sla.days_overdue > 0">Terlambat {{ rec.sla.days_overdue }} hari</dd>
-                            <dd v-else-if="rec.sla.days_remaining === 0">Tenggat hari ini</dd>
-                            <dd v-else>Sisa {{ rec.sla.days_remaining }} hari</dd>
+                            <dt>ID temuan sumber</dt>
+                            <dd>{{ historicalImport.source_finding_id }}</dd>
                         </div>
                     </dl>
-                    <p v-if="rec.sla?.is_legacy_snapshot" class="sip-tuntas-muted">
-                        Kategori saat keputusan selesai tidak tercatat pada data historis ini.
-                    </p>
-                    <dl
-                        class="report-record-details report-recommendation-values"
-                    >
-                        <div>
-                            <dt>Nilai acuan</dt>
-                            <dd>
-                                {{ money(rec.effective_baseline_amount) }}
-                            </dd>
+                    <div v-for="{ id, index, snapshot } in importedRecommendations" :key="id" class="fd-import-record">
+                        <div class="fd-import-record-head">
+                            <h3>Saran {{ String(index + 1).padStart(2, '0') }}</h3>
+                            <StatusBadge :status="snapshot.source_status" />
                         </div>
-                        <div>
-                            <dt>{{ historical(rec.id) && !final(rec.id) ? 'Nilai tindak lanjut per cutoff' : 'Nilai diakui final' }}</dt>
-                            <dd>
-                                {{
-                                    final(rec.id)
-                                        ? money(
-                                              final(rec.id)?.recognized_amount,
-                                          )
-                                        : historical(rec.id)
-                                          ? (historical(rec.id)?.followup_amount ? money(historical(rec.id)?.followup_amount) : 'Nominal historis tidak tercatat')
-                                          : 'Belum disetujui'
-                                }}
-                            </dd>
+                        <dl class="fd-facts">
+                            <div>
+                                <dt>ID saran sumber</dt>
+                                <dd>{{ snapshot.source_recommendation_id }}</dd>
+                            </div>
+                            <div>
+                                <dt>Tanggal cutoff</dt>
+                                <dd><time :datetime="snapshot.cutoff_date">{{ snapshot.cutoff_date }}</time></dd>
+                            </div>
+                            <div v-if="snapshot.followup_amount != null">
+                                <dt>Nilai tindak lanjut saat cutoff</dt>
+                                <dd>{{ money(snapshot.followup_amount) }}</dd>
+                            </div>
+                        </dl>
+                        <p v-if="snapshot.source_note" class="fd-note">
+                            <strong>Catatan sumber</strong>
+                            <span>{{ snapshot.source_note }}</span>
+                        </p>
+                        <a v-if="snapshot.evidence_link" class="fd-link" :href="snapshot.evidence_link" target="_blank" rel="noopener noreferrer">
+                            Buka bukti dari file sumber
+                            <ExternalLink :size="14" aria-hidden="true" />
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <section v-if="active === 'history'" class="fd-card">
+                <header class="fd-card-head fd-card-head--stack">
+                    <h2>Riwayat temuan</h2>
+                    <p class="fd-muted">Versi terdahulu merupakan riwayat dan dapat berbeda dari penilaian yang berlaku.</p>
+                </header>
+                <div v-for="(events, kind) in history" :key="kind" class="fd-hist-group">
+                    <h3 class="fd-hist-title">{{ sectionNames[kind] ?? kind }}<span class="fd-tab-count">{{ events.length }}</span></h3>
+                    <p v-if="!events.length" class="fd-muted">Belum ada catatan.</p>
+                    <details v-for="(event, index) in events" :key="String(event.id ?? index)" class="fd-event">
+                        <summary>
+                            <span class="fd-event-dot" aria-hidden="true" />
+                            <span class="fd-event-text">
+                                Catatan {{ index + 1 }} ·
+                                {{ dateTime(event.created_at ?? event.submitted_at ?? event.finalized_at) }}
+                                {{ event.reason ? '· ' + event.reason : '' }}
+                            </span>
+                            <ChevronDown class="fd-event-chevron" :size="16" aria-hidden="true" />
+                        </summary>
+                        <pre class="fd-json">{{ JSON.stringify(event, null, 2) }}</pre>
+                    </details>
+                </div>
+            </section>
+
+            <WorkspaceDialog ref="assignmentDialog" title="Alihkan Inspektorat" compact>
+                <template #icon><ArrowRightLeft :size="20" aria-hidden="true" /></template>
+                <form class="finding-correction-form" :aria-busy="assignment.processing" @submit.prevent="submitAssignment">
+                    <p class="sip-tuntas-notice">Pengalihan inspektorat mengubah cakupan akses dan tidak otomatis membatalkan penilaian.</p>
+                    <div class="sip-tuntas-field"><span class="sip-tuntas-muted">Inspektorat saat ini</span><strong>{{ unit(finding.handling_unit_id) }}</strong></div>
+                    <fieldset :disabled="assignment.processing">
+                        <legend class="sr-only">Tujuan dan alasan pengalihan</legend>
+                        <div class="sip-tuntas-form-grid">
+                            <div class="sip-tuntas-field wide">
+                                <label for="handling-unit">Inspektorat baru</label>
+                                <FormSelect id="handling-unit" v-model="assignment.handling_unit_id" required>
+                                    <option v-for="u in units.filter((u) => u.classification === 'inspectorate')" :key="u.id" :value="u.id">
+                                        {{ u.name }}
+                                    </option>
+                                </FormSelect>
+                            </div>
+                            <div class="sip-tuntas-field wide">
+                                <label for="assignment-reason">Alasan pengalihan</label>
+                                <FormTextarea id="assignment-reason" v-model="assignment.reason" required maxlength="2000" />
+                            </div>
                         </div>
-                        <div>
-                            <dt>Sisa nilai tindak lanjut</dt>
-                            <dd>
-                                {{
-                                    rec.kind === 'nonfinancial'
-                                        ? 'Tidak berlaku'
-                                        : final(rec.id)
-                                          ? money(rec.remaining_amount)
-                                          : historical(rec.id)
-                                            ? (historicalStatus(rec.id) === 'SS' ? 'Selesai pada cutoff' : 'Menunggu nilai yang diakui')
-                                            : 'Belum disetujui'
-                                }}
-                            </dd>
-                        </div>
-                    </dl>
-                </article>
-                <p v-if="!finding.recommendations.length" class="report-empty">
-                    Belum ada rekomendasi yang dapat ditampilkan.
-                </p>
-            </div>
-            <p class="sip-tuntas-muted mt-4">
-                Sisa dihitung dari keputusan final yang masih berlaku. Nilai
-                pengajuan dan review tidak otomatis mengurangi sisa.
-            </p>
-        </section>
-        <RecommendationWorkflow
-            v-for="rec in ['evidence', 'assessment'].includes(active) ? finding.recommendations : []"
-            :key="rec.id"
-            :finding="finding"
-            :recommendation="rec"
-            :section="active"
-            :history="history"
-        />
-        <section v-if="active === 'history'" class="sip-tuntas-section">
-            <h2>Riwayat temuan</h2>
-            <p class="sip-tuntas-muted">
-                Versi terdahulu merupakan riwayat dan dapat berbeda dari
-                penilaian yang berlaku.
-            </p>
-            <div
-                v-for="(events, kind) in history"
-                :key="kind"
-                class="sip-tuntas-item"
-            >
-                <h3>{{ sectionNames[kind] ?? kind }}</h3>
-                <p v-if="!events.length" class="sip-tuntas-muted">
-                    Belum ada catatan.
-                </p>
-                <details
-                    v-for="(event, index) in events"
-                    :key="String(event.id ?? index)"
-                    class="sip-tuntas-item"
-                >
-                    <summary class="cursor-pointer py-2 text-sm">
-                        Catatan {{ index + 1 }} ·
-                        {{
-                            dateTime(
-                                event.created_at ??
-                                    event.submitted_at ??
-                                    event.finalized_at,
-                            )
-                        }}
-                        {{ event.reason ? '· ' + event.reason : '' }}
-                    </summary>
-                    <pre class="sip-tuntas-json">{{
-                        JSON.stringify(event, null, 2)
-                    }}</pre>
-                </details>
-            </div>
-        </section>
+                    </fieldset>
+                    <div v-if="Object.keys(assignment.errors).length" class="sip-tuntas-notice danger" role="alert">
+                        <p v-for="(message, key) in assignment.errors" :key="key">{{ message }}</p>
+                    </div>
+                    <footer class="finding-correction-actions">
+                        <button type="button" class="sip-tuntas-button secondary" :disabled="assignment.processing" @click="assignmentDialog?.close()">Batal</button>
+                        <button type="submit" class="sip-tuntas-button" :disabled="assignment.processing">{{ assignment.processing ? 'Mengalihkan…' : 'Alihkan inspektorat' }}</button>
+                    </footer>
+                </form>
+            </WorkspaceDialog>
+        </div>
     </ReportPage>
 </template>
 
 <style scoped>
-.finding-recommendation-actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 1rem;
+/* Lebar tersedia berubah-ubah (ada sidebar), jadi responsif mengikuti lebar kontainer. */
+.fd-stack { container: fd / inline-size; display: grid; gap: 1rem; min-width: 0; color: var(--foreground); }
+
+/* ---------- Dasar kartu ---------- */
+.fd-card { min-width: 0; padding: 1.25rem 1.375rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); box-shadow: var(--shadow-xs); }
+.fd-card-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.fd-card-head--stack { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.fd-card-head h2 { margin: 0; font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.015em; line-height: 1.35; }
+.fd-muted { margin: 0; color: var(--muted-foreground); font-size: 0.8125rem; line-height: 1.6; }
+.fd-empty { padding: 1.5rem; border: 1px dashed var(--border); border-radius: 0.875rem; color: var(--muted-foreground); font-size: 0.875rem; text-align: center; }
+
+.fd-banner {
+    margin: 0;
+    padding: 0.75rem 1rem 0.75rem 1.125rem;
+    border: 1px solid var(--warning-border);
+    border-left: 4px solid var(--warning);
+    border-radius: 0.75rem;
+    background: var(--warning-surface);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.6;
 }
-.finding-progress-value dd {
-    overflow-wrap: anywhere;
+.fd-banner strong { color: var(--warning-foreground); }
+
+/* ---------- Ringkasan ---------- */
+.fd-parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 0.875rem; }
+.fd-party { min-width: 0; padding: 0.875rem 1rem; }
+.fd-party + .fd-party { border-left: 1px solid var(--border-subtle); }
+.fd-party dt,
+.fd-kpi dt,
+.fd-values dt,
+.fd-facts dt,
+.fd-block-title,
+.fd-desc h3 { margin: 0; color: var(--muted-foreground); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.fd-party dd { margin: 0.25rem 0 0; font-size: 1rem; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+
+.fd-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 0.75rem 0 0; }
+.fd-kpi { min-width: 0; padding: 1rem 1.125rem; border: 1px solid var(--border-subtle); border-radius: 0.875rem; background: var(--surface-subtle); }
+.fd-kpi--primary { border-color: var(--border-accent); background: linear-gradient(160deg, var(--accent), var(--card)); }
+.fd-kpi dd { margin: 0.25rem 0 0; font-size: clamp(1.25rem, 3.4cqi, 1.75rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fd-kpi .fd-progress-label { font-size: clamp(1.125rem, 3cqi, 1.5rem); }
+.fd-progress-bar { display: block; height: 6px; margin-top: 0.625rem; overflow: hidden; border-radius: 99px; background: var(--muted); }
+.fd-progress-bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+.fd-kpi.is-done .fd-progress-bar i { background: var(--success); }
+.fd-kpi.is-done .fd-progress-label { color: var(--success-foreground); }
+.fd-kpi.is-partial .fd-progress-bar i { background: var(--warning); }
+.fd-kpi.is-partial .fd-progress-label { color: var(--warning-foreground); }
+.fd-progress-caption { display: block; margin-top: 0.375rem; color: var(--muted-foreground); font-size: 0.75rem; line-height: 1.5; }
+
+/* ---------- Tab ---------- */
+.fd-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.25rem; padding: 0.25rem; border: 1px solid var(--border-subtle); border-radius: 0.875rem; background: var(--muted); }
+.fd-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-radius: 0.625rem;
+    background: transparent;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
+.fd-tab:hover { color: var(--foreground); }
+.fd-tab[aria-pressed='true'] { background: var(--card); color: var(--link); box-shadow: var(--shadow-sm); }
+.fd-tab:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.fd-tab-count { display: inline-grid; place-items: center; min-width: 1.25rem; padding: 0 0.4rem; border-radius: 99px; background: var(--secondary); color: var(--secondary-foreground); font-size: 0.6875rem; font-weight: 700; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
+.fd-tab[aria-pressed='true'] .fd-tab-count { background: var(--accent); color: var(--accent-foreground); }
+
+/* ---------- Uraian & saran ---------- */
+.fd-desc { margin-bottom: 1rem; padding: 0.875rem 1rem; border-left: 3px solid var(--border); border-radius: 0.5rem 0.875rem 0.875rem 0.5rem; background: var(--surface-subtle); }
+.fd-desc-copy { margin: 0.375rem 0 0; font-size: 0.9375rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.fd-recs { display: grid; gap: 0.875rem; }
+.fd-rec { --rec-line: transparent; overflow: hidden; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); box-shadow: inset 4px 0 0 var(--rec-line); transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+.fd-rec[data-final='SS'] { --rec-line: var(--success); }
+.fd-rec:hover { border-color: var(--border-accent); }
+.fd-rec-head { display: flex; align-items: flex-start; gap: 0.875rem; padding: 1rem 1.125rem 0 1.375rem; }
+.fd-rec-num { display: grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 0.75rem; background: var(--accent); color: var(--accent-foreground); font-size: 0.8125rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fd-rec-title { flex: 1; min-width: 0; }
+.fd-rec-label { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.fd-rec-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem; margin-top: 0.375rem; }
+.fd-tag { padding: 0.125rem 0.65rem; border: 1px solid var(--border-accent); border-radius: 99px; background: var(--accent); color: var(--accent-foreground); font-size: 0.75rem; font-weight: 600; }
+.fd-rec-body { display: grid; gap: 1.25rem; padding: 0.875rem 1.125rem 1.25rem 1.375rem; }
+.fd-rec-content { margin: 0; font-size: 0.9375rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fd-rec-body :deep(.recommendation-timeline) { margin-block: 0; }
+
+.fd-block { min-width: 0; }
+.fd-block-title { display: flex; align-items: center; gap: 0.625rem; margin-bottom: 0.625rem; }
+.fd-block-title::after { content: ''; flex: 1; height: 1px; background: var(--border-subtle); }
+
+.fd-note { padding: 0.75rem 1rem; border-left: 3px solid var(--primary); border-radius: 0 0.625rem 0.625rem 0; background: var(--surface-selected); font-size: 0.875rem; line-height: 1.65; overflow-wrap: anywhere; }
+.fd-note strong { display: block; color: var(--link); font-size: 0.8125rem; }
+.fd-note p,
+.fd-note span { display: block; margin: 0.25rem 0 0; white-space: pre-wrap; }
+
+.fd-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 0.75rem; }
+.fd-values > div { min-width: 0; padding: 0.75rem 0.875rem; }
+.fd-values > div + div { border-left: 1px solid var(--border-subtle); }
+.fd-values dd { margin: 0.25rem 0 0; font-size: 0.9375rem; font-weight: 650; line-height: 1.5; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.fd-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.75rem 1.25rem; margin: 0; }
+.fd-facts dd { margin: 0.25rem 0 0; font-size: 0.875rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.fd-block .fd-muted { margin-top: 0.5rem; }
+.fd-sla::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.5rem; border-radius: 50%; background: var(--muted-foreground); }
+.fd-sla--done { color: var(--success-foreground); }
+.fd-sla--done::before { background: var(--success); }
+.fd-sla--warn { color: var(--warning-foreground); }
+.fd-sla--warn::before { background: var(--warning); }
+.fd-sla--bad { color: var(--destructive-foreground); }
+.fd-sla--bad::before { background: var(--destructive); }
+
+.fd-footnote { margin: 1rem 0 0; padding-left: 0.875rem; border-left: 3px solid var(--border); color: var(--muted-foreground); font-size: 0.8125rem; line-height: 1.6; }
+
+/* ---------- Riwayat ---------- */
+.fd-import { padding-block: 0.25rem; }
+.fd-import-heading { margin: 0; font-size: 1rem; font-weight: 700; }
+.fd-import-toggle { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 3rem; border: 0; border-radius: 0.75rem; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.fd-import-toggle:hover { color: var(--link); }
+.fd-import-toggle:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.fd-import-toggle svg { flex: none; color: var(--muted-foreground); }
+.fd-import-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) { .fd-import-toggle svg, .fd-event-chevron { transition: transform 0.18s ease-out; } }
+.fd-import-content { display: grid; gap: 0.875rem; padding-block: 0.75rem 1rem; border-top: 1px solid var(--border-subtle); }
+.fd-import-record { display: grid; gap: 0.625rem; padding: 0.875rem 1rem; border: 1px solid var(--border-subtle); border-radius: 0.75rem; background: var(--surface-subtle); }
+.fd-import-record-head { display: flex; align-items: center; gap: 0.5rem; }
+.fd-import-record-head h3 { margin: 0; font-size: 0.9375rem; font-weight: 700; }
+.fd-link { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.25rem; color: var(--link); font-size: 0.875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+.fd-hist-group { padding-top: 1rem; margin-top: 1rem; border-top: 1px solid var(--border-subtle); }
+.fd-hist-group:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+.fd-hist-title { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.625rem; font-size: 0.9375rem; font-weight: 700; }
+.fd-event { margin-top: 0.4rem; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 0.75rem; background: var(--card); }
+.fd-event > summary { display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem 0.875rem; font-size: 0.8125rem; line-height: 1.5; cursor: pointer; list-style: none; }
+.fd-event > summary::-webkit-details-marker { display: none; }
+.fd-event > summary:hover { background: var(--surface-subtle); }
+.fd-event > summary:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
+.fd-event-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--primary); }
+.fd-event-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fd-event-chevron { flex: none; color: var(--muted-foreground); }
+.fd-event[open] .fd-event-chevron { transform: rotate(180deg); }
+.fd-json { max-height: 18rem; margin: 0; padding: 0.875rem 1rem; overflow: auto; border-top: 1px solid var(--border-subtle); background: var(--muted); font-size: 0.75rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- Dialog pengalihan (tidak berubah) ---------- */
 .finding-correction-form { display: grid; gap: 1rem; }
 .finding-correction-form > fieldset { min-width: 0; }
 .finding-correction-form :deep(.sip-tuntas-form-grid) { gap: 0.875rem; }
@@ -501,317 +593,29 @@ const sectionNames: Record<string, string> = {
     background: transparent;
 }
 .finding-correction-form :deep(.sip-tuntas-heading) { margin-bottom: 0.75rem; }
-.finding-correction-actions {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    border-top: 1px solid var(--border);
-    padding-top: 0.875rem;
-}
+.finding-correction-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.875rem; }
 
-.finding-panel-heading {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: start;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
+/* ---------- Responsif (mengikuti lebar kontainer) ---------- */
+@container fd (max-width: 52rem) {
+    .fd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fd-kpis > :last-child { grid-column: 1 / -1; }
 }
-.finding-panel-heading h2 {
-    margin-bottom: 0;
+@container fd (max-width: 40rem) {
+    .fd-card { padding: 1rem; }
+    .fd-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fd-kpis { grid-template-columns: minmax(0, 1fr); }
+    .fd-values { grid-template-columns: minmax(0, 1fr); }
+    .fd-values > div + div { border-left: 0; border-top: 1px solid var(--border-subtle); }
+    .fd-rec-head { padding: 0.875rem 0.875rem 0 1rem; }
+    .fd-rec-body { padding: 0.75rem 0.875rem 1rem 1rem; }
 }
-.finding-status {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
+@container fd (max-width: 30rem) {
+    .fd-parties { grid-template-columns: minmax(0, 1fr); }
+    .fd-party + .fd-party { border-left: 0; border-top: 1px solid var(--border-subtle); }
+    .fd-rec-head { flex-wrap: wrap; }
+    .fd-rec-num { width: 2rem; height: 2rem; }
 }
-.finding-status > span {
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-}
-.finding-responsibility {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-    padding-block: 1rem;
-    border-top: 1px solid var(--border-subtle);
-}
-.finding-responsibility dt,
-.finding-reference-values dt {
-    margin-bottom: 0.375rem;
-    font-size: 0.75rem;
-    color: var(--muted-foreground);
-}
-.finding-responsibility dd {
-    font-size: 1rem;
-    font-weight: 550;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
-}
-.finding-reference-values {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    border: 1px solid var(--border-subtle);
-    border-radius: 0.625rem;
-    overflow: hidden;
-}
-.finding-reference-values > div {
-    min-width: 0;
-    padding: 1rem;
-}
-.finding-reference-values > div + div {
-    border-left: 1px solid var(--border-subtle);
-}
-.finding-reference-values dd {
-    font-size: clamp(1.25rem, 2vw, 1.75rem);
-    font-weight: 550;
-    line-height: 1.35;
-    letter-spacing: -0.035em;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-}
-.finding-current-baseline,
-.finding-progress-value {
-    background: var(--surface-selected);
-}
-.finding-progress-caption {
-    display: block;
-    margin-top: 0.375rem;
-    font-size: 0.75rem;
-    font-weight: 400;
-    line-height: 1.6;
-    letter-spacing: normal;
-    color: var(--muted-foreground);
-}
-.finding-decisions > .report-section-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-}
-.finding-stage dd {
-    display: flex;
-    align-items: baseline;
-    gap: 0.625rem;
-    font-size: 0.9375rem;
-    letter-spacing: normal;
-}
-.finding-stage-dot {
-    flex: 0 0 0.5rem;
-    height: 0.5rem;
-    background: var(--primary);
-    border-radius: 50%;
-}
-.finding-section-nav {
-    padding: 0.5rem;
-    border: 1px solid var(--border-subtle);
-    border-radius: 0.625rem;
-    background: var(--card);
-    gap: 0.375rem;
-}
-.finding-section-nav .report-tab {
-    flex: 1 1 auto;
-    text-align: center;
-}
-.finding-decisions .report-section-heading {
-    margin-bottom: 1rem;
-}
-.finding-decisions .report-section-heading h2 {
-    margin-bottom: 0;
-}
-.finding-decisions .report-finding-description {
-    padding: 0.75rem;
-    margin-bottom: 1rem;
-    border: 0;
-    border-radius: 0.5rem;
-    background: var(--background);
-}
-.finding-decisions .report-finding-description h3 {
-    font-size: 0.75rem;
-    font-weight: 550;
-    color: var(--muted-foreground);
-    margin-bottom: 0.375rem;
-}
-.finding-description-copy {
-    margin: 0;
-    font-size: 0.9375rem;
-    line-height: 1.75;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-.finding-decisions .report-recommendations {
-    display: grid;
-    gap: 0.75rem;
-}
-.finding-decisions .report-recommendation {
-    padding: 1rem;
-    border: 1px solid var(--border-subtle);
-    border-radius: 0.625rem;
-}
-.finding-decisions .report-recommendation h3.report-recommendation-label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem;
-    margin: 0;
-    font-size: var(--type-section-title);
-    line-height: 1.4;
-}
-.finding-decisions .report-record-heading {
-    align-items: center;
-    gap: 0.375rem 0.75rem;
-}
-.finding-decisions .sip-tuntas-badge {
-    max-width: 100%;
-    white-space: normal;
-}
-.finding-decisions .finding-recommendation-content {
-    font-size: var(--type-body);
-    line-height: 1.6;
-    margin: 0.625rem 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-.finding-decisions .report-recommendation-sla {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-top: 0.625rem;
-    border-top: 1px solid var(--border-subtle);
-    gap: 0.5rem 1rem;
-}
-.finding-decisions .report-recommendation-values {
-    padding: 0;
-    border: 1px solid var(--border-subtle);
-    border-radius: 0.5rem;
-    gap: 0;
-    overflow: hidden;
-}
-.finding-decisions .report-recommendation-values > div {
-    padding: 0.625rem 0.75rem;
-    min-width: 0;
-}
-.finding-decisions .report-recommendation-values > div + div {
-    border-left: 1px solid var(--border-subtle);
-}
-.finding-decisions .report-recommendation-values dt {
-    margin-bottom: 0.25rem;
-}
-.finding-decisions .report-recommendation-values dd {
-    font-size: var(--type-body);
-    font-weight: 600;
-    line-height: 1.5;
-    letter-spacing: -0.025em;
-}
-.finding-decisions .report-decision-note {
-    padding: 0.75rem 0;
-    color: var(--foreground);
-}
-.sip-tuntas-section.finding-import {
-    padding-block: 0.375rem;
-}
-.finding-import .finding-import-heading {
-    margin: 0;
-}
-.finding-import-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    width: 100%;
-    min-height: 2.75rem;
-    border-radius: var(--layout-control-radius);
-    text-align: start;
-    cursor: pointer;
-}
-.finding-import-toggle:hover {
-    color: var(--link);
-}
-.finding-import-toggle:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-}
-.finding-import-toggle svg {
-    flex: none;
-    color: var(--muted-foreground);
-}
-.finding-import-toggle[aria-expanded='true'] svg {
-    transform: rotate(180deg);
-}
-@media (prefers-reduced-motion: no-preference) {
-    .finding-import-toggle svg {
-        transition: transform 180ms ease-out;
-    }
-}
-.finding-import-content {
-    padding-block: 0.625rem 0.75rem;
-    border-top: 1px solid var(--border-subtle);
-}
-.finding-import-record {
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--border-subtle);
-}
-.finding-import-record .report-record-heading {
-    align-items: center;
-    gap: 0.5rem;
-}
-.finding-import-record h3 {
-    margin: 0;
-    font-size: var(--type-section-title);
-}
-.finding-import-data {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-    gap: 0.5rem 1rem;
-    margin-top: 0.625rem;
-}
-.finding-import-note {
-    margin-top: 0.625rem;
-    overflow-wrap: anywhere;
-}
-.finding-import-note span {
-    display: block;
-    white-space: pre-wrap;
-}
-.finding-import-evidence {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    min-height: var(--layout-control-height);
-    text-decoration: underline;
-}
-@media (max-width: 60rem) {
-    .finding-reference-values {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .finding-reference-values .finding-stage {
-        grid-column: 1 / -1;
-        border-left: 0;
-        border-top: 1px solid var(--border-subtle);
-    }
-}
-@media (max-width: 42rem) {
-    .finding-responsibility,
-    .finding-reference-values {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    .finding-reference-values > div + div {
-        border-left: 0;
-        border-top: 1px solid var(--border-subtle);
-    }
-    .finding-section-nav .report-tab {
-        flex: 1 1 40%;
-        font-size: 0.75rem;
-    }
-    .finding-decisions .report-recommendation {
-        padding: 0.875rem;
-    }
-    .finding-decisions .report-recommendation-values > div {
-        display: block;
-        padding: 0.625rem 0.75rem;
-    }
-    .finding-decisions .report-recommendation-values > div + div {
-        border-left: 0;
-        border-top: 1px solid var(--border-subtle);
-    }
+@media (prefers-reduced-motion: reduce) {
+    .fd-stack *, .fd-stack *::before { transition: none !important; }
 }
 </style>
