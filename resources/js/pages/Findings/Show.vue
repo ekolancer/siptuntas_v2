@@ -5,7 +5,7 @@ import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowRightLeft, ChevronDown, ClipboardPen, ExternalLink } from '@lucide/vue';
+import { ArrowRightLeft, ChevronDown, ClipboardPen, ExternalLink, ListPlus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
 import RecommendationTimeline from '@/components/sip-tuntas/RecommendationTimeline.vue';
@@ -63,11 +63,6 @@ function historicalStatus(id: number) {
 }
 function finalStatus(id: number) {
     return final(id)?.final_status ?? historicalStatus(id);
-}
-function finalStatusLabel(id: number) {
-    return final(id)?.final_status ?? (historicalStatus(id) === 'SS'
-        ? 'Selesai pada cutoff'
-        : historicalStatus(id) ?? 'Belum disetujui');
 }
 function submitAssignment() {
     assignment.lock_version = props.finding.lock_version;
@@ -216,11 +211,6 @@ const sectionNames: Record<string, string> = {
                         Identitas dan tanggung jawab
                     </h2>
                 </div>
-                <div class="finding-status">
-                    <span>Progres saran</span>
-                    <strong>{{ findingProgress.label }}</strong>
-                    <span>{{ findingProgress.completed }} dari {{ findingProgress.total }} saran SS</span>
-                </div>
             </div>
             <dl class="finding-responsibility">
                 <div>
@@ -240,6 +230,10 @@ const sectionNames: Record<string, string> = {
                 <div class="finding-current-baseline">
                     <dt>Nilai acuan berlaku</dt>
                     <dd>{{ money(finding.effective_baseline_amount) }}</dd>
+                </div>
+                <div class="finding-progress-value">
+                    <dt>Progres saran</dt>
+                    <dd>{{ findingProgress.label }}<small class="finding-progress-caption">{{ findingProgress.completed }} dari {{ findingProgress.total }} saran SS</small></dd>
                 </div>
             </dl>
         </section>
@@ -324,8 +318,11 @@ const sectionNames: Record<string, string> = {
                         Saran dan keputusan aktif
                     </h2>
                 </div>
-                <Link v-if="can('findings.correct') && finding.report.lifecycle_status === 'open' && finding.recommendations.length < 200" :href="`/temuan/${finding.public_id}/saran/tambah`" class="sip-tuntas-button secondary">Tambah saran</Link>
-                <span class="report-count">{{ finding.recommendations.length }} saran</span>
+                <ActionTooltip v-if="can('findings.correct') && finding.report.lifecycle_status === 'open' && finding.recommendations.length < 200" label="Tambah saran">
+                    <Link :href="`/temuan/${finding.public_id}/saran/tambah`" class="sip-tuntas-button report-action-icon" aria-label="Tambah saran">
+                        <ListPlus :size="18" aria-hidden="true" />
+                    </Link>
+                </ActionTooltip>
             </div>
             <div
                 v-if="finding.description"
@@ -342,7 +339,9 @@ const sectionNames: Record<string, string> = {
                     :key="rec.id"
                     class="report-recommendation"
                 >
-                    <Link v-if="can('findings.correct') && finding.report.lifecycle_status === 'open'" :href="`/temuan/${finding.public_id}/saran/${rec.id}/correct`" class="sip-tuntas-button secondary">Koreksi saran {{ index + 1 }}</Link>
+                    <div class="finding-recommendation-actions">
+                        <Link v-if="can('findings.correct') && finding.report.lifecycle_status === 'open'" :href="`/temuan/${finding.public_id}/saran/${rec.id}/correct`" class="sip-tuntas-button secondary">Koreksi saran {{ index + 1 }}</Link>
+                    </div>
                     <RecommendationTimeline :recommendation="rec" :history="history" />
                     <div class="report-record-heading">
                         <h3 class="report-recommendation-label">
@@ -357,12 +356,6 @@ const sectionNames: Record<string, string> = {
                                 }}</span
                             >
                         </h3>
-                        <StatusBadge
-                            :status="finalStatus(rec.id) ?? 'pending'"
-                            :label="
-                                finalStatusLabel(rec.id)
-                            "
-                        />
                     </div>
                     <p class="finding-recommendation-content">
                         {{ rec.content }}
@@ -488,6 +481,14 @@ const sectionNames: Record<string, string> = {
 </template>
 
 <style scoped>
+.finding-recommendation-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 1rem;
+}
+.finding-progress-value dd {
+    overflow-wrap: anywhere;
+}
 .finding-correction-form { display: grid; gap: 1rem; }
 .finding-correction-form > fieldset { min-width: 0; }
 .finding-correction-form :deep(.sip-tuntas-form-grid) { gap: 0.875rem; }
@@ -570,8 +571,24 @@ const sectionNames: Record<string, string> = {
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
-.finding-current-baseline {
+.finding-current-baseline,
+.finding-progress-value {
     background: var(--surface-selected);
+}
+.finding-progress-caption {
+    display: block;
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.6;
+    letter-spacing: normal;
+    color: var(--muted-foreground);
+}
+.finding-decisions > .report-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
 }
 .finding-stage dd {
     display: flex;

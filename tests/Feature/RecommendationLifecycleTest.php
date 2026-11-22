@@ -108,5 +108,11 @@ class RecommendationLifecycleTest extends TestCase
             $this->assertSame($approved, $first->fresh()->current_finalization_id);
             $this->assertDatabaseCount('evidence_submissions', 3);
         }
+        $this->actingAs($actor)->post('/temuan/'.$finding->public_id.'/saran', $version() + [
+            'content' => 'Additional action', 'kind' => 'nonfinancial', 'amount' => null,
+        ])->assertRedirect('/temuan/'.$finding->public_id)->assertSessionHasNoErrors();
+        $added = $finding->recommendations()->where('content', 'Additional action')->firstOrFail();
+        $this->assertDatabaseHas('recommendation_versions', ['recommendation_id' => $added->id, 'reason' => 'Penambahan saran']);
+        $this->assertSame($approved, $first->fresh()->current_finalization_id);
     }
 }

@@ -42,6 +42,8 @@ const props = defineProps<{
         recognized: string;
         remaining: string;
         unfinalized: number;
+        needs_followup: number;
+        total_findings: number;
     } | null;
     report: {
         public_id: string;
@@ -324,10 +326,10 @@ function submitAction() {
                     </dd>
                 </div>
                 <div>
-                    <dt>Temuan belum final</dt>
+                    <dt>Temuan Perlu Tindak Lanjut</dt>
                     <dd>
-                        {{ financialSummary.unfinalized
-                        }}<small>Memerlukan keputusan final</small>
+                        {{ financialSummary.needs_followup
+                        }}<small>{{ financialSummary.needs_followup }} dari {{ financialSummary.total_findings }} total temuan dalam cakupan tugas</small>
                     </dd>
                 </div>
             </dl>

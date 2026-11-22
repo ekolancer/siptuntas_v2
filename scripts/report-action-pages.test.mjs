@@ -14,6 +14,13 @@ test('add and correction actions navigate to pages, not dialogs', () => {
     for (const source of [index, report, finding]) assert.doesNotMatch(source, /(?:createDialog|correctionDialog|findingDialog)/);
     assert.doesNotMatch(finding, /<FindingTimeline/);
 });
+test('portalled custom dropdown keeps globally reachable namespaced styles', () => {
+    const dropdown = read('resources/js/components/sip-tuntas/FindingSelect.vue');
+    assert.match(dropdown, /<SelectPortal>/);
+    assert.match(dropdown, /<style>/);
+    assert.doesNotMatch(dropdown, /<style scoped>|:deep\(/);
+    assert.match(dropdown, /\.finding-select-content\s*\{[^}]*background: var\(--popover\)/);
+});
 test('hierarchical form bounds and reason/version inputs stay present', () => {
     const report = read('resources/js/pages/Reports/Form.vue');
     const finding = read('resources/js/pages/Findings/Form.vue');
@@ -22,6 +29,6 @@ test('hierarchical form bounds and reason/version inputs stay present', () => {
     assert.match(report, /form.findings.length >= 200/);
     assert.match(report, /Hapus temuan dan sarannya/);
     assert.match(finding, /recommendation_version: props.recommendation\?\.content_version/);
-    assert.match(finding, /v-model="form.reason" required maxlength="2000"/);
+    assert.match(finding, /<textarea\b[^>]*v-model="form.reason"[^>]*\brequired\b[^>]*maxlength="2000"/);
     assert.match(finding, /affected_recommendation_ids/);
 });

@@ -72,14 +72,18 @@ class FindingController extends Controller
         return $this->correctionPage($request, $finding, 'recommendation-correct', $recommendation);
     }
 
-    private function recommendationData(Request $request): array
+    private function recommendationData(Request $request, bool $creating = false): array
     {
+        if ($creating) {
+            $request->merge(['reason' => 'Penambahan saran']);
+        }
+
         return $request->validate(['lock_version' => ['required', 'integer', 'min:0'], 'content_version' => ['required', 'integer', 'min:1'], 'recommendation_version' => ['nullable', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:2000'], 'content' => ['required', 'string', 'max:20000'], 'kind' => ['required', Rule::in(['financial', 'nonfinancial'])], 'amount' => ['nullable', 'string', 'max:32']]);
     }
 
     public function storeRecommendation(Request $request, Finding $finding): RedirectResponse
     {
-        $this->workflow->correctRecommendation($request->user(), $finding, null, $this->recommendationData($request));
+        $this->workflow->correctRecommendation($request->user(), $finding, null, $this->recommendationData($request, true));
 
         return to_route('findings.show', $finding)->with('success', 'Saran berhasil ditambahkan.');
     }

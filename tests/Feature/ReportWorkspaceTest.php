@@ -7,6 +7,7 @@ use App\Services\FindingWorkflow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -33,6 +34,23 @@ class ReportWorkspaceTest extends TestCase
         }
         DB::table('user_access_assignments')->insert(['user_id' => $this->actor->id, 'role_id' => $role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Workspace test']);
         $this->actingAs($this->actor);
+    }
+
+    public function test_financial_summary_counts_bss_findings_once_including_nonfinancial_findings(): void
+    {
+        $role = DB::table('roles')->where('code', 'workspace')->value('id');
+        $permission = DB::table('permissions')->insertGetId(['code' => 'finalizations.view', 'module' => 'finalizations', 'description' => 'View finalizations', 'resource_kind' => 'finding']);
+        DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
+        $finding = ['title' => 'Temuan', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
+            'recommendations' => [['content' => 'Saran', 'kind' => 'nonfinancial']]];
+        $report = app(FindingWorkflow::class)->createReport($this->actor, [
+            'source' => 'APIP', 'report_date' => '2026-11-22', 'title' => 'Follow-up counts', 'findings' => [$finding, $finding, $finding],
+        ]);
+        $ids = $report->findings()->pluck('id');
+        DB::table('findings')->where('id', $ids[0])->update(['business_status' => 'BSS']);
+        DB::table('findings')->where('id', $ids[1])->update(['business_status' => 'SS']);
+        $this->get('/laporan/'.$report->public_id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('financialSummary.needs_followup', 1)->where('financialSummary.total_findings', 3));
     }
 
     public function test_finding_history_shows_the_account_name_and_handles_a_missing_actor(): void
@@ -105,7 +123,7 @@ class ReportWorkspaceTest extends TestCase
         $response->assertAccepted();
         $id = $response->json('id');
         $publicId = $response->json('public_id');
-        $this->assertTrue(\Illuminate\Support\Str::isUuid($publicId));
+        $this->assertTrue(Str::isUuid($publicId));
         $this->assertDatabaseHas('export_jobs', ['id' => $id, 'requested_by' => $this->actor->id, 'status' => 'pending']);
         $this->getJson('/ekspor/'.$id)->assertOk()->assertExactJson(['id' => $id, 'status' => 'pending']);
         DB::table('export_jobs')->where('id', $id)->update(['status' => 'completed']);

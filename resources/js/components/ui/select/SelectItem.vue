@@ -37,7 +37,7 @@ const forwardedProps = useForwardProps(delegatedProps)
       </SelectItemIndicator>
     </span>
 
-    <SelectItemText>
+    <SelectItemText class="min-w-0 whitespace-normal break-words">
       <slot />
     </SelectItemText>
   </SelectItem>
