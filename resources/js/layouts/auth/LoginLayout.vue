@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
 import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
 import { Toaster } from '@/components/ui/sonner';
 import '../../../css/auth-login.css';
@@ -34,7 +33,7 @@ defineProps<{
                 </Link>
 
                 <div class="login-identity-content">
-                    <h2>Pengawasan bergerak dalam satu alur.</h2>
+                    <h2>Pengawasan bergerak <span class="login-identity-emphasis">dalam satu alur.</span></h2>
                     <p class="login-identity-description">
                         Ruang kerja untuk mengelola laporan, temuan, bukti, dan
                         tindak lanjut sesuai cakupan akses Anda.
