@@ -41,6 +41,22 @@ class ReportController extends Controller
         ];
     }
 
+    public function create(Request $request): Response
+    {
+        $this->access->authorize($request->user(), 'reports.create');
+        $this->access->authorize($request->user(), 'findings.create');
+
+        return Inertia::render('Reports/Form', ['report' => null, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+    }
+
+    public function edit(Request $request, AuditReport $report): Response
+    {
+        $this->access->authorize($request->user(), 'reports.correct');
+        abort_unless($this->access->coversReport($request->user(), $report->id) && $report->lifecycle_status === 'open', 403);
+
+        return Inertia::render('Reports/Form', ['report' => $report, 'units' => []]);
+    }
+
     public function index(Request $request): Response
     {
         $this->access->authorize($request->user(), 'reports.view');
@@ -110,7 +126,7 @@ class ReportController extends Controller
             'source' => ['required', Rule::in(['APIP', 'BPK', 'BPKP'])], 'report_date' => ['required', 'date_format:Y-m-d'],
             'title' => ['required', 'string', 'max:255'], 'report_number' => ['nullable', 'string', 'max:255'], 'issuer' => ['nullable', 'string', 'max:255'],
             'audit_year' => ['nullable', 'integer', 'between:1900,2200'], 'report_link' => ['nullable', 'url:http,https', 'max:2048'],
-            'assignment_link' => ['nullable', 'url:http,https', 'max:2048'], 'findings' => ['required', 'array', 'min:1', 'max:100'],
+            'assignment_link' => ['nullable', 'url:http,https', 'max:2048'], 'findings' => ['required', 'array', 'min:1', 'max:200'],
             ...self::findingRules('findings.*.'),
         ]);
         try {
@@ -259,6 +275,6 @@ class ReportController extends Controller
             throw $e;
         }
 
-        return back()->with('success', 'Koreksi laporan dicatat; penilaian temuan perlu diulang.');
+        return to_route('reports.show', $report)->with('success', 'Koreksi identitas laporan dicatat. Penilaian saran tetap dipertahankan.');
     }
 }

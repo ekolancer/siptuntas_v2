@@ -18,7 +18,7 @@ class RecommendationLifecycleTest extends TestCase
     {
         $actor = User::factory()->create(['is_active' => true]);
         $role = DB::table('roles')->insertGetId(['code' => 'rec-test', 'name' => 'Test', 'is_active' => true, 'lock_version' => 0]);
-        foreach (['reports.create', 'reports.view', 'findings.view', 'evidence.view', 'reviews.view', 'finalizations.view', 'findings.create', 'findings.correct', 'evidence.submit', 'evidence.review', 'findings.finalize'] as $code) {
+        foreach (['reports.correct', 'reports.create', 'reports.view', 'findings.view', 'evidence.view', 'reviews.view', 'finalizations.view', 'findings.create', 'findings.correct', 'evidence.submit', 'evidence.review', 'findings.finalize'] as $code) {
             $permission = DB::table('permissions')->insertGetId(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'finding']);
             DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
         }
@@ -47,6 +47,10 @@ class RecommendationLifecycleTest extends TestCase
             }
         }
         $this->assertTrue($workflow->isComplete($finding->fresh()));
+        $this->actingAs($actor);
+        foreach (['/laporan/tambah', '/laporan/'.$report->public_id.'/correct', '/laporan/'.$report->public_id.'/temuan/tambah', '/temuan/'.$finding->public_id.'/correct', '/temuan/'.$finding->public_id.'/saran/tambah', '/temuan/'.$finding->public_id.'/saran/'.$second->id.'/correct'] as $url) {
+            $this->get($url)->assertOk();
+        }
         $approved = $first->fresh()->current_finalization_id;
         $data['recommendations'] = [['id' => $second->id, 'content' => 'Second', 'kind' => 'financial', 'amount' => '100'], ['id' => $first->id, 'content' => 'First', 'kind' => 'nonfinancial']];
         $workflow->correct($actor, $finding, $version() + $data + ['reason' => 'Reorder only']);
@@ -55,11 +59,27 @@ class RecommendationLifecycleTest extends TestCase
         $this->assertSame(1, $second->fresh()->content_version);
         $this->assertTrue($workflow->isComplete($finding->fresh()));
         $data['recommendations'][0]['content'] = 'Changed second';
-        $workflow->correct($actor, $finding, $version() + $data + ['reason' => 'Change second']);
+        $endpoint = '/temuan/'.$finding->public_id.'/saran/'.$second->id.'/correct';
+        $payload = $version() + ['recommendation_version' => 1, 'reason' => 'Change second', 'content' => 'Changed second', 'kind' => 'financial', 'amount' => '100'];
+        $this->post($endpoint, array_replace($payload, ['reason' => '']))->assertSessionHasErrors('reason');
+        $this->post($endpoint, array_replace($payload, ['lock_version' => 999]))->assertSessionHasErrors('lock_version');
+        $this->post($endpoint, array_replace($payload, ['recommendation_version' => 999]))->assertSessionHasErrors('recommendation_version');
+        $this->post($endpoint, $payload)->assertRedirect(route('findings.show', $finding));
+        $this->assertDatabaseHas('recommendation_versions', ['recommendation_id' => $second->id, 'version' => 2, 'reason' => 'Change second']);
+        $this->assertDatabaseHas('assessment_invalidations', ['recommendation_id' => $second->id, 'cause_type' => 'recommendation.corrected']);
         $this->assertSame($approved, $first->fresh()->current_finalization_id);
         $this->assertNull($second->fresh()->current_submission_id);
         $this->assertSame(2, $second->fresh()->content_version);
         $this->assertFalse($workflow->isComplete($finding->fresh()));
+        $report->update(['lifecycle_status' => 'closed']);
+        $this->get('/temuan/'.$finding->public_id.'/saran/'.$second->id.'/correct')->assertForbidden();
+        $this->post($endpoint, array_replace($payload, $version(), ['recommendation_version' => 2]))->assertSessionHasErrors('workflow');
+        $report->update(['lifecycle_status' => 'open']);
+        $other = User::factory()->create(['is_active' => true]);
+        $this->actingAs($other)->get('/temuan/'.$finding->public_id.'/saran/'.$second->id.'/correct')->assertForbidden();
+        $this->actingAs($other)->post($endpoint, array_replace($payload, $version(), ['recommendation_version' => 2]))->assertForbidden();
+        $this->actingAs($actor);
+        $this->assertSame($approved, $first->fresh()->current_finalization_id);
         $submit($second->fresh());
         $second->refresh();
         $workflow->review($actor, $finding, $version() + ['submission_id' => $second->current_submission_id, 'items' => [['recommendation_id' => $second->id, 'recommended_status' => 'BSS', 'reviewed_amount' => '50', 'review_description' => 'Partial', 'improvement_guidance' => 'Finish remaining action']]]);

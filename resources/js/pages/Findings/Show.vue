@@ -4,12 +4,11 @@ import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
 import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
-import { useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowRightLeft, ChevronDown, ClipboardPen, ExternalLink } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
-import FindingTimeline from '@/components/sip-tuntas/FindingTimeline.vue';
-import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
+import RecommendationTimeline from '@/components/sip-tuntas/RecommendationTimeline.vue';
 import RecommendationWorkflow from '@/components/sip-tuntas/RecommendationWorkflow.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
 import type {
@@ -36,26 +35,8 @@ const props = defineProps<{
 }>();
 const { can } = useAccess();
 const active = ref('overview');
-const correctionDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const assignmentDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const historicalExpanded = ref(false);
-const correction = useForm<
-    FindingInput & { lock_version: number; reason: string; affected_recommendation_ids: number[] }
->({
-    lock_version: props.finding.lock_version,
-    reason: '',
-    affected_recommendation_ids: [],
-    title: props.finding.title,
-    description: props.finding.description ?? '',
-    audited_unit_id: props.finding.audited_unit_id,
-    handling_unit_id: props.finding.handling_unit_id,
-    recommendations: props.finding.recommendations.map((r) => ({
-        id: r.id,
-        content: r.content,
-        kind: r.kind,
-        amount: r.effective_baseline_amount,
-    })),
-});
 const assignment = useForm({
     lock_version: props.finding.lock_version,
     handling_unit_id: props.finding.handling_unit_id,
@@ -99,17 +80,6 @@ function submitAssignment() {
         },
     });
 }
-function submitCorrection() {
-    correction.lock_version = props.finding.lock_version;
-    correction.post('/temuan/' + props.finding.public_id + '/correct', {
-        preserveScroll: true,
-        onSuccess: () => {
-            correctionDialog.value?.close();
-            correction.reason = '';
-            correction.clearErrors();
-        },
-    });
-}
 const findingProgress = computed(() => {
     const completed = props.finding.recommendations.filter((r) => finalStatus(r.id) === 'SS').length;
     return {
@@ -145,7 +115,7 @@ const sectionNames: Record<string, string> = {
         :back-href="'/laporan/' + finding.report.public_id"
         back-label="Kembali ke laporan"
         :description="finding.report.title === finding.title ? undefined : `Laporan: ${finding.report.title}`"
-        :errors="{ ...correction.errors, ...assignment.errors }"
+        :errors="assignment.errors"
         ><template #actions>
             <PermanentDeleteButton
                 v-if="can('findings.delete')"
@@ -164,8 +134,7 @@ const sectionNames: Record<string, string> = {
                 class="sip-tuntas-button secondary report-action-icon"
                 aria-label="Koreksi temuan"
 
-                aria-haspopup="dialog"
-                @click="correctionDialog?.showModal()"
+                @click="router.get(`/temuan/${finding.public_id}/correct`)"
             >
                 <ClipboardPen :size="18" aria-hidden="true" /></button
             ></ActionTooltip><ActionTooltip label="Alihkan inspektorat" v-if="
@@ -182,8 +151,7 @@ const sectionNames: Record<string, string> = {
                 <ArrowRightLeft :size="18" aria-hidden="true" />
             </button></ActionTooltip></template
         >
-        <FindingTimeline :finding="finding" :history="history" :historically-complete="historicallyComplete" />
-        <section v-if="historicalImport" class="sip-tuntas-section finding-import" aria-labelledby="finding-import-title">
+        <section v-if="historicalImport && active === 'history'" class="sip-tuntas-section finding-import" aria-labelledby="finding-import-title">
             <h2 id="finding-import-title" class="finding-import-heading">
                 <button
                     type="button"
@@ -273,25 +241,6 @@ const sectionNames: Record<string, string> = {
                     <dt>Nilai acuan berlaku</dt>
                     <dd>{{ money(finding.effective_baseline_amount) }}</dd>
                 </div>
-                <div class="finding-stage">
-                    <dt>Keberlakuan penilaian</dt>
-                    <dd>
-                        <span
-                            class="finding-stage-dot"
-                            aria-hidden="true"
-                        ></span
-                        >{{
-                            historicallyComplete ? 'Selesai berdasarkan data historis' : stageNames[finding.workflow_stage ?? ''] ??
-                            (finalization
-                                ? 'Selesai'
-                                : review
-                                  ? 'Menunggu validasi Admin'
-                                  : submission
-                                    ? 'Menunggu Verifikator'
-                                    : 'Menunggu bukti PIC')
-                        }}
-                    </dd>
-                </div>
             </dl>
         </section>
         <p
@@ -301,63 +250,7 @@ const sectionNames: Record<string, string> = {
             Laporan ditutup. Pengiriman bukti, review, finalisasi, dan koreksi
             terkunci sampai laporan dibuka kembali oleh petugas berwenang.
         </p>
-        <section
-            v-if="
-                ['verifier_revision', 'pic_revision'].includes(
-                    finding.workflow_stage ?? '',
-                ) && history.returns?.length
-            "
-            class="sip-tuntas-notice"
-        >
-            <h2>
-                {{
-                    finding.workflow_stage === 'pic_revision'
-                        ? 'Perbaikan bukti oleh PIC'
-                        : 'Perbaikan penilaian oleh Verifikator'
-                }}
-            </h2>
-            <p class="mt-2 whitespace-pre-wrap">
-                {{ history.returns[0].reason }}
-            </p>
-            <p class="sip-tuntas-muted mt-2">
-                Lihat rincian rekomendasi terdampak pada riwayat pengembalian
-                dan arahan Verifikator pada bagian penilaian.
-            </p>
-        </section>
 
-        <WorkspaceDialog ref="correctionDialog" title="Koreksi Temuan" id-prefix="finding-correction">
-            <template #icon><ClipboardPen :size="20" aria-hidden="true" /></template>
-            <form class="finding-correction-form" :aria-busy="correction.processing" @submit.prevent="submitCorrection">
-                <p class="sip-tuntas-notice">
-                    Koreksi membatalkan penilaian aktif temuan ini. Nilai awal dan
-                    keputusan terdahulu tetap menjadi riwayat.
-                </p>
-                <fieldset :disabled="correction.processing">
-                    <legend class="sr-only">Data temuan dan alasan koreksi</legend>
-                    <FindingFields v-model="correction" :units="units" audited-unit-level="eselon2" prefix="correction-" />
-                <fieldset class="sip-tuntas-item">
-                    <legend>Saran terdampak perubahan substansi bersama temuan</legend>
-                    <p class="sip-tuntas-muted">Wajib dipilih bila judul, uraian, atau unit temuan berubah. Perubahan isi saran membuka ulang saran tersebut secara otomatis.</p>
-                    <label v-for="rec in finding.recommendations" :key="rec.id" class="sip-tuntas-check">
-                        <input v-model="correction.affected_recommendation_ids" type="checkbox" :value="rec.id" />
-                        {{ rec.content }}
-                    </label>
-                </fieldset>
-                    <div class="sip-tuntas-field mt-4">
-                        <label for="correction-reason">Alasan koreksi</label>
-                        <FormTextarea id="correction-reason" v-model="correction.reason" required maxlength="2000" />
-                    </div>
-                </fieldset>
-                <div v-if="Object.keys(correction.errors).length" class="sip-tuntas-notice danger" role="alert">
-                    <strong>Koreksi belum dapat disimpan</strong>
-                    <ul><li v-for="(message, key) in correction.errors" :key="key">{{ message }}</li></ul>
-                </div>
-                <footer class="finding-correction-actions">
-                    <button type="button" class="sip-tuntas-button secondary" :disabled="correction.processing" @click="correctionDialog?.close()">Batal</button>
-                    <button type="submit" class="sip-tuntas-button" :disabled="correction.processing">{{ correction.processing ? 'Menyimpan koreksi…' : 'Konfirmasi koreksi' }}</button>
-                </footer>
-            </form>
-        </WorkspaceDialog>
         <WorkspaceDialog ref="assignmentDialog" title="Alihkan Inspektorat" compact>
             <template #icon><ArrowRightLeft :size="20" aria-hidden="true" /></template>
             <form class="finding-correction-form" :aria-busy="assignment.processing" @submit.prevent="submitAssignment">
@@ -431,9 +324,8 @@ const sectionNames: Record<string, string> = {
                         Saran dan keputusan aktif
                     </h2>
                 </div>
-                <span class="report-count"
-                    >{{ finding.recommendations.length }} rekomendasi</span
-                >
+                <Link v-if="can('findings.correct') && finding.report.lifecycle_status === 'open' && finding.recommendations.length < 200" :href="`/temuan/${finding.public_id}/saran/tambah`" class="sip-tuntas-button secondary">Tambah saran</Link>
+                <span class="report-count">{{ finding.recommendations.length }} saran</span>
             </div>
             <div
                 v-if="finding.description"
@@ -450,6 +342,8 @@ const sectionNames: Record<string, string> = {
                     :key="rec.id"
                     class="report-recommendation"
                 >
+                    <Link v-if="can('findings.correct') && finding.report.lifecycle_status === 'open'" :href="`/temuan/${finding.public_id}/saran/${rec.id}/correct`" class="sip-tuntas-button secondary">Koreksi saran {{ index + 1 }}</Link>
+                    <RecommendationTimeline :recommendation="rec" :history="history" />
                     <div class="report-record-heading">
                         <h3 class="report-recommendation-label">
                             Saran
@@ -551,6 +445,7 @@ const sectionNames: Record<string, string> = {
             :finding="finding"
             :recommendation="rec"
             :section="active"
+            :history="history"
         />
         <section v-if="active === 'history'" class="sip-tuntas-section">
             <h2>Riwayat temuan</h2>

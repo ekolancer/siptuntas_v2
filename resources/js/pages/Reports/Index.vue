@@ -2,12 +2,10 @@
 import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
-import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
 import Pagination from '@/components/sip-tuntas/Pagination.vue';
-import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
 import HistoricalFindingImport from '@/components/sip-tuntas/HistoricalFindingImport.vue';
 import { ArrowDown, ArrowUp, ClipboardPlus, CloudDownload, CloudUpload, LoaderCircle, RotateCcw } from '@lucide/vue';
@@ -188,28 +186,6 @@ function resetFilters() {
 }
 watch([q, unit, status, year, dateOrder], scheduleFilters);
 const historicalImport = ref<InstanceType<typeof HistoricalFindingImport>>();
-const createDialog = ref<InstanceType<typeof WorkspaceDialog>>();
-const blankFinding = (): FindingInput => ({
-    title: '',
-    description: '',
-    audited_unit_id: '',
-    handling_unit_id: '',
-    recommendations: [{ content: '', kind: 'financial', amount: '' }],
-});
-const form = useForm({
-    source: sourceScope.value || 'APIP',
-    report_date: '',
-    title: '',
-    report_number: '',
-    issuer: '',
-    audit_year: '',
-    report_link: '',
-    assignment_link: '',
-    findings: [blankFinding()],
-});
-watch(sourceScope, (value) => {
-    if (value) form.source = value;
-});
 watch(() => props.filters, (filters) => {
     q.value = filters.q ?? '';
     unit.value = filters.unit ?? '';
@@ -217,15 +193,6 @@ watch(() => props.filters, (filters) => {
     year.value = filters.year ?? '';
     dateOrder.value = filters.date_order ?? 'desc';
 }, { deep: true });
-function submit() {
-    form.post('/laporan', {
-        onSuccess: () => {
-            createDialog.value?.close();
-            form.reset();
-            form.source = sourceScope.value || 'APIP';
-        },
-    });
-}
 </script>
 <template>
     <ReportPage
@@ -264,159 +231,6 @@ function submit() {
             Ekspor diproses di latar belakang dan akan terunduh otomatis. Tetap
             buka halaman ini.
         </p>
-        <WorkspaceDialog
-            ref="createDialog"
-            title="Catat Laporan"
-            :show-close="!form.processing"
-        >
-            <template #icon><ClipboardPlus :size="20" aria-hidden="true" /></template>
-            <div
-                v-if="Object.keys(form.errors).length"
-                class="sip-tuntas-notice danger mb-4"
-                role="alert"
-                tabindex="-1"
-            >
-                <strong>Periksa kembali data laporan.</strong>
-                <ul>
-                    <li v-for="(error, key) in form.errors" :key="key">
-                        {{ error }}
-                    </li>
-                </ul>
-            </div>
-            <form class="report-entry-form" :aria-busy="form.processing" @submit.prevent="submit">
-                <fieldset :disabled="form.processing" class="report-entry-group">
-                    <legend>Identitas laporan</legend>
-                <div class="sip-tuntas-form-grid">
-                    <div class="sip-tuntas-field">
-                        <label for="source">Sumber pemeriksaan</label
-                        ><FormSelect
-                            v-if="!sourceScope"
-                            id="source"
-                            v-model="form.source"
-                        >
-                            <option>APIP</option>
-                            <option>BPK</option>
-                            <option>BPKP</option>
-                        </FormSelect>
-                        <div v-else class="sip-tuntas-readonly-field">
-                            {{ sourceScope }}
-                        </div>
-                    </div>
-                    <div class="sip-tuntas-field">
-                        <label for="report-date">Tanggal laporan</label
-                        ><FormInput
-                            id="report-date"
-                            v-model="form.report_date"
-                            type="date"
-                            required
-                        />
-                    </div>
-                    <div class="sip-tuntas-field wide">
-                        <label for="report-title">Judul laporan</label
-                        ><FormInput
-                            id="report-title"
-                            v-model="form.title"
-                            required
-                            maxlength="500"
-                        />
-                    </div>
-                    <div class="sip-tuntas-field">
-                        <label for="report-number">Nomor laporan</label
-                        ><FormInput
-                            id="report-number"
-                            v-model="form.report_number"
-                        />
-                    </div>
-                    <div class="sip-tuntas-field">
-                        <label for="issuer">Penerbit</label
-                        ><FormInput id="issuer" v-model="form.issuer" />
-                    </div>
-                    <div class="sip-tuntas-field">
-                        <label for="audit-year">Tahun audit</label
-                        ><FormInput
-                            id="audit-year"
-                            v-model="form.audit_year"
-                            type="number"
-                            min="1900"
-                            max="2200"
-                        />
-                    </div>
-                </div>
-                </fieldset>
-                <fieldset :disabled="form.processing" class="report-entry-group">
-                    <legend>Dokumen pendukung</legend>
-                    <p class="sip-tuntas-muted mb-3">Tautan dokumen dapat diisi jika tersedia.</p>
-                    <div class="sip-tuntas-form-grid">
-                    <div class="sip-tuntas-field">
-                        <label for="report-link">Tautan LHP</label
-                        ><FormInput
-                            id="report-link"
-                            v-model="form.report_link"
-                            type="url"
-                        />
-                    </div>
-                    <div class="sip-tuntas-field">
-                        <label for="assignment-link">Tautan surat tugas</label
-                        ><FormInput
-                            id="assignment-link"
-                            v-model="form.assignment_link"
-                            type="url"
-                        />
-                    </div>
-                </div>
-                </fieldset>
-                <section
-                    v-for="(finding, index) in form.findings"
-                    :key="index"
-                    class="report-entry-group"
-                >
-                    <div class="sip-tuntas-heading">
-                        <h3>Temuan {{ index + 1 }}</h3>
-                        <button
-                            v-if="form.findings.length > 1"
-                            type="button"
-                            class="sip-tuntas-button secondary"
-                            :disabled="form.processing"
-                            @click="form.findings.splice(index, 1)"
-                        >
-                            Hapus temuan
-                        </button>
-                    </div>
-                    <FindingFields
-                        v-model="form.findings[index]"
-                        :units="units"
-                        audited-unit-level="eselon2"
-                        :prefix="'new-' + index + '-'"
-                    />
-                </section>
-                <div class="report-entry-actions">
-                    <button
-                        type="button"
-                        class="sip-tuntas-button secondary"
-                        :disabled="form.processing"
-                        @click="form.findings.push(blankFinding())"
-                    >
-                        Tambah temuan</button
-                    ><button
-                        type="button"
-                        class="sip-tuntas-button secondary"
-                        :disabled="form.processing"
-                        @click="createDialog?.close()"
-                    >
-                        Batal</button
-                    ><button
-                        class="sip-tuntas-button"
-                        :disabled="form.processing"
-                    >
-                        {{
-                            form.processing
-                                ? 'Menyimpan…'
-                                : 'Simpan laporan dan temuan'
-                        }}
-                    </button>
-                </div>
-            </form>
-        </WorkspaceDialog>
         <section
             class="sip-tuntas-section report-registry report-register-list"
         >
@@ -428,10 +242,8 @@ function submit() {
                     <ActionTooltip label="Catat laporan" v-if="can('reports.create') && can('findings.create')"><button
                         type="button"
                         class="sip-tuntas-button report-action-icon"
-                        aria-haspopup="dialog"
-                        aria-label="Catat laporan"
-
-                        @click="createDialog?.showModal()"
+                        aria-label="Tambah laporan"
+                        @click="router.get('/laporan/tambah')"
                     >
                         <ClipboardPlus :size="18" aria-hidden="true" />
                     </button></ActionTooltip>

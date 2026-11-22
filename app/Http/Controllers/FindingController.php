@@ -38,6 +38,59 @@ class FindingController extends Controller
         return to_route('reports.show', AuditReport::findOrFail($reportId))->with('success', 'Temuan dan seluruh transaksi turunannya dihapus permanen.');
     }
 
+    public function create(Request $request, AuditReport $report): Response
+    {
+        $this->access->authorize($request->user(), 'findings.create');
+        $this->access->authorize($request->user(), 'reports.view');
+        abort_unless($this->access->coversReport($request->user(), $report->id) && $report->lifecycle_status === 'open', 403);
+
+        return Inertia::render('Findings/Form', ['report' => $report, 'finding' => null, 'mode' => 'finding-create', 'recommendation' => null, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+    }
+
+    private function correctionPage(Request $request, Finding $finding, string $mode, ?int $recommendationId = null): Response
+    {
+        $this->access->authorize($request->user(), 'findings.correct', $finding);
+        $finding->load(['report', 'recommendations']);
+        abort_unless($finding->report->lifecycle_status === 'open', 403);
+        $rec = $recommendationId === null ? null : $finding->recommendations()->whereKey($recommendationId)->firstOrFail();
+
+        return Inertia::render('Findings/Form', ['report' => $finding->report, 'finding' => $finding, 'mode' => $mode, 'recommendation' => $rec, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+    }
+
+    public function edit(Request $request, Finding $finding): Response
+    {
+        return $this->correctionPage($request, $finding, 'finding-correct');
+    }
+
+    public function createRecommendation(Request $request, Finding $finding): Response
+    {
+        return $this->correctionPage($request, $finding, 'recommendation-create');
+    }
+
+    public function editRecommendation(Request $request, Finding $finding, int $recommendation): Response
+    {
+        return $this->correctionPage($request, $finding, 'recommendation-correct', $recommendation);
+    }
+
+    private function recommendationData(Request $request): array
+    {
+        return $request->validate(['lock_version' => ['required', 'integer', 'min:0'], 'content_version' => ['required', 'integer', 'min:1'], 'recommendation_version' => ['nullable', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:2000'], 'content' => ['required', 'string', 'max:20000'], 'kind' => ['required', Rule::in(['financial', 'nonfinancial'])], 'amount' => ['nullable', 'string', 'max:32']]);
+    }
+
+    public function storeRecommendation(Request $request, Finding $finding): RedirectResponse
+    {
+        $this->workflow->correctRecommendation($request->user(), $finding, null, $this->recommendationData($request));
+
+        return to_route('findings.show', $finding)->with('success', 'Saran berhasil ditambahkan.');
+    }
+
+    public function correctRecommendation(Request $request, Finding $finding, int $recommendation): RedirectResponse
+    {
+        $this->workflow->correctRecommendation($request->user(), $finding, $recommendation, $this->recommendationData($request));
+
+        return to_route('findings.show', $finding)->with('success', 'Koreksi saran disimpan. Hasil saran lain tetap dipertahankan.');
+    }
+
     public function store(Request $request, AuditReport $report): RedirectResponse
     {
         $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0'], ...ReportController::findingRules()]);
@@ -192,7 +245,7 @@ class FindingController extends Controller
         $data = $request->validate(['affected_recommendation_ids' => ['sometimes', 'array'], 'affected_recommendation_ids.*' => ['integer', 'distinct'], 'lock_version' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'max:2000'], ...ReportController::findingRules()]);
         $this->workflow->correct($request->user(), $finding, $data);
 
-        return back()->with('success', 'Koreksi dicatat dan penilaian temuan ini perlu diulang.');
+        return to_route('findings.show', $finding)->with('success', 'Koreksi temuan dicatat. Penilaian saran terdampak perlu diulang.');
     }
 
     public function reassign(Request $request, Finding $finding): RedirectResponse

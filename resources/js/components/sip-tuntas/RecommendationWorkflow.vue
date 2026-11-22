@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useAccess, money } from '@/composables/useAccess';
+import RecommendationTimeline from './RecommendationTimeline.vue';
 import EvidenceForm from './EvidenceForm.vue';
 import ReviewForm from './ReviewForm.vue';
 import FinalizationForm from './FinalizationForm.vue';
 import StatusBadge from './StatusBadge.vue';
 import type { Finding, Recommendation } from './domain';
-const props = defineProps<{ finding: Finding; recommendation: Recommendation; section: string }>();
+const props = defineProps<{ finding: Finding; recommendation: Recommendation; section: string; history: Record<string, Record<string, unknown>[]> }>();
 const { can } = useAccess();
 const scopedFinding = computed(() => ({ ...props.finding, recommendations: [props.recommendation] }));
 const open = computed(() => props.finding.report.lifecycle_status === 'open');
@@ -19,8 +20,7 @@ const stageNames: Record<string, string> = {
 <template>
     <section class="sip-tuntas-section">
         <h2>{{ recommendation.content }}</h2>
-        <p class="sip-tuntas-muted mt-2">{{ stageNames[recommendation.workflow_stage] ?? 'Menunggu bukti PIC' }}</p>
-        <StatusBadge :status="recommendation.business_status" />
+        <RecommendationTimeline :recommendation="recommendation" :history="history" />
         <template v-if="section === 'evidence'">
             <template v-if="recommendation.submission">
                 <h3 class="mt-4">Pengajuan terbaru</h3>

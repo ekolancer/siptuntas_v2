@@ -2,11 +2,12 @@
 
 use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardRecapController;
 use App\Http\Controllers\EvidenceController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FindingController;
-use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\HistoricalFindingImportController;
+use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ReportController;
@@ -28,11 +29,19 @@ Route::middleware('auth')->group(function () {
     Route::patch('/notifikasi/baca-semua', [NotificationController::class, 'readAll'])->name('notifications.read_all');
     Route::redirect('/dashboard', '/dasbor');
     Route::get('/dasbor', DashboardController::class)->name('dashboard');
-    Route::get('/dasbor/rekapitulasi', \App\Http\Controllers\DashboardRecapController::class)->name('dashboard.recap');
+    Route::get('/dasbor/rekapitulasi', DashboardRecapController::class)->name('dashboard.recap');
     Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');
     Route::post('/laporan/impor-historis/pratinjau', [HistoricalFindingImportController::class, 'preview'])->middleware('throttle:10,1')->name('reports.historical_import.preview');
     Route::post('/laporan/impor-historis', [HistoricalFindingImportController::class, 'commit'])->middleware('throttle:3,1')->name('reports.historical_import.commit');
     Route::post('/laporan', [ReportController::class, 'store'])->name('reports.store');
+    Route::get('/laporan/tambah', [ReportController::class, 'create'])->name('reports.create');
+    Route::get('/laporan/{report}/correct', [ReportController::class, 'edit'])->name('reports.edit');
+    Route::get('/laporan/{report}/temuan/tambah', [FindingController::class, 'create'])->name('findings.create');
+    Route::get('/temuan/{finding}/correct', [FindingController::class, 'edit'])->name('findings.edit');
+    Route::get('/temuan/{finding}/saran/tambah', [FindingController::class, 'createRecommendation'])->name('recommendations.create');
+    Route::post('/temuan/{finding}/saran', [FindingController::class, 'storeRecommendation'])->name('recommendations.store');
+    Route::get('/temuan/{finding}/saran/{recommendation}/correct', [FindingController::class, 'editRecommendation'])->name('recommendations.edit');
+    Route::post('/temuan/{finding}/saran/{recommendation}/correct', [FindingController::class, 'correctRecommendation'])->name('recommendations.correct');
     Route::get('/laporan/{report}', [ReportController::class, 'show'])->name('reports.show');
     Route::post('/laporan/{report}/temuan', [FindingController::class, 'store'])->name('findings.store');
     foreach (['close', 'reopen', 'correct'] as $action) {

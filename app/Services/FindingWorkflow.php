@@ -327,6 +327,37 @@ class FindingWorkflow
     /**
      * @param  array<array-key, mixed>  $data
      */
+    public function correctRecommendation(User $user, Finding $finding, ?int $recommendationId, array $data): Finding
+    {
+        return $this->mutate($user, $finding, $data, 'findings.correct', function (Finding $f) use ($user, $recommendationId, $data) {
+            $reason = $this->reason($data);
+            $rec = $recommendationId === null ? null : $f->recommendations()->whereKey($recommendationId)->lockForUpdate()->firstOrFail();
+            if (! $rec && $f->recommendations()->count() >= 200) {
+                $this->problem('Maksimal 200 saran per temuan.', 'content');
+            }
+            if ($rec && (string) $rec->content_version !== (string) ($data['recommendation_version'] ?? '')) {
+                $this->problem('Saran berubah. Muat ulang halaman.', 'recommendation_version');
+            }
+            $amount = $data['kind'] === 'financial' ? self::amount($data['amount'] ?? null) : null;
+            if ($data['kind'] !== 'financial' && ! empty($data['amount'])) {
+                $this->problem('Nominal tidak berlaku untuk saran nonkeuangan.', 'amount');
+            }
+            $f->increment('content_version');
+            if ($rec) {
+                $this->invalidateRecommendation($user, $rec, 'recommendation.corrected', $rec->id, $reason, true, true);
+                $rec->update(['content' => $data['content'], 'kind' => $data['kind'], 'effective_baseline_amount' => $amount, 'content_version' => $rec->content_version + 1]);
+            } else {
+                $rec = Recommendation::create(['finding_id' => $f->id, 'sequence' => $f->recommendations()->max('sequence') + 1, 'content' => $data['content'], 'kind' => $data['kind'], 'original_baseline_amount' => $amount, 'effective_baseline_amount' => $amount, 'content_version' => 1]);
+            }
+            DB::table('recommendation_versions')->insert(['recommendation_id' => $rec->id, 'version' => $rec->content_version, 'finding_content_version' => $f->content_version, 'content' => $rec->content, 'kind' => $rec->kind, 'baseline_amount' => $amount, 'reason' => $reason, 'recorded_by' => $user->id, 'created_at' => now()]);
+            $f->update(['effective_baseline_amount' => $f->recommendations()->where('kind', 'financial')->sum('effective_baseline_amount')]);
+            app(CompletionStatementService::class)->invalidate($f->report()->firstOrFail());
+            $this->snapshot($user, $f, $reason);
+            $this->audit->record($recommendationId ? 'recommendations.corrected' : 'recommendations.created', 'finding', $f->id, ['recommendation_id' => $rec->id, 'content_version' => $rec->content_version], $reason);
+            app(BusinessNotificationService::class)->finding('corrected', $f, $user, (string) $f->content_version);
+        });
+    }
+
     public function reassign(User $user, Finding $finding, array $data): Finding
     {
         return $this->mutate($user, $finding, $data, 'findings.reassign', function (Finding $f) use ($user, $data) {

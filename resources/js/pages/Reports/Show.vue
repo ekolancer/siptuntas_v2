@@ -5,11 +5,10 @@ import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FileUpload from '@/components/sip-tuntas/FileUpload.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
-import { Link, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import { ClipboardPen, ListPlus, LockKeyhole, LockKeyholeOpen } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
-import FindingFields from '@/components/sip-tuntas/FindingFields.vue';
 import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
 import type {
     FindingInput,
@@ -123,53 +122,13 @@ function uploadStatement() {
         onSuccess: () => statement.reset(),
     });
 }
-const findingDialog = ref<InstanceType<typeof WorkspaceDialog>>();
-const correctionDialog = ref<InstanceType<typeof WorkspaceDialog>>();
 const operation = ref<'close' | 'reopen'>('close');
 const dialog = ref<InstanceType<typeof WorkspaceDialog>>();
-const finding = useForm<FindingInput & { lock_version: number }>({
-    lock_version: props.report.lock_version,
-    title: '',
-    description: '',
-    audited_unit_id: '',
-    handling_unit_id: '',
-    recommendations: [{ content: '', kind: 'financial', amount: '' }],
-});
-function saveFinding() {
-    finding.lock_version = props.report.lock_version;
-    finding.post(`/laporan/${props.report.public_id}/temuan`, {
-        preserveScroll: true,
-        onSuccess: () => {
-            findingDialog.value?.close();
-            finding.reset();
-            finding.clearErrors();
-        },
-    });
-}
 const lifecycle = useForm({
     lock_version: props.report.lock_version,
     reason: '',
     affected_finding_ids: [] as number[],
 });
-const correction = useForm({
-    lock_version: props.report.lock_version,
-    title: props.report.title,
-    report_date: props.report.report_date.slice(0, 10),
-    report_number: props.report.report_number ?? '',
-    issuer: props.report.issuer ?? '',
-    reason: '',
-});
-function saveCorrection() {
-    correction.lock_version = props.report.lock_version;
-    correction.post(`/laporan/${props.report.public_id}/correct`, {
-        preserveScroll: true,
-        onSuccess: () => {
-            correctionDialog.value?.close();
-            correction.reason = '';
-            correction.clearErrors();
-        },
-    });
-}
 function openAction(value: 'close' | 'reopen') {
     operation.value = value;
     lifecycle.reset();
@@ -196,9 +155,7 @@ function submitAction() {
         back-label="Register laporan"
         :description="`${report.source} · ${report.report_number || 'Nomor belum dicatat'} · ${reportDate(report.report_date)}`"
         :errors="{
-            ...finding.errors,
             ...lifecycle.errors,
-            ...correction.errors,
             ...statement.errors,
         }"
         ><template #actions>
@@ -220,8 +177,7 @@ function submitAction() {
                 class="sip-tuntas-button secondary report-action-icon"
                 aria-label="Koreksi laporan"
 
-                aria-haspopup="dialog"
-                @click="correctionDialog?.showModal()"
+                @click="router.get(`/laporan/${report.public_id}/correct`)"
             >
                 <ClipboardPen :size="18" aria-hidden="true" /></button
             ></ActionTooltip><ActionTooltip label="Tutup laporan" v-if="
@@ -436,64 +392,6 @@ function submitAction() {
                 {{ historicalNote }}
             </p>
         </section>
-        <WorkspaceDialog ref="correctionDialog" title="Koreksi Laporan" id-prefix="report-correction">
-            <template #icon><ClipboardPen :size="20" aria-hidden="true" /></template>
-            <form class="report-entry-form" :aria-busy="correction.processing" @submit.prevent="saveCorrection">
-                <fieldset :disabled="correction.processing" class="report-entry-group">
-                    <legend>Identitas dan alasan koreksi</legend>
-                <div class="sip-tuntas-form-grid">
-                    <div class="sip-tuntas-field wide">
-                        <label for="correct-title">Judul laporan</label
-                        ><FormInput
-                            id="correct-title"
-                            v-model="correction.title"
-                            required
-                        />
-                    </div>
-                    <div class="sip-tuntas-field">
-                        <label for="correct-date">Tanggal laporan</label
-                        ><FormInput
-                            id="correct-date"
-                            v-model="correction.report_date"
-                            type="date"
-                            required
-                        />
-                    </div>
-                    <div class="sip-tuntas-field">
-                        <label for="correct-number">Nomor laporan</label
-                        ><FormInput
-                            id="correct-number"
-                            v-model="correction.report_number"
-                        />
-                    </div>
-                    <div class="sip-tuntas-field">
-                        <label for="correct-issuer">Penerbit</label
-                        ><FormInput
-                            id="correct-issuer"
-                            v-model="correction.issuer"
-                        />
-                    </div>
-                    <div class="sip-tuntas-field wide">
-                        <label for="correct-reason">Alasan koreksi</label
-                        ><FormTextarea
-                            id="correct-reason"
-                            v-model="correction.reason"
-                            required
-                            maxlength="2000"
-                        />
-                    </div>
-                </div>
-                </fieldset>
-                <div v-if="Object.keys(correction.errors).length" class="sip-tuntas-notice danger" role="alert">
-                    <strong>Koreksi belum dapat disimpan</strong>
-                    <ul><li v-for="(message, key) in correction.errors" :key="key">{{ message }}</li></ul>
-                </div>
-                <footer class="report-entry-actions">
-                    <button type="button" class="sip-tuntas-button secondary" :disabled="correction.processing" @click="correctionDialog?.close()">Batal</button>
-                    <button type="submit" class="sip-tuntas-button" :disabled="correction.processing">{{ correction.processing ? 'Menyimpan koreksi…' : 'Simpan koreksi' }}</button>
-                </footer>
-            </form>
-        </WorkspaceDialog>
         <section
             class="sip-tuntas-section report-registry report-followup"
             aria-labelledby="report-findings-title"
@@ -508,29 +406,12 @@ function submitAction() {
                 </div>
                 <ActionTooltip v-if="can('findings.create') && report.lifecycle_status === 'open'" label="Tambah temuan">
                     <button type="button" class="sip-tuntas-button report-action-icon"
-                        aria-label="Tambah temuan" aria-haspopup="dialog"
-                        @click="findingDialog?.showModal()">
+                        aria-label="Tambah temuan"
+                        @click="router.get(`/laporan/${report.public_id}/temuan/tambah`)">
                         <ListPlus :size="18" aria-hidden="true" />
                     </button>
                 </ActionTooltip>
             </div>
-            <WorkspaceDialog ref="findingDialog" title="Tambah Temuan" id-prefix="report-new-finding">
-                <template #icon><ListPlus :size="20" aria-hidden="true" /></template>
-                <form class="report-finding-form" :aria-busy="finding.processing" @submit.prevent="saveFinding">
-                    <fieldset :disabled="finding.processing">
-                        <legend class="sr-only">Data temuan dan rekomendasi</legend>
-                        <FindingFields v-model="finding" :units="units" audited-unit-level="eselon2" prefix="add-finding-" />
-                    </fieldset>
-                    <div v-if="Object.keys(finding.errors).length" class="sip-tuntas-notice danger" role="alert">
-                        <strong>Temuan belum dapat disimpan</strong>
-                        <ul><li v-for="(message, key) in finding.errors" :key="key">{{ message }}</li></ul>
-                    </div>
-                    <footer class="report-finding-form-actions">
-                        <button type="button" class="sip-tuntas-button secondary" :disabled="finding.processing" @click="findingDialog?.close()">Batal</button>
-                        <button type="submit" class="sip-tuntas-button" :disabled="finding.processing">{{ finding.processing ? 'Menyimpan temuan…' : 'Simpan temuan' }}</button>
-                    </footer>
-                </form>
-            </WorkspaceDialog>
             <div class="report-findings-list">
                 <article
                     v-for="(item, index) in report.findings"

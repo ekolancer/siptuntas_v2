@@ -21,6 +21,19 @@ ENERGY 2 / RHYTHM 2 / MOTION 1.
 - Panel konteks mengikuti ruang kerja utama pada layar kecil. Transisi hanya
   memberikan feedback kontrol; reduced motion mematikannya.
 
+## Penambahan dan koreksi (21 November 2026)
+
+Aksi tambah/koreksi membuka halaman tersendiri, bukan dialog:
+
+- `/laporan/tambah`: identitas laporan, lalu 1–200 temuan; tiap temuan berisi 1–200 saran. Hapus temuan menghapus seluruh saran dalam draf tersebut.
+- `/laporan/{report}/correct`: koreksi identitas laporan dengan alasan dan versi laporan.
+- `/laporan/{report}/temuan/tambah`: tambah temuan beserta saran awal.
+- `/temuan/{finding}/correct`: koreksi identitas temuan, dengan pilihan saran terdampak.
+- `/temuan/{finding}/saran/tambah`: tambah satu saran tanpa mengubah saran lain.
+- `/temuan/{finding}/saran/{recommendation}/correct`: koreksi satu saran. POST pada URL yang sama memeriksa izin `findings.correct`, laporan terbuka, alasan, versi temuan, dan versi saran. Bukti/penilaian target dibatalkan; keputusan saran lain dipertahankan. Versi, snapshot, audit, dan notifikasi tetap dicatat.
+
+Halaman memakai komponen dan token SIP-TUNTAS yang sama: pengelompokan identitas sebelum isian turunan memperjelas hierarki; pemisah dan ruang antarbagian membedakan temuan dari saran; tipografi mengikuti register pemeriksaan. ENERGY 2 / RHYTHM 2 / MOTION 1 tetap berlaku. Tahapan dan pemberitahuan pengembalian kini ditampilkan per saran, bukan satu proses bersama pada temuan.
+
 ## Titik implementasi
 
 - `resources/js/components/sip-tuntas/ReportPage.vue`: judul browser, header,

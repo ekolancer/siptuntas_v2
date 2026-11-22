@@ -32,11 +32,11 @@ function recommendationKey(item: RecommendationInput) {
     if (!keys.has(raw)) keys.set(raw, ++nextKey);
     return keys.get(raw)!;
 }
-defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string }>();
+defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string; identityOnly?: boolean }>();
 </script>
 <template>
     <div>
-        <p class="sip-tuntas-muted mb-4">
+        <p v-if="!identityOnly" class="sip-tuntas-muted mb-4">
             Tambahkan satu atau lebih saran. Setiap saran akan diproses secara terpisah.
         </p>
         <fieldset>
@@ -47,7 +47,7 @@ defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string }>();
                         :id="prefix + 'title'"
                         v-model="model.title"
                         required
-                        maxlength="500"
+                        maxlength="255"
                     />
                 </div>
                 <div class="sip-tuntas-field">
@@ -73,6 +73,7 @@ defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string }>();
                     ><FormSelect
                         :id="prefix + 'handling'"
                         v-model="model.handling_unit_id"
+                        :disabled="identityOnly"
                         required
                     >
                         <option value="">Pilih inspektorat</option>
@@ -95,6 +96,7 @@ defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string }>();
                     />
                 </div>
             </div>
+            <template v-if="!identityOnly">
             <div
                 v-for="(item, index) in model.recommendations"
                 :key="item.id ?? recommendationKey(item)"
@@ -162,6 +164,7 @@ defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string }>();
                     {{ model.recommendations.length }} dari {{ recommendationLimit }} saran
                 </p>
             </div>
+            </template>
         </fieldset>
     </div>
 </template>
