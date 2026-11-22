@@ -170,7 +170,7 @@ class ReportController extends Controller
         $payload['sla_days'] = $covers ? app(ReportSla::class)->days($report) : null;
 
         $financialSummary = ['recognized' => '0.00', 'remaining' => '0.00', 'unfinalized' => 0,
-            'needs_followup' => $visible->where('business_status', 'BSS')->count(), 'total_findings' => $visible->count()];
+            'needs_followup' => $visible->where('business_status', '!=', 'SS')->count(), 'total_findings' => $visible->count()];
         $visibleIds = $visible->pluck('id');
         $historicalByFinding = DB::table('historical_import_recommendations')
             ->whereIn('finding_id', $visibleIds)

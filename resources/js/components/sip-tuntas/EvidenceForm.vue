@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import MoneyInput from './MoneyInput.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
 import FileUpload from './FileUpload.vue';
@@ -24,10 +24,7 @@ const form = useForm({
     file_recommendation_ids: [] as number[][],
 });
 function selectFiles(next: File[]) {
-    const previousIndexes = next.map((file) => form.files.indexOf(file));
-    form.file_recommendation_ids = previousIndexes.map(
-        (index) => form.file_recommendation_ids[index] ?? [],
-    );
+    form.file_recommendation_ids = next.map(() => [props.finding.recommendations[0].id]);
     form.files = next;
 }
 function submit() {
@@ -78,31 +75,43 @@ function submit() {
                         <label :for="'claimed' + index">Nilai pengajuan (rupiah)</label>
                         <div class="ev-money">
                             <span aria-hidden="true">Rp</span>
-                            <FormInput
+                            <MoneyInput
                                 :id="'claimed' + index"
                                 v-model="item.claimed_amount"
                                 required
                                 inputmode="decimal"
-                                placeholder="100000000.00"
+                                placeholder="100.000.000,00"
                             />
                         </div>
-                        <small>Tulis angka tanpa pemisah ribuan, contoh 100000000.00.</small>
+                        <small>Pemisah ribuan otomatis. Gunakan koma untuk desimal, contoh 100.000.000,00.</small>
                     </div>
                     <div class="ev-field ev-field--wide">
-                        <label :for="'followup' + index">Deskripsi tindak lanjut</label>
-                        <FormTextarea :id="'followup' + index" v-model="item.followup_description" required />
+                        <label :for="'followup' + index">Deskripsi tindak lanjut <span class="ev-required">(wajib diisi)</span></label>
+                        <FormTextarea
+                            :id="'followup' + index"
+                            v-model="item.followup_description"
+                            class="ev-description"
+                            rows="5"
+                            maxlength="20000"
+                            required
+                            :aria-invalid="Boolean(form.errors[`items.${index}.followup_description`])"
+                            :aria-describedby="`followup-help-${index}${form.errors[`items.${index}.followup_description`] ? ` followup-error-${index}` : ''}`"
+                            placeholder="Contoh: Rekonsiliasi telah dilakukan dan berita acara dilampirkan sebagai bukti."
+                        />
+                        <small :id="`followup-help-${index}`">Jelaskan tindakan yang sudah dilakukan untuk memenuhi saran ini dan hasilnya. Lampiran tidak menggantikan deskripsi ini.</small>
+                        <p v-if="form.errors[`items.${index}.followup_description`]" :id="`followup-error-${index}`" class="ev-field-error" role="alert">{{ form.errors[`items.${index}.followup_description`] }}</p>
                     </div>
                 </div>
             </article>
         </section>
 
-        <!-- Langkah 2: berkas bukti, lalu hubungkan ke saran -->
+        <!-- Langkah 2: berkas bukti -->
         <section class="ev-section" aria-labelledby="ev-files-title">
             <header class="ev-section-head">
                 <span class="ev-step" aria-hidden="true">2</span>
                 <div class="ev-section-copy">
                     <h2 id="ev-files-title">Lampiran berkas</h2>
-                    <p>Unggah berkas bukti, lalu tandai saran yang didukung tiap berkas.</p>
+                    <p>Berkas yang diunggah otomatis menjadi bukti untuk saran ini saja.</p>
                 </div>
                 <span class="ev-chip" :class="{ 'is-complete': form.files.length > 0 }">{{ form.files.length }} berkas</span>
             </header>
@@ -131,28 +140,6 @@ function submit() {
                 </p>
             </div>
 
-            <div v-if="form.files.length" class="ev-files">
-                <h3 class="ev-subtitle">Hubungkan berkas dengan saran</h3>
-                <article v-for="(file, index) in form.files" :key="index" class="ev-file">
-                    <header class="ev-file-head">
-                        <span class="ev-ext" aria-hidden="true">{{ (file.name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase() }}</span>
-                        <div class="ev-file-info">
-                            <p class="ev-file-name">{{ file.name }}</p>
-                            <small>{{ file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + ' MiB' : Math.max(1, Math.ceil(file.size / 1024)) + ' KiB' }}</small>
-                        </div>
-                        <span class="ev-chip" :class="{ 'is-warn': !form.file_recommendation_ids[index]?.length, 'is-complete': form.file_recommendation_ids[index]?.length }">
-                            {{ form.file_recommendation_ids[index]?.length ?? 0 }} saran dipilih
-                        </span>
-                    </header>
-                    <fieldset class="ev-checks">
-                        <legend>Saran yang didukung</legend>
-                        <label v-for="(rec, i) in finding.recommendations" :key="rec.id" class="ev-check">
-                            <FormInput v-model="form.file_recommendation_ids[index]" type="checkbox" :value="rec.id" />
-                            <span class="ev-check-text"><strong>Saran {{ i + 1 }}</strong>{{ rec.content }}</span>
-                        </label>
-                    </fieldset>
-                </article>
-            </div>
         </section>
 
         <!-- Langkah 3: tautan bukti -->
@@ -253,29 +240,14 @@ function submit() {
 .ev-field label { font-size: 0.8125rem; font-weight: 700; }
 .ev-field small,
 .ev-help { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; line-height: 1.5; }
+.ev-required { color: var(--foreground); font-weight: 600; }
+.ev-description { width: 100%; min-height: 8rem; padding: 0.75rem; border: 1px solid var(--input); border-radius: 0.5rem; background: var(--background); color: var(--foreground); font: inherit; line-height: 1.6; resize: vertical; }
+.ev-description:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ev-description[aria-invalid='true'] { border-color: var(--destructive); }
+.ev-field-error { margin: 0; color: var(--destructive); font-size: 0.8125rem; }
 .ev-money { position: relative; }
 .ev-money > span { position: absolute; top: 50%; left: 0.875rem; z-index: 1; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 650; transform: translateY(-50%); pointer-events: none; }
 .ev-money :deep(input) { padding-left: 2.5rem; font-variant-numeric: tabular-nums; }
-
-/* ---------- Berkas ---------- */
-.ev-files { display: grid; gap: 0.75rem; padding-top: 0.25rem; border-top: 1px dashed var(--border); }
-.ev-subtitle { margin: 0.75rem 0 0; color: var(--muted-foreground); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.ev-file { display: grid; gap: 0.75rem; padding: 0.875rem 1rem; border: 1px solid var(--border-subtle); border-radius: 0.875rem; background: var(--surface-subtle); }
-.ev-file-head { display: flex; align-items: center; gap: 0.75rem; }
-.ev-ext { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.625rem; background: var(--secondary); color: var(--secondary-foreground); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.04em; }
-.ev-file-info { flex: 1; min-width: 0; }
-.ev-file-name { margin: 0; font-size: 0.875rem; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
-.ev-file-info small { color: var(--muted-foreground); font-size: 0.75rem; }
-
-.ev-checks { display: grid; gap: 0.4rem; min-width: 0; margin: 0; padding: 0; border: 0; }
-.ev-checks legend { margin-bottom: 0.4rem; padding: 0; color: var(--muted-foreground); font-size: 0.75rem; font-weight: 650; }
-.ev-check { display: flex; align-items: flex-start; gap: 0.625rem; margin: 0; padding: 0.625rem 0.75rem; border: 1.5px solid var(--border); border-radius: 0.75rem; background: var(--card); font-size: 0.8125rem; line-height: 1.55; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
-.ev-check:hover { border-color: var(--border-accent); }
-.ev-check:has(input:checked) { border-color: var(--primary); background: var(--surface-selected); }
-.ev-check:has(input:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
-.ev-check :deep(input[type='checkbox']) { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.15rem; }
-.ev-check-text { min-width: 0; overflow-wrap: anywhere; }
-.ev-check-text strong { display: block; font-weight: 700; }
 
 /* ---------- Tautan ---------- */
 .ev-empty { margin: 0; padding: 1rem; border: 1.5px dashed var(--border); border-radius: 0.875rem; color: var(--muted-foreground); font-size: 0.8125rem; text-align: center; }
@@ -296,8 +268,6 @@ function submit() {
     .ev-chip { margin-left: 2.875rem; }
     .ev-grid { grid-template-columns: minmax(0, 1fr); }
     .ev-item { padding: 0.875rem; }
-    .ev-file-head { flex-wrap: wrap; }
-    .ev-file-info { flex-basis: calc(100% - 3.5rem); }
     .ev-bar { bottom: 0.5rem; padding: 0.75rem; }
     .ev-bar > :last-child { flex: 1 1 100%; }
 }

@@ -76,11 +76,11 @@ function submitAssignment() {
     });
 }
 const findingProgress = computed(() => {
-    const completed = props.finding.recommendations.filter((r) => finalStatus(r.id) === 'SS').length;
+    const completed = props.finding.recommendations.filter((r) => r.business_status === 'SS').length;
     return {
         completed,
         total: props.finding.recommendations.length,
-        label: completed === props.finding.recommendations.length ? 'Tuntas' : completed > 0 ? 'Parsial' : 'Belum ada saran SS',
+        label: completed > 0 && completed === props.finding.recommendations.length ? 'Tuntas' : completed > 0 ? 'Parsial' : 'Belum ada saran SS',
     };
 });
 const stageNames: Record<string, string> = {

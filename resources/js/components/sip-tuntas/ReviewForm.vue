@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import MoneyInput from './MoneyInput.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
@@ -61,12 +61,12 @@ function submit() {
                 >
                     <label :for="'review-amount' + index"
                         >Nilai hasil verifikasi (rupiah)</label
-                    ><FormInput
+                    ><MoneyInput
                         :id="'review-amount' + index"
                         v-model="item.reviewed_amount"
                         required
                         inputmode="decimal"
-                        placeholder="100000000.00"
+                        placeholder="100.000.000,00"
                     />
                 </div>
                 <div class="sip-tuntas-field wide">

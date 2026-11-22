@@ -50,7 +50,7 @@ const props = defineProps<{
     options?: {
         roles?: { id: number; name: string }[];
         permissions?: { id: number; code: string; module?: string; description?: string }[];
-        units?: { id: number; name: string }[];
+        units?: { id: number; name: string; organization_level: string }[];
         organizationParents?: { id: number; name: string }[];
         employees?: { id: number; name: string }[];
     positions?: string[];
@@ -353,6 +353,16 @@ const action = useForm({
     password: '',
     password_confirmation: '',
 });
+const assignmentUnits = computed(() =>
+    (props.options?.units ?? []).filter((unit) => {
+        if (action.scope_type === 'audited_eselon1') return unit.organization_level === 'eselon1';
+        if (action.scope_type === 'audited_eselon2') return unit.organization_level === 'eselon2';
+        if (action.scope_type === 'handling_inspectorate') {
+            return unit.organization_level === 'eselon2' && /inspektorat/i.test(unit.name);
+        }
+        return false;
+    }),
+);
 const labels: Record<string, string> = {
     name: 'Nama',
     title: 'Judul',
@@ -1670,9 +1680,9 @@ function handleRecordAction(key: string, row: Row) {
                             v-model="action.scope_unit_id"
                             required
                         >
-                            <option value="">Pilih unit</option>
+                            <option value="">{{ assignmentUnits.length ? 'Pilih unit' : 'Tidak ada unit sesuai cakupan' }}</option>
                             <option
-                                v-for="unit in options?.units ?? []"
+                                v-for="unit in assignmentUnits"
                                 :key="unit.id"
                                 :value="unit.id"
                             >

@@ -267,7 +267,7 @@ class AdministrationController extends Controller
         } else {
             $records = $q->paginate(20)->withQueryString();
         }
-        $units = in_array($resource, ['organizations', 'employees', 'users'], true) ? $this->query($request, 'organizations')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+        $units = in_array($resource, ['organizations', 'employees', 'users'], true) ? $this->query($request, 'organizations')->where('is_active', true)->orderBy('name')->get(['id', 'name', 'organization_level']) : collect();
         $employees = $resource === 'users' ? $this->query($request, 'employees')->where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
         $options = ['units' => $units, 'employees' => $employees, 'roles' => [], 'permissions' => []];
         if (in_array($resource, ['organizations', 'users', 'roles'], true)) {

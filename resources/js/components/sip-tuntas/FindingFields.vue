@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toRaw } from 'vue';
+import MoneyInput from './MoneyInput.vue';
 import FormInput from '@/components/sip-tuntas/FormInput.vue';
 import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
@@ -141,12 +142,12 @@ defineProps<{ units: Unit[]; prefix: string; auditedUnitLevel?: string; identity
                     >
                         <label :for="prefix + 'value' + index"
                             >Nilai Temuan (Rupiah)</label
-                        ><FormInput
+                        ><MoneyInput
                             :id="prefix + 'value' + index"
                             v-model="item.amount"
                             required
                             inputmode="decimal"
-                            placeholder="100000000.00"
+                            placeholder="100.000.000,00"
                         />
                     </div>
                 </div>
