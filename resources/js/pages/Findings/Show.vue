@@ -511,8 +511,8 @@ const sectionNames: Record<string, string> = {
 .fd-desc-copy { margin: 0.375rem 0 0; font-size: 0.9375rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .fd-recs { display: grid; gap: 0.875rem; }
-.fd-rec { --rec-line: transparent; overflow: hidden; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); box-shadow: inset 4px 0 0 var(--rec-line); transition: box-shadow 0.2s ease, border-color 0.2s ease; }
-.fd-rec[data-final='SS'] { --rec-line: var(--success); }
+.fd-rec { overflow: hidden; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); box-shadow: inset 4px 0 0 transparent; transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+.fd-rec[data-final='SS'] { box-shadow: inset 4px 0 0 var(--success); }
 .fd-rec:hover { border-color: var(--border-accent); }
 .fd-rec-head { display: flex; align-items: flex-start; gap: 0.875rem; padding: 1rem 1.125rem 0 1.375rem; }
 .fd-rec-num { display: grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 0.75rem; background: var(--accent); color: var(--accent-foreground); font-size: 0.8125rem; font-weight: 800; font-variant-numeric: tabular-nums; }

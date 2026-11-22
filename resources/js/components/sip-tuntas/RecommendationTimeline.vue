@@ -74,16 +74,8 @@ function stepLabel(index: number) {
    karena komponen ini berada di samping sidebar. */
 .recommendation-timeline {
     container-type: inline-size;
-    --step-done-bg: var(--inverse);
-    --step-done-fg: var(--inverse-foreground);
-    --step-done-muted: var(--inverse-muted);
     margin-block: 1rem;
     color: var(--foreground);
-}
-:global(.dark) .recommendation-timeline {
-    --step-done-bg: color-mix(in srgb, var(--primary) 28%, var(--card));
-    --step-done-fg: var(--foreground);
-    --step-done-muted: var(--muted-foreground);
 }
 
 /* ---------- Ringkasan tahap saat ini ---------- */
@@ -136,10 +128,7 @@ function stepLabel(index: number) {
     list-style: none;
 }
 .recommendation-steps li {
-    --step-bg: var(--card);
-    --step-border: var(--border);
-    --step-fg: var(--foreground);
-    --step-muted: var(--muted-foreground);
+    border-color: var(--border);
     --shape: polygon(0 0, calc(100% - var(--a)) 0, 100% 50%, calc(100% - var(--a)) 100%, 0 100%, var(--a) 50%);
     position: relative;
     isolation: isolate;
@@ -149,7 +138,7 @@ function stepLabel(index: number) {
     min-width: 0;
     min-height: 3.5rem;
     padding: 0.5rem calc(var(--a) + 0.5rem) 0.5rem calc(var(--a) + 0.875rem);
-    color: var(--step-fg);
+    color: var(--foreground);
     transition: filter 0.2s ease;
 }
 .recommendation-steps li + li { margin-left: calc(var(--g) - var(--a)); }
@@ -165,14 +154,24 @@ function stepLabel(index: number) {
 /* dua lapis: garis tepi + isi */
 .recommendation-steps li::before,
 .recommendation-steps li::after { content: ''; position: absolute; z-index: -1; border-radius: 0.625rem; clip-path: var(--shape); transition: background-color 0.2s ease; }
-.recommendation-steps li::before { inset: 0; background: var(--step-border); }
-.recommendation-steps li::after { inset: var(--bw); background: var(--step-bg); }
+.recommendation-steps li::before { inset: 0; background: var(--border); }
+.recommendation-steps li::after { inset: var(--bw); background: var(--card); }
 
 /* warna per status */
-.recommendation-steps li[data-state='done'] { --step-bg: var(--step-done-bg); --step-border: var(--step-done-bg); --step-fg: var(--step-done-fg); --step-muted: var(--step-done-muted); }
-.recommendation-steps li[data-state='active'] { --step-border: var(--primary); --step-fg: var(--link); z-index: 1; filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--primary) 28%, transparent)); }
-.recommendation-steps li[data-state='revision'] { --step-bg: var(--warning-surface); --step-border: var(--warning); --step-fg: var(--warning-foreground); z-index: 1; }
-.recommendation-steps li[data-state='complete'] { --step-bg: var(--success-surface); --step-border: var(--success); --step-fg: var(--success-foreground); z-index: 1; }
+.recommendation-steps li[data-state='done'] { border-color: var(--inverse); color: var(--inverse-foreground); }
+.recommendation-steps li[data-state='done']::before,
+.recommendation-steps li[data-state='done']::after { background: var(--inverse); }
+.recommendation-steps li[data-state='active'] { border-color: var(--primary); color: var(--link); z-index: 1; filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--primary) 28%, transparent)); }
+.recommendation-steps li[data-state='active']::before { background: var(--primary); }
+.recommendation-steps li[data-state='revision'] { border-color: var(--warning); color: var(--warning-foreground); z-index: 1; }
+.recommendation-steps li[data-state='revision']::before { background: var(--warning); }
+.recommendation-steps li[data-state='revision']::after { background: var(--warning-surface); }
+.recommendation-steps li[data-state='complete'] { border-color: var(--success); color: var(--success-foreground); z-index: 1; }
+.recommendation-steps li[data-state='complete']::before { background: var(--success); }
+.recommendation-steps li[data-state='complete']::after { background: var(--success-surface); }
+:global(.dark) .recommendation-steps li[data-state='done'] { border-color: color-mix(in srgb, var(--primary) 28%, var(--card)); color: var(--foreground); }
+:global(.dark) .recommendation-steps li[data-state='done']::before,
+:global(.dark) .recommendation-steps li[data-state='done']::after { background: color-mix(in srgb, var(--primary) 28%, var(--card)); }
 
 .step-heading { display: flex; align-items: center; gap: 0.625rem; width: 100%; min-width: 0; }
 .step-number {
@@ -183,13 +182,13 @@ function stepLabel(index: number) {
     justify-content: center;
     width: 1.625rem;
     height: 1.625rem;
-    border: 1px solid color-mix(in srgb, var(--step-fg) 35%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
     border-radius: 50%;
     font-size: 0.75rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
-[data-state='done'] .step-number { border-color: transparent; background: color-mix(in srgb, var(--step-fg) 18%, transparent); }
+[data-state='done'] .step-number { border-color: transparent; background: color-mix(in srgb, currentColor 18%, transparent); }
 [data-state='active'] .step-number { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
 [data-state='revision'] .step-number { border-color: var(--warning); background: var(--warning); color: var(--card); }
 [data-state='complete'] .step-number { border-color: var(--success); background: var(--success); color: var(--card); }
@@ -204,7 +203,11 @@ function stepLabel(index: number) {
 
 .step-text { display: grid; flex: 1; min-width: 0; gap: 0.0625rem; }
 .step-title { overflow: hidden; font-size: 0.875rem; font-weight: 650; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-.step-meta { display: flex; min-width: 0; overflow: hidden; font-size: 0.75rem; line-height: 1.35; color: var(--step-muted); white-space: nowrap; }
+.step-meta { display: flex; min-width: 0; overflow: hidden; font-size: 0.75rem; line-height: 1.35; color: var(--muted-foreground); white-space: nowrap; }
+[data-state='done'] .step-meta,
+[data-state='done'] .step-description { color: var(--inverse-muted); }
+:global(.dark) [data-state='done'] .step-meta,
+:global(.dark) [data-state='done'] .step-description { color: var(--muted-foreground); }
 .step-owner { flex-shrink: 0; }
 .step-state { overflow: hidden; text-overflow: ellipsis; }
 .step-state::before { content: '\00a0·\00a0'; }
@@ -253,10 +256,15 @@ function stepLabel(index: number) {
         min-height: 0;
         margin: 0;
         padding: 0.75rem 0.875rem;
-        border: 1px solid var(--step-border);
+        border-width: 1px;
+        border-style: solid;
         border-radius: 0.875rem;
-        background: var(--step-bg);
+        background: var(--card);
     }
+    .recommendation-steps li[data-state='done'] { background: var(--inverse); }
+    :global(.dark) .recommendation-steps li[data-state='done'] { background: color-mix(in srgb, var(--primary) 28%, var(--card)); }
+    .recommendation-steps li[data-state='revision'] { background: var(--warning-surface); }
+    .recommendation-steps li[data-state='complete'] { background: var(--success-surface); }
     .recommendation-steps li::before,
     .recommendation-steps li::after { display: none; }
     .recommendation-steps li[data-state='active'] { filter: none; box-shadow: 0 0 0 1px var(--primary), var(--shadow-sm); }
@@ -272,7 +280,7 @@ function stepLabel(index: number) {
         clip: auto;
         font-size: 0.8125rem;
         line-height: 1.55;
-        color: var(--step-muted);
+        color: var(--muted-foreground);
         white-space: normal;
     }
 }
