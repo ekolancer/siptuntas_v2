@@ -1,6 +1,13 @@
 # Dashboard Rekapitulasi
 
-Halaman `/dasbor/rekapitulasi` diakses melalui ikon grafik di sebelah broadcast pada topbar. Halaman membutuhkan login dan menampilkan scope Global untuk seluruh akun aktif. Komponen halaman dan widget menggunakan `resources/js/pages/Dashboard.vue` yang sama dengan dashboard operasional.
+| Metadata | Nilai |
+|---|---|
+| Diperbarui | 2026-11-23 |
+| Status | Referensi turunan source; isi historis dataset dipertahankan dengan batas validitas |
+| Pemilik | TBD |
+| Terkait | [Dashboard](./dashboard-design.md), [UI verification historis](./dashboard-ui-verification.md), [Design system](./design-system.md) |
+
+Route `GET /dasbor/rekapitulasi` bernama `dashboard.recap`, dilayani `DashboardRecapController` dan merender komponen `Dashboard` yang sama dengan `/dasbor`. Data dipasok dari `config/dashboard_recap.php`; akses lewat middleware route terautentikasi. Halaman membedakan status data tersedia, sumber, dan tanggal posisi. Route operasional dashboard `/dasbor` memakai `DashboardController` dan bukan data rekap manual.
 
 ## Sumber data
 
@@ -16,12 +23,12 @@ Saat rekap manual tersedia:
 
 Struktur setiap total/rekap tahunan: `findings`, `recommendations`, `amount` (string desimal), `statuses` dengan key SS/BSS/BTL yang masing-masing berisi `count` dan `amount`. Baris tahunan menambahkan `year`.
 
-Baris unit menambahkan `unit_id`, `unit`, `completed_percent`, dan `unfinished` pada struktur total. `queues` menggunakan key `awaiting_evidence`, `pic_revision`, `awaiting_verification`, `awaiting_validation`, `verifier_revision`. `ageBuckets` berisi objek `name`, `range`, `value`.
+Baris unit menambahkan `unit_id`, `unit`, `completed_percent`, dan `unfinished` pada struktur total. Di dashboard langsung, persentase selesai dihitung server sebagai jumlah rekomendasi SS dibagi seluruh rekomendasi; `unfinished` adalah seluruh rekomendasi dikurangi SS. Rekap manual menyimpan nilai persentase/unfinished sebagai data input, bukan menghitungnya dari task queue. `queues` operasional memakai key `awaiting_evidence`, `pic_revision`, `awaiting_verification`, `awaiting_validation`, `verifier_revision`; `ageBuckets` memuat `name`, `range`, `value`. Pada data recap saat ini dua properti itu null dan widget terkait disembunyikan; jangan menganggap kosong bermakna nol.
 
 ## Dataset yang terpasang
 
-Sumber: `Data Rekap Temuan (1).xlsx`. Ringkasan dan enam baris tahunan 2020–2025 menggunakan blok ITTAMA pada sheet `Rekapan Pemantauan Oleh Masing-`, baris 4–10. Grafik unit menggunakan sepuluh subtotal pada sheet `Rekapan Pemantaua TL APIP per U`: baris 14, 29, 39, 50, 61, 70, 80, 89, 98, 110.
+Konfigurasi lokal saat ini mengaktifkan `available`, berisi tanggal posisi `16 November 2026`, totals/rows tahunan dan unit; `queues` serta `ageBuckets` tetap `null` dan ditandai tidak tersedia. Catatan asal berikut adalah metadata historis yang tersimpan dalam dokumentasi terdahulu, bukan file sumber yang dapat diverifikasi ulang dari konfigurasi: `Data Rekap Temuan (1).xlsx`, blok ITTAMA pada sheet `Rekapan Pemantauan Oleh Masing-`, baris 4–10; subtotal unit pada sheet `Rekapan Pemantaua TL APIP per U`, baris 14, 29, 39, 50, 61, 70, 80, 89, 98, 110. Validitas angka dan posisi data tetap harus dikonfirmasi pemilik dataset sebelum dipakai sebagai laporan resmi.
 
 Angka uang disimpan sebagai string desimal sesuai nilai tersimpan dalam Excel. Tanda `-`, `Rp -`, dan sel kosong pada subtotal unit diterjemahkan menjadi nol untuk keperluan grafik agregat; bukan data SLA. Nama unit mengikuti sumber, tanpa pemetaan induk Eselon 1. Total ITTAMA tidak dihitung ulang dari subtotal unit. Selisih total dan rincian status Puskris dicatat di halaman. Tanggal posisi data belum diberikan.
 
-Antrean proses dan SLA tidak tersedia: `queues` dan `ageBuckets` bernilai `null` di konfigurasi, lalu controller mengirim array kosong disertai flag ketersediaan `false`. Widget antrean proses dan distribusi sisa waktu disembunyikan khusus di Dashboard Rekapitulasi; dashboard operasional tetap menampilkannya.
+Antrean proses dan distribusi umur/SLA tidak tersedia pada data rekap manual: `queues` dan `ageBuckets` bernilai `null` dalam konfigurasi. Controller memakai array kosong sebagai fallback props, namun `queuesAvailable`/`agesAvailable` tetap `false`; widget yang bergantung data tidak ditampilkan. Dashboard operasional menghitung datanya sendiri dari workflow langsung.

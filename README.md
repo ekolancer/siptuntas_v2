@@ -1,6 +1,16 @@
 # SIP-TUNTAS
 
-Implementasi aplikasi pengawasan dan tindak lanjut audit berbasis Laravel 13, Vue, TypeScript, Inertia, dan PostgreSQL. Paket ini disiapkan untuk integrasi database serta pengujian penerimaan di komputer/server pengembangan Anda.
+> **Jenis dokumen:** Portal proyek dan panduan mulai
+>
+> **Status:** Referensi implementasi; bukan sertifikasi kesiapan produksi
+>
+> **Pemilik:** [TBD: penanggung jawab dokumentasi]
+>
+> **Terakhir diperbarui:** 23 November 2026
+>
+> **Dokumen terkait:** [Indeks dokumentasi](docs/README.md), [Alur bisnis](docs/rancangan/05-flowchart-temuan-apip.md), [Deployment](docs/deployment-dev.md)
+
+Aplikasi pengawasan dan tindak lanjut audit berbasis Laravel 13, Vue, TypeScript, Inertia, dan PostgreSQL. Ruang lingkup aktif adalah laporan, temuan, saran, bukti, penilaian, administrasi akses, dan operasional. Portal publik, berita, dokumen publik, persuratan, disposisi, serta diklat bukan modul aktif.
 
 ## Dokumentasi
 
@@ -9,8 +19,7 @@ Implementasi aplikasi pengawasan dan tindak lanjut audit berbasis Laravel 13, Vu
 
 ## Isi aplikasi
 
-- Portal berita dan dokumen publik, terpisah dari ruang kerja pegawai.
-- Master organisasi Eselon I/II, klasifikasi inspektorat, pegawai, foto, dan riwayat diklat/sertifikat.
+- Master organisasi Eselon I/II, klasifikasi inspektorat, pegawai, foto, dan impor pegawai.
 - Akun berbasis pegawai; login email atau username, pemulihan password, TOTP dan recovery codes.
 - Role/permission yang dapat diubah UI; satu penugasan cakupan aktif per akun.
 - Scope global, unit diperiksa Eselon I, unit diperiksa Eselon II, dan inspektorat penanggung jawab.
@@ -19,7 +28,6 @@ Implementasi aplikasi pengawasan dan tindak lanjut audit berbasis Laravel 13, Vu
 - Nilai pengajuan dan penilaian terpisah. Status/nilai resmi SS maupun BSS berasal dari penilaian Verifikator yang disetujui Admin. Nominal dihitung sebagai string desimal eksak.
 - Finalisasi, koreksi, pengalihan inspektorat, penutupan laporan dan pembukaan kembali selektif, dengan versi serta riwayat.
 - Dashboard, rekap nilai diakui/sisa, ekspor CSV privat melalui queue, dan pemeriksaan ulang akses saat unduh.
-- Administrasi berita, dokumen, surat masuk/keluar, dan disposisi.
 - Pengaturan situs/tema, SMTP terenkripsi, kewajiban TOTP, retensi, dan monitoring; audit aktivitas, ekspor audit, serta log operasional tersanitasi.
 
 Role awal adalah konfigurasi seed. Kode tidak memberikan bypass berdasarkan nama Sysadmin/Admin. Hak finalisasi, close, dan reopen dapat dipindahkan melalui permission.
@@ -32,11 +40,11 @@ Role awal adalah konfigurasi seed. Kode tidak memberikan bypass berdasarkan nama
 - Node.js 24 sesuai lingkungan build paket, atau versi yang memenuhi persyaratan dependency dalam lockfile; npm tersedia untuk `npm ci` dan build.
 - Web server mengarah ke folder `public`; untuk pengembangan dapat memakai `php artisan serve`.
 
-Arsip menyertakan source, lockfile, migration, seed, pengujian, dan asset frontend hasil build. `vendor` dan `node_modules` tidak disertakan; dependency dipasang dari lockfile. Database, kredensial, file bukti, dan sesi pengembangan tidak disertakan.
+Repository menyertakan source, lockfile, migration, seed, dan pengujian. Dependency serta asset frontend harus dipasang/dibangun pada lingkungan tujuan. `vendor`, `node_modules`, hasil build, database, kredensial, dan file bukti lokal bukan bagian source yang dilacak.
 
 ## 2. Instalasi
 
-Ekstrak ZIP ke direktori baru, lalu buka terminal di folder `sip-tuntas-app`.
+Siapkan checkout repository pada direktori aplikasi, lalu buka terminal di direktori tersebut. Langkah berikut untuk database baru milik lingkungan tujuan; jangan menunjuk database aplikasi lama atau data yang belum dicadangkan.
 
 ```bash
 composer install
@@ -79,6 +87,8 @@ php artisan key:generate
 php artisan migrate
 php artisan db:seed
 php artisan sip-tuntas:bootstrap
+npm ci
+npm run build
 php artisan serve
 ```
 
@@ -103,13 +113,15 @@ Pengaturan teknis sensitif meminta konfirmasi password. Sysadmin tidak otomatis 
 
 ## 4. Alur penggunaan
 
-Buat laporan dengan sumber, tanggal, dan judul. Kombinasi sumber/tanggal/judul yang dinormalisasi harus unik. Satu laporan dapat berisi beberapa temuan dan setiap temuan wajib memiliki tepat satu saran aktif.
+Buat laporan dengan sumber, tanggal, dan judul. Kombinasi sumber/tanggal/judul yang dinormalisasi harus unik. Satu laporan dapat berisi beberapa temuan dan setiap temuan wajib memiliki 1 sampai 200 saran aktif. Saran adalah rekomendasi hasil pemeriksaan; masing-masing diproses mandiri.
 
-Untuk saran keuangan, alokasi nilai harus cocok dengan nilai acuan temuan. Input nominal memakai titik desimal tanpa pemisah ribuan, misalnya `100000000.00`. Saran nonkeuangan memakai nominal kosong. Nilai asli/BTL awal tetap tersimpan ketika acuan dikoreksi.
+Nilai acuan temuan merupakan jumlah acuan saran keuangan aktif. Nilai yang dikirim ke backend memakai string desimal, misalnya `100000000.00`; antarmuka input nominal menangani format tampilannya. Saran nonkeuangan tidak memakai nominal. Riwayat nilai asli tetap tersimpan ketika acuan dikoreksi.
 
 PIC mengirim nominal/deskripsi dan bukti untuk satu saran pada temuan terkait. Verifikator menilai kiriman terbaru dengan usulan SS/BSS, nilai keuangan, deskripsi wajib, serta arahan perbaikan saat BSS. Admin menyetujui penilaian tanpa input status atau nominal kedua, atau mengembalikannya ke Verifikator. BSS yang disetujui dikembalikan ke PIC untuk perbaikan bukti. SS keuangan harus memenuhi acuan; BSS menerima nilai nol sampai acuan. Sisa nol sendiri tidak membuat SS.
 
-Revisi bukti atau review membatalkan penilaian aktif temuan terkait. Riwayat lama tetap tersedia. Setelah seluruh temuan mempunyai SS yang disetujui Admin dan berlaku, IRTAMA mengunggah PDF Pernyataan Tuntas. Sekretariat berpermission close dan cakupan seluruh laporan baru dapat menutupnya dengan alasan jika surat tersebut masih berlaku. Laporan tidak ditutup otomatis. Laporan tertutup mengunci perubahan bisnis. Reopen memerlukan permission, alasan, dan pilihan temuan terdampak; penilaian temuan lain dipertahankan.
+Revisi bukti membatalkan penilaian dan persetujuan saran target; review baru membatalkan persetujuan sebelumnya. Hasil saran lain dan seluruh riwayat tetap tersedia. Temuan tuntas jika seluruh saran aktif memiliki SS yang berlaku. SS berarti sesuai, BSS belum sesuai, dan BTL belum ditindaklanjuti atau belum memiliki hasil resmi yang berlaku. Progres Parsial berarti sebagian saran SS, bukan sinonim BSS.
+
+Sesudah seluruh temuan tuntas, petugas berwenang mengunggah PDF Pernyataan Tuntas. Penutupan memerlukan permission, cakupan seluruh laporan, alasan, dan surat yang masih berlaku. Laporan tidak ditutup otomatis; laporan tertutup mengunci perubahan bisnis. Pembukaan kembali memerlukan permission, alasan, dan pilihan temuan terdampak, membatalkan surat tetapi tidak otomatis membatalkan persetujuan saran. Koreksi identitas laporan juga membatalkan surat, bukan persetujuan saran. Laporan yang seluruh temuannya memenuhi kriteria penyelesaian historis memiliki pengecualian surat baru; lihat [flowchart bisnis](docs/rancangan/05-flowchart-temuan-apip.md).
 
 Koreksi substansi dilakukan melalui aksi Koreksi. Pengalihan inspektorat menggunakan aksi terpisah dan tidak otomatis membatalkan penilaian. Arsip transaksi temuan/laporan tidak dibuka sebagai jalan untuk melewati syarat penyelesaian.
 
@@ -147,7 +159,7 @@ SMTP dapat dikonfigurasi di Pengaturan Aplikasi. Password tersimpan terenkripsi 
 
 ## 7. Frontend dan pengembangan
 
-Asset build sudah disertakan. Untuk mengubah frontend:
+Untuk memasang dependency frontend dan menjalankan pengembangan:
 
 ```bash
 npm ci
@@ -177,7 +189,7 @@ Pengujian PostgreSQL disediakan terpisah. Buat database khusus yang namanya bera
 php artisan test --configuration=phpunit.postgres.xml
 ```
 
-Lihat [arsip verifikasi awal](docs/archive/verification-status-2026-10-28.md) untuk bukti historis dan batas pemeriksaan paket awal. Catatan tersebut bukan status pengujian versi terkini. Uji beban, backup/restore, review keamanan independen, dan UAT organisasi tetap harus dilakukan sebelum produksi.
+Lihat [status dan batas verifikasi](docs/archive/verification-status-2026-10-28.md) untuk pemetaan pemeriksaan implementasi saat ini. Nama berkas dipertahankan untuk kompatibilitas tautan; hasil tes harus dibaca sesuai waktu dan lingkungan eksekusi yang dicatat. Uji beban, backup/restore, review keamanan independen, dan UAT organisasi tetap harus dilakukan sebelum produksi.
 
 ## 9. Konfigurasi teknis awal
 
@@ -189,8 +201,7 @@ Lihat [arsip verifikasi awal](docs/archive/verification-status-2026-10-28.md) un
 | Bukti                   | Maksimal 10 berkas, masing-masing 10 MiB, dan 20 tautan per pengajuan |
 | Format bukti            | PDF, PNG/JPEG, DOCX, XLSX, CSV, TXT                                   |
 | Foto pegawai            | PNG/JPEG, maksimal 5 MiB                                              |
-| Sertifikat diklat       | PDF, maksimal 10 MiB                                                  |
-| Lampiran konten/surat   | PDF/DOC/DOCX/XLS/XLSX/PNG/JPEG, maksimal 10 MiB                       |
+| Pernyataan Tuntas       | PDF; lihat batas unggahan pada controller laporan                     |
 | Retensi audit           | 365 hari; batas konfigurasi 30–3650 hari                              |
 | Retensi log operasional | 30 hari; batas konfigurasi 7–3650 hari                                |
 | Heartbeat stale         | Lima menit                                                            |

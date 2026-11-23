@@ -1,10 +1,15 @@
 # Scoped report deletion CLI
 
+> **Updated:** 2026-11-23
+> **Status:** Operator guide derived from current command/service source; not a test or production-approval record.
+> **Owner:** TBD
+> **Sources:** [command](../app/Console/Commands/SipTuntasBulkDeleteReports.php), [service](../app/Services/PermanentDeletionService.php), [feature tests](../tests/Feature/BulkDeleteReportsCommandTest.php), [deletion tests](../tests/Feature/PermanentDeletionTest.php).
+
 Command: `php artisan sip-tuntas:reports-delete`.
 
-Preview is default. Execution is permanent, restricted to `local` or `testing`, and requires an explicit operator, reason (5–2000 characters), and typed `HAPUS`. There is no automatic operator selection or `--force` bypass. Never use this command against main/production data, including by changing `APP_ENV` to bypass the restriction. Back up disposable development data before execution.
+**Destructive action.** Preview is default. Execution permanently deletes matching report and workflow rows. Allowed only when Laravel environment is `local` or `testing`; never change `APP_ENV` to bypass this check. Do not use against production or primary data. No automatic actor and no `--force` bypass. Use only explicitly disposable, authorized data.
 
-## Preview
+## Preview and scope
 
 ```bash
 php artisan sip-tuntas:reports-delete --actor=42 --source=APIP --year=2026
@@ -12,34 +17,38 @@ php artisan sip-tuntas:reports-delete --actor=42 --unit=12
 php artisan sip-tuntas:reports-delete --actor=42 --id=101 --id=102
 ```
 
-IDs above are examples; replace with verified local IDs. At least one of `--source`, `--year`, `--unit`, or repeatable `--id` is mandatory. Multiple filters intersect, not union.
+IDs are examples; substitute verified local IDs. At least one of `--source`, `--year`, `--unit`, or repeatable `--id` is required. Multiple filters intersect.
 
-- `--source`: exactly `APIP`, `BPK`, or `BPKP`.
+- `--source`: exact `APIP`, `BPK`, or `BPKP`.
 - `--year`: four digits, 1900–2200.
-- `--unit`: existing positive organizational unit ID. Selects only reports with findings, all belonging to that exact audited unit. Mixed-unit reports are excluded, not partially deleted.
-- `--id`: positive integer report ID. Duplicates, missing IDs, or IDs outside other supplied filters reject the batch.
-- `--actor`: positive user ID with active, valid assignment granting `reports.delete`. AccessService checks permission and full report coverage for preview and execution. Inaccessible targets reject the entire selection.
+- `--unit`: existing positive organizational unit ID. Selects reports with findings, all of which belong to that exact audited unit. Mixed-unit reports are excluded, not partially deleted.
+- `--id`: positive report IDs. Duplicate IDs, missing IDs, or IDs not matching other supplied filters reject the batch.
+- `--actor`: positive active user ID with valid assignment granting `reports.delete`. Access is checked for preview and execution; actor must cover every report. Inaccessible targets reject the entire selection.
 
-Preview lists report IDs, sources, titles, years, lifecycle status, and aggregate report/finding/recommendation/submission-attachment/completion-statement counts. Attachment counts include external links; completion statements are counted separately. Counts describe database rows, not unique physical files. Closed reports are shown but reject the operation. Reopen through the normal authorized lifecycle workflow first; this command never reopens automatically.
+Preview lists matching IDs, source, title, year, lifecycle, and aggregate counts for reports/findings/recommendations/attachments/completion statements. Attachment count includes external links and counts database rows, not unique physical files. Closed reports appear in preview but reject the operation. Reopen via normal authorized lifecycle workflow first; command never reopens automatically.
 
-## Execute
+## Execution requirements
 
 ```bash
 php artisan sip-tuntas:reports-delete --actor=42 --id=101 --id=102 --execute --reason="Remove disposable imported fixtures"
 ```
 
-Check the preview printed by this invocation, then enter exactly `HAPUS` at the prompt. `yes`, empty input, and `--no-interaction` do not authorize deletion. Cancellation returns a nonzero exit code. Empty selections change nothing.
+Review preview printed by this invocation. Command then requires interactive input exactly `HAPUS`. `yes`, blank input, and `--no-interaction` do not authorize deletion. Cancellation exits nonzero. Reason must contain 5–2000 characters. Empty match changes nothing.
 
-Execution locks and rechecks scoped report IDs, report versions, findings, recommendations, attachments and completion statements against the in-process preview snapshot. Scope/data drift, revoked access, stale versions, closed reports, or any deletion failure roll back the whole batch, including deletion audit entries. Rerun preview after resolving drift. Locks follow the existing parent-report locking convention used by workflow writes; SQLite testing does not prove production database concurrency behavior.
+Execution locks and rechecks selected IDs, versions, report snapshot, scope and authorization against preview. Scope/data drift, revoked access, stale versions, closed reports, or any deletion failure roll back entire batch, including deletion audit records. Rerun preview after resolving drift. Locks follow existing parent-report locking convention; SQLite tests do not prove production DB concurrency behavior.
 
-Existing audit logs remain. Successful deletion adds one `reports.deleted` audit per report under the explicit actor, including reason and authority snapshot. Historical import recommendation mappings are removed with their findings; batch provenance records remain. Finding and available recommendation workflow pointers are cleared before child rows are removed.
+## Deleted and retained data
 
-Asset cleanup is scheduled only after the outer transaction commits. Still-referenced/shared assets remain protected by `UnusedAssetCleanup`; storage failures are logged and may require operator cleanup. A successful database deletion does not guarantee every physical file was removed. No audit log purge or import-batch purge is performed.
+Report and finding workflow children are removed transactionally, including recommendations, submissions/items/attachments, reviews, finalizations, returns, invalidations, lifecycle events/statements, related historical import recommendation mappings, and finding notifications. Historical import batch provenance remains. Existing audit logs remain; each successful report deletion records `reports.deleted` under explicit actor, reason, and authority snapshot. No audit-log or import-batch purge occurs.
+
+Asset cleanup is scheduled only after outer transaction commits. Still-referenced/shared assets remain protected by `UnusedAssetCleanup`. Storage failures are logged and may need operator cleanup; successful DB deletion does not guarantee physical file removal.
 
 ## Isolated validation
+
+Use disposable in-memory SQLite only; never substitute normal application DB settings:
 
 ```bash
 APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: DB_URL='' vendor/bin/phpunit tests/Feature/PermanentDeletionTest.php tests/Feature/BulkDeleteReportsCommandTest.php tests/Feature/UnusedAssetCleanupTest.php
 ```
 
-This uses disposable in-memory SQLite, not application data. Do not run destructive commands against the normal development database to validate this feature.
+Tests are documented as available checks, not as executed for this documentation update. No deletion or migration was run while updating this guide.

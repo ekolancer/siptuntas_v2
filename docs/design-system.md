@@ -1,5 +1,12 @@
 # Komponen antarmuka SIP-TUNTAS
 
+| Metadata | Nilai |
+|---|---|
+| Diperbarui | 2026-11-23 |
+| Status | Referensi turunan implementasi komponen yang tersedia |
+| Pemilik | TBD |
+| Terkait | [Token warna](./color-tokens.md), [Panduan custom layout](./panduan-custom-layout.md), [Dashboard](./dashboard-design.md) |
+
 Komponen domain berada di `resources/js/components/sip-tuntas/`. Primitive UI
 berada di `resources/js/components/ui/`; komponen domain menggunakan primitive
 yang sudah tersedia dan mempertahankan token serta kelas visual aplikasi.
@@ -31,7 +38,7 @@ melakukan submit. Gunakan `type="submit"` untuk menyimpan form.
     @click="archive"
 >Arsipkan</ActionButton>
 <ActionButton variant="secondary" as-child>
-    <Link href="/reports">Buka laporan</Link>
+    <Link href="/laporan">Buka laporan</Link>
 </ActionButton>
 ```
 
@@ -65,9 +72,11 @@ diteruskan. Komponen tidak mengambil data atau menghitung nilai bisnis.
 </div>
 ```
 
-## Cakupan migrasi awal
+## Cakupan yang dirujuk
 
-- Dashboard menggunakan ActionButton, ContentSection, dan StatItem.
+Catatan migrasi berikut berasal dari dokumentasi terdahulu. Keberadaan/prop aktual setiap komponen harus dicocokkan ke berkas Vue; daftar ini bukan jaminan seluruh halaman masih memakai tiap primitive.
+
+- Dashboard memiliki komponen khusus dan shared components; cek `resources/js/pages/Dashboard.vue` sebelum mengubah.
 - Halaman administrasi bersama menggunakan ActionButton untuk tombol serta
   tautan ekspor CSV.
 - Monitoring menggunakan ActionButton dan StatItem.

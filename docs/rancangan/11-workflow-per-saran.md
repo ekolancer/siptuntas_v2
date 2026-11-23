@@ -1,63 +1,41 @@
 # Workflow mandiri per saran
 
-## Tujuan dan aturan bisnis
+> **Tanggal pembaruan:** 2026-11-23
+> **Status:** Ringkasan source-derived; tidak mengklaim tes runtime dijalankan pada tanggal ini.
+> **Pemilik:** TBD
+> **Sumber:** [FindingWorkflow](../../app/Services/FindingWorkflow.php), [FindingController](../../app/Http/Controllers/FindingController.php), [ReportController](../../app/Http/Controllers/ReportController.php), [RecommendationLifecycleTest](../../tests/Feature/RecommendationLifecycleTest.php), [WorkflowSmokeTest](../../tests/Feature/WorkflowSmokeTest.php), [historical import](../../app/Http/Controllers/HistoricalFindingImportController.php).
 
-Satu laporan memiliki banyak temuan. Setiap temuan memiliki minimal satu saran aktif, dengan batas teknis 200. Setiap saran menjalani pengajuan bukti, verifikasi, pengembalian, dan persetujuan sendiri. Dokumen ini menggantikan aturan kardinalitas satu saran pada dokumen 05 dan 08; hasil validasi historis di dokumen tersebut bukan bukti validasi perubahan ini.
+## Aturan dan status
 
-| Tingkat | Status | Aturan |
-| --- | --- | --- |
-| Saran | BTL, BSS, SS | Mengikuti penilaian yang berlaku pada versi saran tersebut. |
-| Temuan | Belum tuntas, Tuntas | Tuntas hanya jika seluruh saran aktif memiliki SS yang berlaku. |
-| Progres temuan | Belum ada saran SS, Parsial, Seluruh saran SS | Parsial berarti sebagian, bukan seluruh, saran aktif SS. BSS bukan sinonim Parsial. |
-| Laporan | Terbuka, Ditutup | Penutupan mensyaratkan seluruh temuan tuntas dan Pernyataan Tuntas yang berlaku. |
+Satu laporan dapat berisi banyak temuan. Tiap temuan memiliki **1–200 saran aktif**. Setiap saran menjalani bukti, verifikasi, pengembalian, dan persetujuan secara terpisah.
 
-Persentase, bila ditampilkan, merupakan persentase jumlah saran SS, bukan persentase penyelesaian substansi atau nominal. Total nilai temuan merupakan jumlah nilai acuan saran keuangan aktif; saran nonkeuangan tidak memakai nominal.
+| Tingkat | Status / kondisi | Ketentuan |
+|---|---|---|
+| Saran | BTL, BSS, SS | Status bisnis mengikuti finalisasi yang masih berlaku pada versi saran. |
+| Temuan | Belum tuntas / tuntas | Tuntas hanya bila semua saran aktif SS berlaku. |
+| Progres | Belum ada SS / parsial / seluruhnya SS | Parsial adalah sebagian saran SS; BSS bukan status progres. |
+| Laporan | Terbuka / ditutup | Close memerlukan semua temuan lengkap. Workflow baru juga memerlukan Pernyataan Tuntas berlaku; laporan yang sepenuhnya lengkap historis dari import dikecualikan dari assertion surat di `changeReport()`. |
 
-## Alur per saran
+Persentase, jika disajikan, menghitung jumlah saran SS. Nominal total merangkum nilai acuan saran keuangan aktif; saran nonkeuangan tidak memiliki nominal.
 
-```mermaid
-flowchart TD
-    A[Saran aktif BTL] --> B[PIC mengajukan bukti untuk saran ini]
-    B --> C[Verifikator menilai SS atau BSS]
-    C --> D[Admin memeriksa penilaian]
-    D --> E[Persetujuan SS]
-    D --> F[Persetujuan BSS dan pengembalian ke PIC]
-    D --> G[Pengembalian ke Verifikator]
-    F --> B
-    G --> C
-    E --> H[Saran selesai]
-```
+## Alur tiap saran
 
-Lampiran atau tautan dalam satu pengajuan hanya terkait satu saran. Pengajuan saran B tidak membatalkan pengajuan, review, atau persetujuan saran A. Nilai pengajuan dan review tidak otomatis mengurangi sisa; nilai diakui mengikuti persetujuan yang masih berlaku.
+PIC mengajukan bukti untuk saran terpilih; submission mewajibkan bukti dukung per saran, dan satu lampiran hanya boleh terkait tepat satu saran. Verifikator memberi SS/BSS, deskripsi, nominal bila keuangan, serta arahan wajib untuk BSS. SS keuangan harus memenuhi acuan; nilai review tidak boleh melebihinya. Admin memutuskan review terkini: menyetujui tanpa mengirim status/nilai terpisah, mengembalikan ke Verifikator, atau menyetujui BSS dan mengembalikan ke PIC. Jalur BSS mengikat persetujuan serta return dalam transaksi. Target lintas temuan atau data stale ditolak.
 
-## Koreksi dan riwayat
+Pengajuan bukti baru membatalkan penilaian/persetujuan saran yang terdampak. Koreksi substansi saran menaikkan versi dan menyimpan riwayat; perubahan urutan saja tidak menandai perubahan substansi. Menambah saran memulai saran itu dari BTL; saran lain tetap berlaku. Pengarsipan saran mensyaratkan alasan/audit dan paling sedikit satu saran aktif tetap ada. Laporan tertutup menolak mutasi; buka kembali lebih dahulu.
 
-- Koreksi isi, jenis, atau nilai acuan membuka ulang saran yang berubah dan membatalkan penilaian aktifnya. Riwayat tetap ada.
-- Mengubah urutan tidak mengubah versi substansi dan tidak membatalkan persetujuan.
-- Menambah saran memulai saran baru dari BTL. Hasil saran lain tetap berlaku.
-- Koreksi substansi bersama temuan harus mengidentifikasi saran terdampak.
-- Mengarsipkan saran memerlukan alasan dan audit; minimal satu saran aktif tetap wajib.
-- Perubahan yang memengaruhi kelayakan penutupan membatalkan Pernyataan Tuntas terkait.
-- Laporan ditutup menolak perubahan. Petugas berwenang wajib membuka kembali lebih dahulu; pembukaan laporan sendiri tidak otomatis menghapus persetujuan tiap saran.
+## Lifecycle laporan, koreksi, dan sejarah
 
-## Data development dan penerapan
+Close memerlukan laporan berisi temuan aktif dan setiap temuan lengkap. Untuk data workflow kini, `CompletionStatementService::assertCurrent()` juga memastikan surat berlaku. Reopen mensyaratkan daftar temuan terdampak valid; hanya temuan yang dipilih yang mendapat lock-version increment dan penilaian terdampak ditangani sesuai alur. Snapshot dan lifecycle event dicatat.
 
-Tidak ada penghapusan otomatis saat migration. Konversi lengkap riwayat development bukan syarat penerimaan. Pembersihan data dilakukan eksplisit melalui CLI berdasarkan scope yang diperiksa operator. Jangan menjalankan migration atau penghapusan pada data yang tidak diizinkan.
+`FindingWorkflow::correctReport()` mengubah identitas laporan di dalam transaksi setelah memeriksa duplikasi. Koreksi **menginvalidasi Pernyataan Tuntas saja**; tidak membatalkan review/finalisasi saran. Pengalihan unit sendiri mempertahankan penilaian/surat sesuai source lifecycle.
 
-Status implementasi dan hasil pemeriksaan harus mengikuti hasil tes aktual, bukan sekadar aturan dalam dokumen ini.
+Pengecualian histori: `isHistoricallyComplete()` mengenali kondisi SS tertentu dari historical import, dan close tidak mewajibkan surat bila semua temuan sepenuhnya historis lengkap. Jangan menerapkan pengecualian ini pada workflow baru.
 
-## Kriteria penerimaan
+## Data, verifikasi, dan batas
 
-1. Pencatatan 1 sampai 200 saran berhasil; 0 dan 201 ditolak tanpa penyimpanan sebagian.
-2. Saran A dapat SS sementara B belum diajukan; proses B tidak membatalkan A.
-3. Bukti tidak dapat dibagikan dalam satu pengajuan ke beberapa saran.
-4. Pengembalian dan koreksi setelah SS hanya memengaruhi saran target.
-5. ID lintas temuan, versi usang, dan aksi tanpa izin ditolak.
-6. Sebagian SS menghasilkan Parsial dan Belum tuntas; seluruh SS menghasilkan Tuntas.
-7. Penutupan laporan ditolak sampai seluruh saran aktif SS dan surat berlaku.
-8. Nominal dashboard, ekspor, dan detail berasal dari hasil masing-masing saran yang berlaku.
-9. CLI menghapus hanya scope eksplisit, dengan pratinjau, konfirmasi, audit, dan perlindungan berkas yang masih dipakai.
+Migration `2026_11_21_000001_allow_multiple_active_recommendations` menghapus unique index lama satu-saran; `FindingWorkflow` dan validasi controller membatasi 1–200. Migration `2026_11_21_000002_add_recommendation_workflow_state` menginisialisasi state dalam batch. Pembacaan source tidak membuktikan migration telah dijalankan pada database mana pun. Tes yang relevan tercantum pada tautan di atas, tetapi tidak dijalankan dalam pembaruan dokumen ini.
 
-## Arah antarmuka
+## Tautan
 
-Tampilan mengikuti desain SIP-TUNTAS yang sudah ada: ENERGY 1 / RHYTHM 1 / MOTION 1. Warna, tipografi, dan komponen dipertahankan agar perubahan workflow tidak mengubah kebiasaan pengguna. Pengelompokan per saran membedakan target tindakan; label progres memisahkan penilaian substansi dari penyelesaian temuan. Tidak ada aset visual baru.
+[Flowchart](05-flowchart-temuan-apip.md) · [Catatan satu-saran historis](08-single-recommendation.md) · [Validasi historis](07-validasi-alur-temuan.md) · [Penghapusan permanen](10-penghapusan-permanen.md) · [CLI deletion](../cli-bulk-report-deletion.md).

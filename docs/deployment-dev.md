@@ -1,67 +1,43 @@
-# Panduan Deployment Server Dev SIP-TUNTAS
+# Panduan deployment dev SIP-TUNTAS
 
-Panduan ini menggunakan Linux, Nginx, PHP-FPM, dan PostgreSQL. Ganti URL repository, branch, domain, lokasi proyek, pengguna proses, dan versi PHP sesuai server.
+Panduan ini merangkum konfigurasi yang ada di repository untuk Linux, Nginx, PHP-FPM, dan PostgreSQL. Sesuaikan path, domain, user layanan, dan versi binary dengan host. Dokumen ini bukan bukti bahwa deployment, backup, atau restore telah diuji.
 
-## 1. Prasyarat
+## Persyaratan dan sumber konfigurasi
 
-- PHP 8.3 atau lebih baru yang kompatibel dengan `composer.lock`, berikut ekstensi PHP yang dibutuhkan dependency.
-- Composer, Git, Node.js, dan npm yang kompatibel dengan lockfile proyek.
-- PostgreSQL dengan database serta pengguna khusus aplikasi yang sudah dibuat.
-- Nginx dan PHP-FPM.
-- Domain dev dengan HTTPS.
-- Supervisor atau systemd untuk menjalankan queue worker secara persisten.
+- PHP `^8.3` dan ekstensi yang dibutuhkan `composer.lock`; Composer 2.
+- Node.js 22 (versi CI) dan npm; gunakan `package-lock.json` melalui `npm ci`.
+- PostgreSQL; `.env.example` menetapkan `DB_CONNECTION=pgsql`.
+- Nginx/PHP-FPM, HTTPS, dan pengelola proses seperti Supervisor atau systemd.
+- Pengguna deployment dan layanan harus memiliki akses minimum yang diperlukan ke source, `.env`, `storage`, dan `bootstrap/cache`.
 
-Pastikan perubahan lokal, termasuk seeder unit BNPB, telah di-commit dan di-push ke branch deployment.
+CI saat ini menggunakan PHP 8.3/Node 22 dan menjalankan `composer setup`, lalu `composer ci:check`. CI tidak menguji provisioning host, PostgreSQL produksi, HTTPS, worker, atau backup/restore. `composer setup` menjalankan migration; jangan gunakan sebagai langkah setup deployment.
 
-## 2. Instalasi pertama
+## Instalasi baru
 
-### 2.1. Ambil source dan dependency
-
-Jalankan sebagai pengguna deployment yang memiliki akses tulis ke direktori proyek:
+Siapkan host dan database kosong secara terpisah terlebih dahulu. Jalankan sebagai pengguna deployment:
 
 ```bash
 git clone <URL_REPOSITORY> /var/www/siptuntas
 cd /var/www/siptuntas
 git checkout <BRANCH_DEV>
-
 composer install --no-dev --prefer-dist --optimize-autoloader
 npm ci
-```
-
-### 2.2. Konfigurasi environment
-
-```bash
 cp .env.example .env
-nano .env
 ```
 
-Isi konfigurasi server:
+Edit `.env` secara langsung; setidaknya konfigurasi `APP_ENV=production` (atau environment staging yang sesuai), `APP_DEBUG=false`, URL HTTPS, zona waktu `Asia/Jakarta`, kredensial PostgreSQL unik, `MAIL_*` sesuai provider, dan:
 
 ```dotenv
-APP_NAME=SIP-TUNTAS
-APP_ENV=staging
-APP_DEBUG=false
-APP_URL=https://dev.domain-anda.id
-APP_TIMEZONE=Asia/Jakarta
-
-DB_CONNECTION=pgsql
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_DATABASE=sip_tuntas_dev
-DB_USERNAME=sip_tuntas_dev
-DB_PASSWORD=password_database
-
-SESSION_DRIVER=file
 SESSION_SECURE_COOKIE=true
-CACHE_STORE=file
 QUEUE_CONNECTION=database
+CACHE_STORE=file
 FILESYSTEM_DISK=local
 SIP_TUNTAS_RETENTION_ENABLED=false
 ```
 
-Sesuaikan konfigurasi SMTP jika aplikasi akan mengirim email. Jangan memasukkan `.env` atau password server ke repository. `SESSION_SECURE_COOKIE=true` membutuhkan akses melalui HTTPS.
+`.env.example` adalah template lokal: `APP_DEBUG=true`, `LOG_LEVEL=debug`, `MAIL_MAILER=log`, dan `SESSION_SECURE_COOKIE` tidak diatur. Jangan salin nilai lokal tersebut tanpa meninjau konfigurasi server. Jangan commit `.env`/secret. Gunakan HTTPS saat mengaktifkan secure cookie. Simpan `APP_KEY` secara aman; backup key bersama data terenkripsi. Jangan jalankan `key:generate` lagi pada instalasi yang sudah memiliki data terenkripsi.
 
-### 2.3. Inisialisasi database dan akun pengelola
+Inisialisasi hanya pada database baru yang telah dipastikan benar:
 
 ```bash
 php artisan key:generate
@@ -70,11 +46,9 @@ php artisan db:seed --force
 php artisan sip-tuntas:bootstrap
 ```
 
-Seeder utama mengisi permission, role, konfigurasi awal, serta 33 unit BNPB. Bootstrap meminta nama, email, username, dan password akun pengelola pertama. Password minimal 12 karakter; tidak ada akun atau password bawaan.
+Bootstrap membuat akun pengelola awal secara interaktif; simpan kredensial secara aman. Sebelum `migrate --force`, baca migration yang pending dan pastikan target database benar. Migration historis dapat menghapus data modul lama; backup database dan uji pemulihan sebelum upgrade. Jangan pernah gunakan `migrate:fresh` pada data yang perlu dipertahankan.
 
-Simpan dan cadangkan `APP_KEY`. Jalankan `key:generate` hanya pada instalasi pertama; mengganti kunci pada instalasi berjalan dapat membuat data terenkripsi tidak terbaca.
-
-### 2.4. Build frontend dan cache
+Build dan cache aplikasi:
 
 ```bash
 npm run build
@@ -83,118 +57,68 @@ php artisan route:cache
 php artisan view:cache
 ```
 
-Build menjalankan pemeriksaan token warna. Jika ada command yang gagal, hentikan langkah deployment dan selesaikan penyebabnya. Pastikan `public/build/manifest.json` terbentuk dan tidak ada file `public/hot` yang terbawa dari komputer lokal.
+Build menjalankan pemeriksaan token warna lalu `vp build`. Pastikan `public/build/manifest.json` tersedia dan `public/hot` tidak tertinggal. Atur Nginx document root hanya ke `/var/www/siptuntas/public`, aktifkan TLS, dan jangan sajikan root repository atau `storage` secara publik. Atur hak akses secara sempit; PHP-FPM, worker, scheduler dan deployment perlu akses konsisten ke `storage`/`bootstrap/cache`.
 
-### 2.5. Permission direktori
+## Queue worker
 
-Contoh untuk proses web dengan grup `www-data`:
+`QUEUE_CONNECTION=database` adalah default; tabel jobs harus tersedia dari migration. `BuildReportExport` menetapkan timeout job 120 detik. Contoh worker berikut memakai timeout 150 detik; atur konfigurasi `.env` agar `DB_QUEUE_RETRY_AFTER=180` (default di `config/queue.php` adalah 90 detik):
+
+```dotenv
+DB_QUEUE_RETRY_AFTER=180
+```
 
 ```bash
-sudo chgrp -R www-data storage bootstrap/cache
-sudo chmod -R ug+rwX storage bootstrap/cache
+php /var/www/siptuntas/artisan queue:work --sleep=3 --tries=3 --timeout=150
 ```
 
-Pengguna PHP-FPM, worker, scheduler, dan deployment harus memiliki akses yang sesuai ke direktori tersebut. Pastikan PHP-FPM dapat membaca source aplikasi dan `.env` tanpa menjadikan `.env` dapat diakses publik.
+`retry_after` harus lebih besar daripada timeout worker untuk mencegah job diambil ulang saat proses lama masih berjalan. Sesuaikan keduanya bila job lain memerlukan durasi lebih panjang. Kelola auto-start/restart dan waktu penghentian layanan di Supervisor/systemd. Setelah deployment, `php artisan queue:restart` meminta worker restart dengan aman; pastikan process manager menghidupkannya kembali.
 
-### 2.6. Konfigurasi web server
+## Scheduler
 
-Atur document root Nginx ke:
-
-```text
-/var/www/siptuntas/public
-```
-
-Arahkan request aplikasi ke `public/index.php`, hubungkan ke PHP-FPM, dan aktifkan HTTPS. Jangan gunakan root repository sebagai document root. Berkas bukti memakai penyimpanan privat; jangan mengekspos seluruh direktori `storage` melalui web server.
-
-## 3. Worker dan scheduler
-
-### 3.1. Queue worker
-
-Daftarkan command berikut sebagai layanan Supervisor atau systemd dengan working directory `/var/www/siptuntas`:
-
-```bash
-php /var/www/siptuntas/artisan queue:work --sleep=3 --tries=3 --timeout=120
-```
-
-Atur layanan agar otomatis mulai saat server menyala dan otomatis hidup kembali ketika worker berhenti. Gunakan pengguna yang dapat membaca `.env` serta menulis ke `storage` dan `bootstrap/cache`. Pastikan batas `retry_after` koneksi queue lebih besar daripada timeout worker, dan waktu penghentian layanan cukup untuk menyelesaikan job.
-
-### 3.2. Scheduler
-
-Jalankan `crontab -e` sebagai pengguna aplikasi, lalu tambahkan:
+Jadwalkan Laravel scheduler sekali per menit sebagai user aplikasi:
 
 ```cron
 * * * * * cd /var/www/siptuntas && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Gunakan path absolut PHP jika binary yang tersedia pada cron berbeda dari terminal. Scheduler menjalankan health check, notifikasi SLA, dan retensi bila retensi diaktifkan.
+Pakai path absolut PHP bila cron memakai PATH berbeda. `routes/console.php` menjadwalkan health check setiap menit, notifikasi SLA harian pukul 08:00, dan retensi harian pukul 02:00. Eksekusi retensi bersyarat pada `SIP_TUNTAS_RETENTION_ENABLED`; nilainya tetap `false` secara default. Jangan aktifkan retensi sebelum kebijakan retensi, akses, arsip dan pemulihan disetujui.
 
-## 4. Pemeriksaan setelah deployment
+## Upgrade
 
-```bash
-cd /var/www/siptuntas
-php artisan migrate:status
-php artisan sip-tuntas:health
-php artisan queue:failed
-```
-
-Periksa melalui browser:
-
-1. Login menggunakan akun bootstrap dan periksa profil pengelola.
-2. Pastikan unit BNPB muncul beserta hubungan induknya.
-3. Tetapkan role dan cakupan akses akun pengujian sesuai kebutuhan; Sysadmin tidak otomatis memiliki seluruh akses bisnis.
-4. Buka daftar laporan APIP, BPK, dan BPKP dengan akun yang berwenang.
-5. Coba unggah dan unduh bukti dukung menggunakan data pengujian.
-6. Coba ekspor dan pastikan worker menyelesaikannya.
-7. Periksa monitoring untuk heartbeat worker dan scheduler.
-
-Seeder mengikuti mapping organisasi yang disepakati. Form unit kerja saat ini masih membatasi validasi hierarki dua tingkat; pengeditan unit Eselon I yang berinduk ke Kepala BNPB memerlukan penyesuaian validasi aplikasi.
-
-## 5. Deployment pembaruan
-
-Sebelum pembaruan, cadangkan database, berkas unggahan privat, serta `.env`/`APP_KEY`, dan pastikan backup dapat dipulihkan. Tinjau migration yang akan dijalankan.
-
-Jalankan langkah berikut secara berurutan. Jika satu command gagal, hentikan proses; jangan langsung menjalankan `up` sebelum aplikasi siap.
+Sebelum upgrade: rencanakan maintenance, backup database, berkas privat, `.env` dan `APP_KEY`; pastikan restore dapat dilakukan; baca diff serta semua migration pending. Migration penghapusan modul lama dapat menghapus tabel/data terkait. **Jangan lanjutkan bila database target salah atau data yang diperlukan belum dipulihkan/diarsipkan.** Source rollback tidak membatalkan perubahan schema atau mengembalikan data.
 
 ```bash
 cd /var/www/siptuntas
 php artisan down
-
 git pull --ff-only
 composer install --no-dev --prefer-dist --optimize-autoloader
 npm ci
-
 php artisan optimize:clear
 npm run build
 php artisan migrate --force
-
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 php artisan queue:restart
-
 php artisan up
 ```
 
-Layanan pengelola worker harus menghidupkan worker kembali setelah `queue:restart`. Ulangi pemeriksaan pada bagian 4. Jika konfigurasi PHP-FPM atau Nginx berubah, validasi konfigurasi dan reload layanan sesuai pengaturan server.
-
-Jangan menjalankan `key:generate`, `migrate:fresh`, atau bootstrap ulang pada instalasi yang sudah berjalan.
-
-### Memperbarui unit kerja saja
-
-Jalankan jika ingin menerapkan mapping pada `BnpbOrganizationSeeder`:
+Bila langkah gagal, tahan aplikasi dalam maintenance sampai penyebab dan kondisi schema dinilai; jangan jalankan `up` secara otomatis. `migrate --force` mengubah schema/data. Jangan menjalankan `key:generate`, `migrate:fresh`, seeder bootstrap, atau seed ulang secara rutin pada instalasi berjalan. Seeder organisasi hanya dijalankan atas keputusan operator setelah meninjau dampaknya:
 
 ```bash
 php artisan db:seed --class=BnpbOrganizationSeeder --force
 ```
 
-Seeder mencocokkan unit berdasarkan kode, memperbarui nama, induk, tingkat, dan klasifikasi, serta mempertahankan ID dan status aktif unit yang sudah ada. Unit baru dibuat aktif. Kode merupakan identitas internal aplikasi, bukan kode resmi BNPB. Unit lama dengan kode berbeda tidak otomatis digabung atau dihapus.
+## Pemeriksaan operasional
 
-## 6. Migration penghapusan modul lama
+```bash
+php artisan migrate:status
+php artisan sip-tuntas:health
+php artisan queue:failed
+```
 
-Migration proyek mencakup penghapusan tabel berita, dokumen, persuratan, disposisi, dan diklat. Pada database dev lama, data modul tersebut akan terhapus ketika migration terkait dijalankan. Gunakan database terpisah dari aplikasi lama dan cadangkan data yang masih diperlukan.
+Lakukan UAT dengan akun/role uji untuk login, scope akses, bukti privat, ekspor dan penyelesaian job. Periksa status worker, scheduler, log aplikasi/PHP-FPM/Nginx, HTTPS/cookie, email jika dikonfigurasi, serta kebijakan backup/restore. `sip-tuntas:health` dan command di atas bukan pengganti UAT atau restore drill. Belum ada bukti di dokumen ini bahwa langkah-langkah tersebut telah dijalankan pada host tertentu.
 
-## 7. Jika deployment gagal
+## Diagnosis kegagalan
 
-Periksa output command, log aplikasi pada `storage/logs` atau kanal log yang dikonfigurasi, log PHP-FPM/Nginx, dan log layanan worker. Jangan menampilkan `APP_DEBUG=true` pada server yang dapat diakses publik.
-
-Pemulihan source dan database harus disesuaikan dengan migration yang telah berjalan. Mengembalikan commit saja tidak mengembalikan tabel atau data yang sudah dihapus; gunakan backup yang sesuai jika diperlukan.
+Gunakan output command, `storage/logs`/kanal log terkonfigurasi, log PHP-FPM/Nginx, dan log process manager. Jangan aktifkan `APP_DEBUG=true` di host publik. Sebelum pemulihan, identifikasi migration yang sudah diterapkan. Pulihkan source dan backup database/berkas yang konsisten; commit rollback saja tidak memulihkan tabel maupun data yang terhapus.

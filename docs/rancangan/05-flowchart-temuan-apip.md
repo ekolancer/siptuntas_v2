@@ -65,6 +65,8 @@ flowchart TD
 
 Admin tidak menginput status atau nominal keputusan kedua. Persetujuan Admin mengambil usulan status dan nilai dari versi penilaian Verifikator yang divalidasi. Jika penilaian keliru, perbaikannya dilakukan Verifikator melalui pengembalian.
 
+**Pengecualian data historis:** kode menerima penyelesaian saran dari hasil impor historis SS yang sah tanpa rangkaian bukti, review, dan persetujuan baru. Jika seluruh temuan laporan memenuhi `isHistoricallyComplete`, penutupan tidak mensyaratkan unggahan Pernyataan Tuntas baru. Untuk laporan lainnya, surat yang berlaku tetap wajib. Diagram utama menggambarkan alur operasional biasa, bukan jalur impor historis.
+
 ## 2. Status dan input wajib
 
 | Elemen | Aturan existing |

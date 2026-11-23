@@ -1,8 +1,13 @@
-# Verifikasi dashboard, 3 November 2026
+# Catatan verifikasi dashboard historis
 
-Perubahan terarah dalam identitas aplikasi yang sudah ada. Operate mode.
-ENERGY 2 / RHYTHM 2 / MOTION 2. Pemeriksa terpisah memberi verdict **ship**
-setelah mengonfirmasi kedua doughnut pada viewport mobile terang dan gelap.
+| Metadata | Nilai |
+|---|---|
+| Diperbarui | 2026-11-23 |
+| Status | Arsip hasil yang dilaporkan pada 3 November 2026; bukan pengujian ulang source saat ini |
+| Pemilik | TBD |
+| Terkait | [Dashboard design](./dashboard-design.md), [Dashboard rekapitulasi](./dashboard-rekapitulasi.md) |
+
+Catatan asal bertanggal 3 November 2026 melaporkan perubahan visual dashboard operasional dan verdict **ship**. Browser checks **not run** dalam pembaruan dokumentasi ini; PASS di bawah tetap bukti historis yang dilaporkan, bukan hasil eksekusi sekarang. Saat ini dashboard juga memiliki jalur dashboard rekapitulasi manual, sehingga arsip ini tidak membuktikan cakupan UI tersebut.
 
 ## Delivery Gate antislop
 

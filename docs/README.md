@@ -1,27 +1,41 @@
 # Dokumentasi SIP-TUNTAS
 
 | Metadata | Keterangan |
-|---|---|
-| Jenis dokumen | Indeks dokumentasi |
-| Status | Referensi |
-| Pemilik | Tim pengembang |
-| Terakhir diperbarui | 20 November 2026 |
-| Dokumen terkait | [README proyek](../README.md) |
+| --- | --- |
+| Jenis dokumen | Portal dokumentasi |
+| Status | Referensi implementasi, bukan persetujuan bisnis atau sertifikasi produksi |
+| Pemilik | [TBD: penanggung jawab dokumentasi] |
+| Terakhir diperbarui | 23 November 2026 |
+| Dokumen terkait | [README proyek](../README.md), [Indeks bisnis dan data](rancangan/README.md) |
 
-## Frontend
+Dokumen diselaraskan dengan sumber implementasi. Nama berkas bertanggal atau bernama rancangan lama dipertahankan agar tautan tetap bekerja; isinya kini menjelaskan kondisi saat ini, bukan bukti bahwa pemeriksaan lama dijalankan ulang. Hasil pengujian berlaku hanya untuk perintah, waktu, dan lingkungan yang disebutkan.
 
-- [Panduan custom layout seluruh halaman](./panduan-custom-layout.md): peta route, file utama, komponen terkait, usulan pembungkus dan batas perubahan untuk seluruh halaman Vue.
-- [Design system](./design-system.md): referensi desain proyek.
+## Mulai dari sini
 
-## Operasional dan audit
+1. Baca [panduan proyek](../README.md) untuk instalasi dan cakupan aplikasi.
+2. Pelajari [flowchart bisnis](rancangan/05-flowchart-temuan-apip.md), lalu [workflow per saran](rancangan/11-workflow-per-saran.md).
+3. Untuk pengembangan, buka [skema dan kamus data](rancangan/02-erd-dan-kamus-data.md), [akses dan transisi](rancangan/03-matriks-akses-dan-transisi.md), serta [peta halaman](panduan-custom-layout.md).
+4. Untuk operasi, ikuti [deployment](deployment-dev.md), [penghapusan permanen](rancangan/10-penghapusan-permanen.md), dan [CLI penghapusan laporan](cli-bulk-report-deletion.md).
 
-- [Deployment server dev](./deployment-dev.md): instalasi, konfigurasi, worker, scheduler, dan pembaruan.
-- [Laporan optimasi](./audits/optimization-report.md): hasil dan riwayat optimasi repository.
-- [Audit antarmuka 4 November 2026](./audits/2026-11-04-ui-audit.md): catatan audit historis.
-- [Arsip verifikasi paket awal](./archive/verification-status-2026-10-28.md): bukti historis, bukan status versi terkini.
+## Bisnis, kebutuhan, dan data
 
-## Rancangan
+- [Indeks lengkap](rancangan/README.md): kebutuhan, skema, akses, proses, penerimaan, dan batas validasi.
 
-- [Rencana fokus SIP-TUNTAS pada modul temuan](./rancangan/09-rencana-fokus-modul-temuan.md): cakupan, status implementasi, dependensi data, dan kriteria penerimaan.
+## Antarmuka dan dashboard
 
-- [Dokumen rancangan](./rancangan/): spesifikasi dan dokumen rancangan yang sudah tersedia. Cocokkan dengan kode terkini sebelum implementasi.
+- [Design system](design-system.md): komponen dan konvensi tampilan.
+- [Token warna](color-tokens.md): sumber warna dan pemeriksaan konsistensi.
+- [Peta custom layout](panduan-custom-layout.md): route, halaman, dan komponen.
+- [Desain dashboard](dashboard-design.md): struktur dan sumber data.
+- [Rekapitulasi dashboard](dashboard-rekapitulasi.md): filter, agregasi, dan nilai.
+- [Verifikasi dashboard](dashboard-ui-verification.md): pemeriksaan tersedia dan batas bukti.
+- [Ruang kerja laporan](redesign-laporan.md): implementasi laporan, temuan, dan saran.
+- [Ruang kerja aplikasi](redesign-workspace.md): pola layout dan kontrol.
+
+## Operasi dan pemeriksaan
+
+- [Deployment server dev](deployment-dev.md): instalasi, worker, scheduler, dan pembaruan.
+- [CLI penghapusan laporan](cli-bulk-report-deletion.md): scope, pratinjau, dan konfirmasi.
+- [Tinjauan optimasi](audits/optimization-report.md): bukti sumber dan pekerjaan verifikasi lanjutan.
+- [Tinjauan antarmuka](audits/2026-11-04-ui-audit.md): kondisi kode dan pemeriksaan visual yang masih diperlukan.
+- [Status verifikasi](archive/verification-status-2026-10-28.md): cakupan pengujian dan batas kesimpulan.

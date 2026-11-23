@@ -1,47 +1,34 @@
-# Paket Rancangan Pengembangan SIP-TUNTAS
+# SIP-TUNTAS — Paket Dokumentasi Implementasi
 
-Versi 1.0 | 27 Oktober 2026 | Nama kerja: SIP-TUNTAS, referensi aplikasi lama: SIP-TUNTAS.
+> **Jenis dokumen:** Panduan paket rekayasa balik
+> **Status:** Diverifikasi terhadap source; belum disetujui pemilik bisnis
+> **Pemilik:** TBD
+> **Terakhir diperbarui:** 2026-11-23
+> **Acuan:** [Spesifikasi](01-spesifikasi-kebutuhan.md), [ERD dan kamus data](02-erd-dan-kamus-data.md), [Akses dan alur](03-matriks-akses-dan-transisi.md), [rancangan lengkap](SIP-TUNTAS-rancangan-lengkap-v1.md)
 
-Paket ini menggabungkan ringkasan versi 7 dan keputusan tambahan dalam sesi penyusunan. Isinya siap digunakan untuk meninjau kebutuhan serta memulai penguncian rancangan teknis. Aplikasi baru belum dibangun dan kriteria runtime belum diuji.
+Dokumen ini mendeskripsikan implementasi yang ada pada repository, bukan rancangan sistem baru yang belum dibangun. Status keberadaan fitur diambil dari route, service, konfigurasi permission, model, dan seluruh riwayat migration sampai 2026-11-23. Ini bukan bukti deployment, isi database produksi, atau persetujuan proses bisnis.
 
-## Isi dan urutan baca
+## Mulai membaca
 
-| Berkas                                                                                 | Isi                                                                                                                                      |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [01-spesifikasi-kebutuhan.md](01-spesifikasi-kebutuhan.md)                             | 28 keputusan K, 40 kebutuhan fungsional FR, 8 kebutuhan nonfungsional NFR, register T, dan pemetaan kondisi lama.                        |
-| [02-erd-dan-kamus-data.md](02-erd-dan-kamus-data.md)                                   | ERD Mermaid per kelompok, kamus tabel/kolom, hubungan revisi dan nominal, constraint, indeks, serta strategi transaksi.                  |
-| [03-matriks-akses-dan-transisi.md](03-matriks-akses-dan-transisi.md)                   | Katalog permission modular, empat scope, mapping role awal, transisi TR-01 sampai TR-14, TOTP, invalidasi, dan akses lintas inspektorat. |
-| [04-rencana-implementasi-dan-penerimaan.md](04-rencana-implementasi-dan-penerimaan.md) | Tahap P-0 sampai P-8, kriteria AC-01 sampai AC-45, strategi pengujian, inventaris lama, UAT, dan gerbang kesiapan penggunaan.            |
+| Dokumen | Cakupan |
+|---|---|
+| [01 — Spesifikasi kebutuhan](01-spesifikasi-kebutuhan.md) | Kemampuan yang dapat dibuktikan dari implementasi, batas bukti, aktor/fitur, dan hal yang belum dapat disimpulkan sebagai kebutuhan bisnis. |
+| [02 — ERD dan kamus data](02-erd-dan-kamus-data.md) | Skema akhir hasil urutan migration, tabel aktif, relasi dan constraint. Tabel yang pernah dibuat tetapi kemudian dihapus ditandai historis. |
+| [03 — Matriks akses dan transisi](03-matriks-akses-dan-transisi.md) | Route, permission nyata, scope backend, alur per saran, transisi lifecycle laporan. |
+| [Rancangan lengkap](SIP-TUNTAS-rancangan-lengkap-v1.md) | Dokumen indeks terpadu dengan navigasi ke dokumen otoritatif di atas; isi canonical tidak diduplikasi supaya revisi tetap konsisten. |
 
-Versi gabungan `SIP-TUNTAS-rancangan-lengkap-v1.md` memuat isi kelima berkas secara berurutan. Arsip ZIP memuat versi terpisah, versi gabungan, dan salinan ringkasan sumber sebagai referensi. ZIP tidak menyertakan kode, database, kredensial, atau unggahan produksi dari proyek lama.
+## Batas dan sumber
 
-## Keputusan tambahan yang sudah dimasukkan
+Source code dan migration adalah acuan. Migration dibaca berurutan, termasuk migration `down()`/penghapusan, lalu dibandingkan dengan service, model, route, serta `config/sip-tuntas/permissions.json`. Skema yang didokumentasikan adalah skema yang dihasilkan migration `up()` secara berurutan; koneksi database aktual tidak diintrospeksi.
 
-- Finalisasi, close, dan reopen merupakan permission mandiri yang dapat dialihkan antarrole melalui UI.
-- Mapping awal: Admin finalisasi, Sekretariat close, IRTAMA reopen; Sysadmin teknis berbeda dari Admin bisnis.
-- Satu pengguna hanya mempunyai satu assignment cakupan aktif; scope unit diperiksa dan scope inspektorat penanggung jawab berbeda.
-- Identitas bisnis laporan memakai sumber, tanggal, dan judul yang dinormalisasi; ID internal tetap.
-- TOTP akun baru nonaktif, kewajiban awal nonaktif, dan policy dapat diwajibkan Sysadmin; login berikutnya wajib enroll sebelum masuk aplikasi bila belum aktif.
-- Koreksi substantif memerlukan alasan/riwayat dan membatalkan penilaian hanya pada finding terdampak.
+Dokumen lama pada paket ini memuat asumsi rancangan yang tidak lagi cocok: satu saran aktif, Verifikator/aktor dan tahap workflow lama, serta modul publikasi/persuratan/diklat yang sudah dihapus. Hal tersebut tidak diperlakukan sebagai fitur aktif. Keterangan perubahan historis disimpan hanya untuk menjelaskan perbedaan migration dan keputusan rancangan terdahulu.
 
-## Membaca status keputusan
+Nama produk, aturan bisnis yang tidak tertulis dalam kode, pemilik, persetujuan, kebijakan operasi/retensi, dan keadaan deployment: **TBD — konfirmasi dengan tim**. Jangan menganggap validasi kode sebagai persetujuan bisnis.
 
-K = keputusan yang telah disepakati; U = usulan teknis penyusun; T = parameter/rincian terbuka. Usulan teknis tidak dinyatakan sebagai persetujuan tambahan pengguna.
+## Perubahan penting dari rancangan historis
 
-Contoh: satu scope aktif adalah keputusan K. Rancangan satu role pada assignment merupakan U-RBAC-01 dan masih perlu penetapan T-10. Pilihan presisi rupiah, ukuran berkas, durasi retensi, serta environment produksi juga belum ditetapkan.
-
-## Fokus peninjauan pertama
-
-1. Cocokkan register K dengan mandat proses bisnis.
-2. Tetapkan T-01/T-06/T-10 yang memengaruhi fondasi akun dan akses, lalu T-02/T-11 sebelum schema temuan dikunci.
-3. Tinjau model revisi dan pengakuan nilai pada dokumen 02 bersama transisi pada dokumen 03.
-4. Gunakan AC sebagai syarat penerimaan; setiap hasil baru dicatat saat implementasi, bukan dianggap lulus dari keberadaan dokumen.
-
-## Sumber
-
-- `discussion_build.md`, versi 7, terlampir dalam sesi dan disertakan tanpa perubahan di folder `referensi` pada ZIP.
-- [Percakapan Re-Create SIP-TUNTAS](https://chatgpt.com/share/6ae0896d-17c8-83ec-bd08-8276cc129892).
-- Persetujuan dan koreksi pengguna pada sesi lanjutan ini sampai perintah penyusunan dokumen, 27 Oktober 2026.
-- Source `SIP-TUNTAS-app.zip`, dipakai untuk analisis kondisi lama, bukan disertakan sebagai implementasi baru.
-
-Diagram memerlukan penampil Markdown yang mendukung Mermaid. Rancangan ERD ini belum berupa migration SQL siap produksi.
+- Satu temuan dapat memiliki **1–200 saran aktif**. Keunikan indeks partial lama dihapus migration 2026-11-21.
+- Status dan tahap proses dicatat per saran. Tahap yang digunakan termasuk `awaiting_evidence`, `awaiting_verification`, `awaiting_validation`, `pic_revision`, `verifier_revision`, dan `completed`; validasi transisi aktual ada di `FindingWorkflow`.
+- Role konfigurasi awal bernama Sysadmin, Admin, PIC, Verifikator, Sekretariat, IRTAMA, Inspektur, dan Unit Kerja. Akses efektif memerlukan assignment, permission dan scope, bukan nama tampilan role.
+- Tabel berita, dokumen, persuratan/disposisi, dan diklat dihapus oleh migration. Jangan gunakan katalog lama sebagai daftar fitur aktif.
+- History impor temuan lama aktif di schema; tabel ini bukan model workflow aktif dan harus dibaca sebagai provenance data impor.

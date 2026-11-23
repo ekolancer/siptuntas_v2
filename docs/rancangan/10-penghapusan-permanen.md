@@ -1,18 +1,25 @@
 # Penghapusan permanen
 
-Permission hapus terpisah tersedia untuk `reports.delete`, `findings.delete`, `organizational_units.delete`, `employees.delete`, `users.delete`, dan `roles.delete`. Migration `2026_11_06_000002_add_permanent_deletion_permissions` menambahkan katalog tanpa memberi grant otomatis. Pengelola akses memilih permission tersebut di halaman Role dan Permission. Permission baca dan cakupan data tetap diperiksa backend.
+> **Tanggal pembaruan:** 2026-11-23
+> **Status:** Ringkasan diturunkan dari source. Bukan hasil tes terkini atau izin menghapus data.
+> **Pemilik:** TBD
+> **Sumber:** [PermanentDeletionService](../../app/Services/PermanentDeletionService.php), [controller temuan](../../app/Http/Controllers/FindingController.php), [controller laporan](../../app/Http/Controllers/ReportController.php), [test deletion](../../tests/Feature/PermanentDeletionTest.php), [CLI bulk deletion](../cli-bulk-report-deletion.md).
 
-Setiap penghapusan meminta konfirmasi `HAPUS`. Alasan minimal lima karakter tetap wajib untuk laporan, temuan, dan transaksi tindak lanjut. Modul administrasi (organisasi, pegawai, akun, dan role) serta pengaturan tidak meminta alasan; audit mencatat tindakan dan pelakunya secara otomatis. Dialog menyebut dampak permanen. Kesalahan validasi, relasi yang masih dipakai, dan versi data yang berubah ditampilkan pada formulir; keberhasilan ditampilkan melalui notifikasi.
+## Penghapusan melalui aplikasi
 
-| Data             | Dampak dan batas                                                                                                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Laporan          | Seluruh temuan, saran, bukti, review, validasi, surat Pernyataan Tuntas, dan riwayat workflow turunannya ikut dihapus dalam transaksi. Memerlukan cakupan seluruh laporan dan versi terbaru.             |
-| Temuan           | Saran dan seluruh transaksi temuan dihapus; laporan dan temuan lain tetap ada. Surat Pernyataan Tuntas menjadi tidak berlaku. Laporan tertutup harus dibuka kembali sebelum menghapus temuan.            |
-| Unit, akun, role | Relasi dan riwayat transaksi harus dilepas atau dipindahkan dahulu. Penghapusan akun sendiri dan pengelola akses aktif terakhir ditolak. Grant role yang sudah tidak dipakai dapat dihapus bersama role. |
-| Audit aktivitas  | Tetap disimpan, termasuk pelaku, alasan, identitas dan nama/judul data yang dihapus.                                                                                                                     |
+Permission terpisah `reports.delete` dan `findings.delete` melindungi aksi terkait; backend tetap mengecek assignment, scope, versi terkini, dan lifecycle laporan. Endpoint meminta konfirmasi literal `HAPUS`, alasan 5–2000 karakter, serta `lock_version` terkini. Alasan tindakan tercatat pada audit. Kegagalan otorisasi/validasi/relasi menolak perubahan.
 
-Aset lampiran dibersihkan setelah transaksi berhasil. Aset yang masih direferensikan data lain tetap disimpan. Jika pembersihan penyimpanan gagal, record aset dipertahankan, pengguna mendapat peringatan, dan log mencatat ID aset untuk penanganan pengelola. Notifikasi workflow temuan yang telah dihapus ikut dibersihkan.
+- **Laporan:** penghapusan transaksional mencakup temuan dan turunan workflow, submission/lampiran, rekomendasi/riwayat, review, finalisasi, import mapping yang terkait, lifecycle statements/events. Batch/metadata provenance import tetap disimpan. Laporan tertutup harus dibuka kembali melalui alur normal terlebih dahulu.
+- **Temuan:** menghapus hanya temuan dan turunannya; laporan dan temuan lain tetap. Surat Pernyataan Tuntas laporan diinvalidasi. Laporan tertutup menolak penghapusan.
+- **Aset:** pembersihan dijadwalkan setelah transaksi commit. Aset yang masih direferensikan/shared dilindungi `UnusedAssetCleanup`; kegagalan storage dapat menyisakan file untuk tindak lanjut operator. Penghapusan record database tidak menjamin penghapusan fisik berhasil.
+- **Audit:** event penghapusan dipertahankan. Tidak ada purge audit yang dilakukan oleh layanan ini.
 
-Verifikasi menggunakan fixture sintetis pada database pengujian: penolakan permission/konfirmasi/versi usang, pembatasan cakupan, cascade sampai pengembalian BSS, keberlangsungan temuan lain, relasi master yang masih dipakai, dan pembersihan aset. Migration belum dijalankan pada database aplikasi dalam pekerjaan ini.
+## CLI penghapusan laporan secara massal
 
-Penyimpanan permission role memeriksa password pada request simpan yang sama. Saat sesi konfirmasi kedaluwarsa, form menampilkan kesalahan pada kolom password tanpa mengarahkan pengguna ke halaman lain. Menu aksi ditutup sebelum membuka dialog agar fokus input tetap dapat digunakan.
+Gunakan [panduan CLI](../cli-bulk-report-deletion.md) untuk argumen/scope. Preview adalah default. Eksekusi hanya pada `local` atau `testing`, wajib actor dengan `reports.delete`, satu atau lebih filter eksplisit, alasan, `--execute`, dan input interaktif tepat `HAPUS`. Filter digabung sebagai intersection. Scope unit hanya mencakup laporan yang seluruh temuan aktifnya berada pada unit persis itu; laporan lintas unit dikecualikan. Laporan tak terjangkau menolak seluruh pilihan. Laporan tertutup harus di-reopen dulu.
+
+Saat eksekusi, layanan mengunci dan membandingkan target, versi, snapshot data, scope, serta akses dengan preview. Perubahan scope/data/izin atau kegagalan mengembalikan seluruh batch, termasuk audit transaksi. Audit sukses berisi actor eksplisit, reason, authority snapshot. Proteksi aset dan batas lock mengikuti implementasi; tes SQLite bukan bukti concurrency database produksi.
+
+## Keselamatan operasional
+
+Tidak menjalankan deletion untuk validasi dokumentasi ini. Jangan mengubah `APP_ENV` untuk melewati batas lingkungan, jangan gunakan `--no-interaction` sebagai konfirmasi, dan jangan menjalankan pada data utama/produksi. Gunakan fixture database disposable, tinjau preview dari invocation eksekusi, backup dataset yang memang diizinkan, dan verifikasi audit serta aset setelahnya. Test source menyediakan skenario penolakan permission/konfirmasi/version, scope, laporan tertutup, preview drift, dan rollback; test tidak dijalankan ulang pada pembaruan ini.

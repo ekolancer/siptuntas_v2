@@ -1,4 +1,13 @@
-# Redesign ruang kerja
+# Redesign ruang kerja: catatan historis dan batas source saat ini
+
+| Metadata | Nilai |
+|---|---|
+| Diperbarui | 2026-11-23 |
+| Status | Dokumen historis; audit/roadmap tidak menyatakan seluruh redesign aktif |
+| Pemilik | TBD |
+| Terkait | [Custom layout](./panduan-custom-layout.md), [Design system](./design-system.md), [Redesign laporan](./redesign-laporan.md) |
+
+Dokumen ini menyimpan arah dan hasil pekerjaan terdahulu. Klaim implementasi/browser di bawah tidak diverifikasi ulang pada tanggal pembaruan; browser checks **not run**.
 
 ## Audit awal, 4 November 2026
 

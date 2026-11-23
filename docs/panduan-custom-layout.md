@@ -3,11 +3,11 @@
 | Metadata | Keterangan |
 |---|---|
 | Jenis dokumen | Panduan teknis frontend |
-| Status | Referensi implementasi saat ini; usulan file baru ditandai terpisah |
-| Pemilik | Tim pengembang frontend |
-| Terakhir diperbarui | 2 November 2026 |
-| Cakupan | Seluruh 18 file halaman Vue, termasuk halaman generik yang dipakai beberapa route |
-| Dokumen terkait | [Indeks dokumentasi](./README.md), [Design system](./design-system.md), [README proyek](../README.md) |
+| Status | Peta source saat ini; rincian lama dipertahankan hanya bila cocok dengan kode |
+| Pemilik | TBD |
+| Terakhir diperbarui | 2026-11-23 |
+| Cakupan | Halaman Vue, route, dan komponen yang dirujuk di bawah; source dapat bertambah |
+| Dokumen terkait | [Indeks dokumentasi](./README.md), [Design system](./design-system.md), [Token warna](./color-tokens.md), [README proyek](../README.md) |
 
 ## 1. Tujuan dan batas perubahan
 
@@ -55,7 +55,7 @@ flowchart TD
 3. Gunakan pembungkus yang ada bila cukup. Buat pembungkus khusus hanya ketika beberapa halaman memerlukan struktur bersama yang berbeda.
 4. Letakkan styling lokal pada `<style scoped>` atau CSS yang dibatasi root class, bukan selector global `button`, `table`, atau `input`.
 5. Ubah komponen fitur hanya jika susunan internalnya ikut berubah. Pakai variant/class komponen dasar sebelum mengedit implementasi globalnya.
-6. Verifikasi halaman dengan data kosong, data panjang, error, loading, izin berbeda, keyboard, mobile dan tema yang didukung.
+6. Verifikasi halaman dengan data kosong, data panjang, error, loading, izin berbeda, keyboard dan mobile. Tema global saat ini terang (`color-scheme: light`); jangan mendokumentasikan tema gelap sebagai fitur aktif tanpa source evidence.
 
 ### Pembungkus khusus laporan dan temuan
 
@@ -93,34 +93,9 @@ Nama usulan bebas disesuaikan. Satu pembungkus bersama biasanya cukup. Jangan me
 
 Jika pembungkus memiliki beberapa root node, atribut seperti `class` tidak otomatis jatuh pada elemen konten. Atur penerusan `$attrs` secara eksplisit pada root visual, atau terapkan class langsung di dalam pembungkus. Pertahankan pengelolaan judul browser, status loading dan pesan error saat mengganti pembungkus.
 
-## 3. Portal utama publik
+## 3. Root dan konten publik
 
-Route: `/`. Halaman ini tidak memakai layout aplikasi pegawai.
-
-| Tindakan | File | Bagian yang dicustom |
-|---|---|---|
-| Ubah | [Welcome.vue](../resources/js/pages/Welcome.vue) | Seluruh susunan portal, bagian berita/dokumen, navigasi dan footer yang berada di halaman ini |
-| Opsional | [app.css](../resources/css/app.css) | Tokens bersama saja; styling khusus sebaiknya lokal |
-| Pertahankan | [PublicPortalController.php](../app/Http/Controllers/PublicPortalController.php) | Data portal dan pemilihan halaman |
-
-## 4. Daftar konten publik
-
-Route: `/konten-publik/{resource}`. Resource adalah jenis konten pada parameter route; berita menggunakan `news`, dokumen menggunakan `documents`.
-
-| Tindakan | File | Bagian yang dicustom |
-|---|---|---|
-| Ubah | [Public/Index.vue](../resources/js/pages/Public/Index.vue) | Judul daftar, daftar berita/dokumen, item konten, empty state dan susunan halaman |
-| Opsional | [Pagination.vue](../resources/js/components/sip-tuntas/Pagination.vue) | Navigasi halaman; perubahan langsung berdampak pada semua pemakai |
-| Pertahankan | [ContentController.php](../app/Http/Controllers/ContentController.php) | `publicIndex`, penyaringan konten publik dan props |
-
-## 5. Detail konten publik
-
-Route: `/konten-publik/{resource}/{id}`.
-
-| Tindakan | File | Bagian yang dicustom |
-|---|---|---|
-| Ubah | [Public/Show.vue](../resources/js/pages/Public/Show.vue) | Judul, metadata, isi berita, rincian dokumen dan tautan unduh |
-| Pertahankan | [ContentController.php](../app/Http/Controllers/ContentController.php) | `publicShow`, akses konten dan data detail |
+Source saat ini mendaftarkan `/` sebagai redirect ke `/login` (`routes/web.php`); tidak ada route aktif `/konten-publik/...`, halaman `Welcome.vue` atau halaman `Public/*` pada `resources/js/pages/`. Bagian portal publik pada catatan redesign lama tidak berlaku sebagai panduan implementasi. Untuk menambahkan portal, terlebih dahulu tetapkan requirement dan implementasikan route/controller/page; jangan mengarahkan perubahan ke berkas yang tidak ada.
 
 ## 6. Dashboard pegawai
 
@@ -216,19 +191,17 @@ Jika custom hanya untuk pegawai, batasi perubahan berdasarkan prop `resource`. J
 
 Variasi ini juga memakai halaman administrasi generik.
 
-| Halaman/variasi | Route | File utama yang diubah |
+| Variasi | Route aktif | File utama |
 |---|---|---|
-| Berita | `/konten/news` | [Admin/Index.vue](../resources/js/pages/Admin/Index.vue) |
-| Dokumen | `/konten/documents` | [Admin/Index.vue](../resources/js/pages/Admin/Index.vue) |
-| Persuratan | `/konten/correspondence` | [Admin/Index.vue](../resources/js/pages/Admin/Index.vue) |
-| Disposisi | `/konten/dispositions` | [Admin/Index.vue](../resources/js/pages/Admin/Index.vue) |
+| Administrasi generik | `/administrasi/{resource}` (resource diizinkan ditentukan controller) | [Admin/Index.vue](../resources/js/pages/Admin/Index.vue) |
+| Konten berita/dokumen/persuratan/disposisi | Route `konten/*` dari dokumentasi lama tidak terdaftar pada `routes/web.php` saat ini | Jangan menganggap modul aktif; cek route dan registry resource sebelum mengubah |
 
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Admin/Index.vue](../resources/js/pages/Admin/Index.vue) | Daftar konten, pencarian, field dinamis, publikasi dan pengarsipan |
 | Opsional | [FormField.vue](../resources/js/components/sip-tuntas/FormField.vue), [ModalDialog.vue](../resources/js/components/sip-tuntas/ModalDialog.vue), [DataTable.vue](../resources/js/components/sip-tuntas/DataTable.vue), [Pagination.vue](../resources/js/components/sip-tuntas/Pagination.vue) | Struktur formulir, dialog dan daftar |
 | Opsional | [FormInput.vue](../resources/js/components/sip-tuntas/FormInput.vue), [FormSelect.vue](../resources/js/components/sip-tuntas/FormSelect.vue), [FormTextarea.vue](../resources/js/components/sip-tuntas/FormTextarea.vue), [ActionButton.vue](../resources/js/components/sip-tuntas/ActionButton.vue) | Kontrol yang dipakai template generik |
-| Pertahankan | [ContentController.php](../app/Http/Controllers/ContentController.php) | Props, definisi konten, publikasi dan akses berkas |
+| Pertahankan | [AdministrationController.php](../app/Http/Controllers/AdministrationController.php) | Registry resource, props, validasi dan izin untuk resource yang route-nya aktif |
 
 ## 12. Monitoring operasional
 
