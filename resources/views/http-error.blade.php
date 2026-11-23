@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title }} · SIP Tuntas</title>
+    <title>{{ $title }} · {{ config('app.name') }}</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}">
     <link rel="stylesheet" href="{{ asset('http-error.css') }}">
 </head>
@@ -13,7 +13,7 @@
             <div class="sip-error__content">
                 <div class="sip-error__brand">
                     <img src="{{ asset('BNPB.png') }}" alt="" width="36" height="36">
-                    <span>SIP-TUNTAS</span>
+                    <span>{{ config('app.name') }}</span>
                 </div>
                 <div class="sip-error__message">
                     <h1 id="error-title">{{ $title }}</h1>

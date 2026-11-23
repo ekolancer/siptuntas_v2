@@ -106,7 +106,6 @@ const sectionNames: Record<string, string> = {
         :title="finding.title"
         header-surface
         footer-actions
-        :reference="'Temuan #' + finding.id"
         :back-href="'/laporan/' + finding.report.public_id"
         back-label="Kembali ke laporan"
         :description="finding.report.title === finding.title ? undefined : `Laporan: ${finding.report.title}`"
@@ -155,7 +154,7 @@ const sectionNames: Record<string, string> = {
             <!-- 2. Ringkasan temuan: siapa yang bertanggung jawab, berapa nilainya, sejauh mana progresnya -->
             <section class="fd-card" aria-labelledby="finding-identity-title">
                 <header class="fd-card-head">
-                    <h2 id="finding-identity-title">Identitas dan tanggung jawab</h2>
+                    <h2 id="finding-identity-title">Identitas dan Penanggung Jawab</h2>
                 </header>
                 <dl class="fd-parties">
                     <div class="fd-party">
@@ -189,9 +188,9 @@ const sectionNames: Record<string, string> = {
             <nav class="fd-tabs" aria-label="Bagian temuan">
                 <button
                     v-for="tab in [
-                        { id: 'overview', name: 'Saran dan penilaian' },
-                        { id: 'evidence', name: 'Bukti dan pengajuan' },
-                        { id: 'assessment', name: 'Verifikasi & validasi' },
+                        { id: 'overview', name: 'Saran dan Penilaian' },
+                        { id: 'evidence', name: 'Bukti dan Pengajuan' },
+                        { id: 'assessment', name: 'Verifikasi dan Validasi' },
                         { id: 'history', name: 'Riwayat' },
                     ]"
                     :key="tab.id"
@@ -208,7 +207,7 @@ const sectionNames: Record<string, string> = {
             <!-- 4a. Saran: uraian, lalu tiap saran dari isi → posisi → nilai → waktu -->
             <section v-if="active === 'overview'" class="fd-card" aria-labelledby="finding-decisions-title">
                 <header class="fd-card-head">
-                    <h2 id="finding-decisions-title">Saran dan keputusan aktif</h2>
+                    <h2 id="finding-decisions-title">Daftar Saran dan Temuan</h2>
                     <ActionTooltip v-if="can('findings.correct') && finding.report.lifecycle_status === 'open' && finding.recommendations.length < 200" label="Tambah saran">
                         <Link :href="`/temuan/${finding.public_id}/saran/tambah`" class="sip-tuntas-button report-action-icon" aria-label="Tambah saran">
                             <ListPlus :size="18" aria-hidden="true" />

@@ -826,7 +826,7 @@ function handleRecordAction(key: string, row: Row) {
                   : isUserDirectory
                     ? 'Kelola identitas masuk, status akun, dan cakupan akses pengguna.'
                     : isRoleDirectory
-                      ? 'Atur role dan permission yang menentukan tindakan di dalam SIP-TUNTAS.'
+                      ? 'Atur role dan permission yang menentukan tindakan di dalam aplikasi.'
                       : resource === 'audit_logs' ? 'Telusuri aktivitas, alasan tindakan, dan perubahan data yang tercatat.' : 'Kelola data sesuai permission dan cakupan penugasan Anda.'
         "
         :errors="form.errors"

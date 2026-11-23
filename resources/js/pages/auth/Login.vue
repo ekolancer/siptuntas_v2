@@ -16,7 +16,7 @@ import { request } from '@/routes/password';
 defineOptions({
     inheritAttrs: false,
     layout: {
-        title: 'Masuk ke SIP-TUNTAS',
+        title: 'Masuk',
         description: 'Gunakan akun pegawai yang telah diberikan akses.',
     },
 });

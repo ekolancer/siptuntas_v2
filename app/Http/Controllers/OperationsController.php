@@ -229,7 +229,7 @@ class OperationsController extends Controller
         }
         abort_if(! $allowed, 403);
         $values = array_filter($this->settings->snapshot(), fn ($key) => ! str_starts_with($key, 'theme.') && in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
-        $values += ['site.name' => 'SIP-TUNTAS', 'site.description' => 'Sistem informasi tindak lanjut audit', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'security.totp_required' => false, 'retention.audit_days' => 365, 'retention.system_days' => 30, 'monitoring.error_threshold' => 10, 'sla.reminder_enabled' => false];
+        $values += ['site.name' => 'SIP-TUNTAS', 'site.description' => 'Sistem Informasi Pemantauan Tindak Lanjut Hasil Pengawasan Terintegrasi dan Tuntas', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'security.totp_required' => false, 'retention.audit_days' => 365, 'retention.system_days' => 30, 'monitoring.error_threshold' => 10, 'sla.reminder_enabled' => false];
         unset($values['sla.recommendation_age']);
         if (in_array('sla', $allowed, true)) {
             $values += $this->settings->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;

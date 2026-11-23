@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import MoneyInput from './MoneyInput.vue';
-import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
+import FindingSelect from '@/components/sip-tuntas/FindingSelect.vue';
 import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
 import type { Finding, Submission } from './domain';
@@ -47,17 +47,19 @@ function submit() {
                 <div class="sip-tuntas-field">
                     <label :for="'review-status' + index"
                         >Hasil verifikasi (wajib)</label
-                    ><FormSelect
+                    ><FindingSelect
                         :id="'review-status' + index"
                         v-model="item.recommended_status"
+                        label="Hasil verifikasi"
+                        placeholder="Pilih hasil verifikasi"
+                        :options="[
+                            { value: 'SS', label: 'Sesuai saran (SS)' },
+                            { value: 'BSS', label: 'Belum sesuai saran (BSS)' },
+                        ]"
                         :disabled="form.processing"
                         :aria-describedby="'review-status-help' + index"
                         required
-                    >
-                        <option value="">Pilih hasil verifikasi</option>
-                        <option value="SS">Sesuai saran (SS)</option>
-                        <option value="BSS">Belum sesuai saran (BSS)</option>
-                    </FormSelect>
+                    />
                     <p :id="'review-status-help' + index" class="review-help" aria-live="polite">
                         <template v-if="item.recommended_status === 'BSS'">Jelaskan kekurangan bukti dan perbaikan yang perlu dilakukan PIC.</template>
                         <template v-else-if="item.recommended_status === 'SS'">Jelaskan bukti yang mendasari penilaian sesuai saran.</template>
@@ -70,14 +72,18 @@ function submit() {
                 >
                     <label :for="'review-amount' + index"
                         >Nilai yang terverifikasi (rupiah, wajib)</label
-                    ><MoneyInput
-                        :id="'review-amount' + index"
-                        v-model="item.reviewed_amount"
-                        :disabled="form.processing"
-                        required
-                        inputmode="decimal"
-                        placeholder="100.000.000,00"
-                    />
+                    >
+                    <div class="review-money">
+                        <span aria-hidden="true">Rp</span>
+                        <MoneyInput
+                            :id="'review-amount' + index"
+                            v-model="item.reviewed_amount"
+                            :disabled="form.processing"
+                            required
+                            inputmode="decimal"
+                            placeholder="100.000.000,00"
+                        />
+                    </div>
                 </div>
                 <div class="sip-tuntas-field wide">
                     <label :for="'review-description' + index"
@@ -130,8 +136,13 @@ function submit() {
 .review-item { padding-block: 1.25rem; border-top: 1px solid var(--border); }
 .review-item h4 { margin: 0 0 1rem; font-size: 0.9375rem; font-weight: 650; line-height: 1.6; overflow-wrap: anywhere; }
 .review-grid { gap: 1.25rem; }
-.review-form :deep([role='combobox']) { min-height: 2.75rem; height: auto; text-align: left; }
-.review-form :deep([data-slot='select-value']) { white-space: normal; overflow-wrap: anywhere; }
+.review-grid > .sip-tuntas-field { min-width: 0; align-content: start; }
+.review-money { position: relative; }
+.review-money > span { position: absolute; top: 50%; left: 0.875rem; z-index: 1; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 650; transform: translateY(-50%); pointer-events: none; }
+.review-form .review-money :deep(input[data-slot='input']) { min-height: 2.75rem; height: 2.75rem; padding-inline: 2.75rem 0.75rem; font-variant-numeric: tabular-nums; }
+.review-form :deep(.finding-select-trigger) { min-height: 2.75rem; font-size: 0.875rem; }
+.review-form :deep(.finding-select-value) { padding: 0.625rem 0.75rem; }
+.review-form :deep(.finding-select-toggle) { flex-basis: 2.75rem; }
 .review-help { margin: 0; color: var(--muted-foreground); font-size: 0.8125rem; line-height: 1.6; }
 .review-guidance { padding: 1rem; border: 1px solid var(--warning-border); border-radius: var(--layout-control-radius); background: var(--warning-surface); }
 .review-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }

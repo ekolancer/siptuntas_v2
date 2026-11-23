@@ -33,10 +33,7 @@ onUnmounted(() => {
                 <Link v-if="backHref" :href="backHref" class="report-back">
                     <span aria-hidden="true">←</span> {{ backLabel }}
                 </Link>
-                <span v-else>Pengawasan dan tindak lanjut</span>
-                <span v-if="!hideReference" class="report-reference">{{
-                    reference || 'APIP / BPK / BPKP'
-                }}</span>
+                <span v-else>Pengawasan dan Tindak Lanjut</span>
             </div>
             <div
                 class="report-title-row"

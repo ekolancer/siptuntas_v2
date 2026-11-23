@@ -14,7 +14,7 @@ const page = usePage();
             page.props.name ?? 'SIP-TUNTAS'
         }}</span
         ><span class="mt-0.5 truncate text-xs opacity-75"
-            >Pengawasan dan tindak lanjut</span
+            >{{ page.props.siteDescription }}</span
         >
     </div>
 </template>

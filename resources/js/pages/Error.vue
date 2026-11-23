@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
+const page = usePage();
 
 defineProps<{ status: number; title: string; description: string; reference: string | null }>();
 </script>
@@ -13,7 +14,7 @@ defineProps<{ status: number; title: string; description: string; reference: str
             <div class="sip-error__content">
                 <div class="sip-error__brand">
                     <img src="/BNPB.png" alt="" width="36" height="36" />
-                    <span>SIP-TUNTAS</span>
+                    <span>{{ page.props.name }}</span>
                 </div>
                 <div class="sip-error__message">
                     <h1 id="error-title">{{ title }}</h1>

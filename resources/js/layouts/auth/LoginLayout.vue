@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+const page = usePage();
 import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
 import { Toaster } from '@/components/ui/sonner';
 import '../../../css/auth-login.css';
@@ -12,12 +13,12 @@ defineProps<{
 
 <template>
     <main class="login-screen">
-        <section class="login-identity" aria-label="Tentang SIP-TUNTAS">
+        <section class="login-identity" :aria-label="'Tentang ' + page.props.name">
             <div class="login-identity-inner">
                 <Link
                     href="/login"
                     class="login-brand"
-                    aria-label="SIP-TUNTAS, ke halaman masuk"
+                    :aria-label="page.props.name + ', ke halaman masuk'"
                 >
                     <img
                         class="login-brand-logo"
@@ -27,8 +28,8 @@ defineProps<{
                         height="44"
                     />
                     <span>
-                        <strong>SIP-TUNTAS</strong>
-                        <small>Pengawasan dan tindak lanjut</small>
+                        <strong>{{ page.props.name }}</strong>
+                        <small>{{ page.props.siteDescription }}</small>
                     </span>
                 </Link>
 
@@ -44,7 +45,7 @@ defineProps<{
                             <span>Alur kerja</span>
                             <span>01 <i aria-hidden="true"></i> 03</span>
                         </div>
-                        <ol aria-label="Alur kerja SIP-TUNTAS">
+                        <ol :aria-label="'Alur kerja ' + page.props.name">
                             <li>
                                 <span class="login-process-number">01</span>
                                 <span class="login-process-copy">
@@ -71,7 +72,7 @@ defineProps<{
                 </div>
 
                 <p class="login-identity-footer">
-                    Badan Nasional Penanggulangan Bencana
+                    &copy; {{ new Date().getFullYear() }} Badan Nasional Penanggulangan Bencana
                 </p>
             </div>
         </section>
@@ -81,7 +82,7 @@ defineProps<{
                 <Link
                     href="/login"
                     class="login-brand login-mobile-brand"
-                    aria-label="SIP-TUNTAS, ke halaman masuk"
+                    :aria-label="page.props.name + ', ke halaman masuk'"
                 >
                     <img
                         class="login-brand-logo"
@@ -91,14 +92,14 @@ defineProps<{
                         height="44"
                     />
                     <span>
-                        <strong>SIP-TUNTAS</strong>
-                        <small>Pengawasan dan tindak lanjut</small>
+                        <strong>{{ page.props.name }}</strong>
+                        <small>{{ page.props.siteDescription }}</small>
                     </span>
                 </Link>
 
                 <div class="login-card">
                     <header class="login-card-heading">
-                        <h1>{{ title }}</h1>
+                        <h1>{{ title }} ke {{ page.props.name }}</h1>
                         <p>{{ description }}</p>
                     </header>
                     <WorkspaceValidation><slot /></WorkspaceValidation>

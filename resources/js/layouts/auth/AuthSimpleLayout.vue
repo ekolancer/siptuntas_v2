@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+const page = usePage();
 import { ArrowLeft, FileCheck2, FolderCheck, ShieldCheck } from '@lucide/vue';
 import '../../../css/premium-workspace.css';
 import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
@@ -16,7 +17,7 @@ defineProps<{
             <Link href="/login" class="workspace-brand"
                 ><span class="workspace-brand-mark" aria-hidden="true">S</span
                 ><span
-                    >SIP-TUNTAS<small>Pengawasan dan tindak lanjut</small></span
+                    >{{ page.props.name }}<small>{{ page.props.siteDescription }}</small></span
                 ></Link
             >
             <div>
@@ -40,7 +41,7 @@ defineProps<{
                     </li>
                 </ul>
             </div>
-            <p class="text-xs">Ruang kerja pegawai SIP-TUNTAS</p>
+            <p class="text-xs">Ruang kerja pegawai {{ page.props.name }}</p>
         </aside>
         <section class="workspace-auth-panel">
             <div class="workspace-auth-form">
@@ -50,8 +51,8 @@ defineProps<{
                     ><span class="workspace-brand-mark" aria-hidden="true"
                         >S</span
                     ><span
-                        >SIP-TUNTAS<small
-                            >Pengawasan dan tindak lanjut</small
+                        >{{ page.props.name }}<small
+                            >{{ page.props.siteDescription }}</small
                         ></span
                     ></Link
                 >
@@ -62,7 +63,7 @@ defineProps<{
                 <WorkspaceValidation><slot /></WorkspaceValidation>
                 <Link href="/login" class="workspace-auth-return"
                     ><ArrowLeft :size="15" aria-hidden="true" />Halaman masuk
-                    SIP-TUNTAS</Link
+                    {{ page.props.name }}</Link
                 >
             </div>
         </section>

@@ -19,6 +19,27 @@ class AuthenticationTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_login_uses_configured_application_branding(): void
+    {
+        $settings = app(\App\Services\SettingsService::class);
+        $settings->put('site.name', 'Portal Pengawasan', null);
+        $settings->put('site.description', 'Deskripsi dari pengaturan', null);
+
+        $this->get(route('login'))->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->where('name', 'Portal Pengawasan')
+            ->where('siteDescription', 'Deskripsi dari pengaturan'));
+    }
+
+    public function test_login_uses_description_fallback_when_setting_is_missing_or_empty(): void
+    {
+        $fallback = 'Sistem Informasi Pemantauan Tindak Lanjut Hasil Pengawasan Terintegrasi dan Tuntas';
+        foreach ([null, ''] as $value) {
+            app(\App\Services\SettingsService::class)->put('site.description', $value, null);
+            $this->get(route('login'))->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->where('siteDescription', $fallback));
+        }
+    }
+
     public function test_users_can_authenticate_using_the_login_screen()
     {
         $user = User::factory()->create();
