@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
-import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
+import FormSelect from '@/components/shared/FormSelect.vue';
+import FormInput from '@/components/shared/FormInput.vue';
+import FormTextarea from '@/components/shared/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { applyGlobalPalette } from '@/lib/globalPalette';
@@ -15,7 +15,7 @@ import {
     Clock,
     Save,
 } from '@lucide/vue';
-import Page from '@/components/sip-tuntas/Page.vue';
+import Page from '@/components/shared/Page.vue';
 import { useAccess } from '@/composables/useAccess';
 import { usePasswordConfirmation } from '@/composables/usePasswordConfirmation';
 const props = defineProps<{

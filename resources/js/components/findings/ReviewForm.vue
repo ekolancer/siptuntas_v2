@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import MoneyInput from './MoneyInput.vue';
-import FindingSelect from '@/components/sip-tuntas/FindingSelect.vue';
-import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
+import MoneyInput from '@/components/shared/MoneyInput.vue';
+import FindingSelect from '@/components/findings/FindingSelect.vue';
+import FormTextarea from '@/components/shared/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
-import type { Finding, Submission } from './domain';
-import ActionButton from './ActionButton.vue';
+import type { Finding, Submission } from '@/types/findings';
+import ActionButton from '@/components/shared/ActionButton.vue';
 const props = defineProps<{ finding: Finding; submission: Submission }>();
 const form = useForm({
     lock_version: props.finding.lock_version,

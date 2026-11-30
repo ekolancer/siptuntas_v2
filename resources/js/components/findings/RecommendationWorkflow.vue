@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useAccess, money } from '@/composables/useAccess';
-import RecommendationTimeline from './RecommendationTimeline.vue';
-import EvidenceForm from './EvidenceForm.vue';
-import ReviewForm from './ReviewForm.vue';
-import FinalizationForm from './FinalizationForm.vue';
-import StatusBadge from './StatusBadge.vue';
-import type { Finding, Recommendation } from './domain';
+import RecommendationTimeline from '@/components/findings/RecommendationTimeline.vue';
+import EvidenceForm from '@/components/findings/EvidenceForm.vue';
+import ReviewForm from '@/components/findings/ReviewForm.vue';
+import FinalizationForm from '@/components/findings/FinalizationForm.vue';
+import StatusBadge from '@/components/shared/StatusBadge.vue';
+import type { Finding, Recommendation } from '@/types/findings';
 const props = defineProps<{ finding: Finding; recommendation: Recommendation; section: string; history: Record<string, Record<string, unknown>[]> }>();
 const { can } = useAccess();
 const scopedFinding = computed(() => ({ ...props.finding, recommendations: [props.recommendation] }));

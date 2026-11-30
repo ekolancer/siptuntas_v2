@@ -122,7 +122,7 @@ Batas lingkup ditegaskan kembali oleh pengguna: laporan, temuan, dan dashboard t
 | Setup authenticator | Sudah menggunakan WorkspaceDialog compact custom; tidak menjalankan aktivasi maupun mengganti credential selama tugas ini. |
 | Dialog laporan | Reports/Show.vue tetap tanpa perubahan sesuai pengecualian. |
 
-ModalDialog lama dan layout AppHeader alternatif tidak dipakai oleh layout aplikasi aktif. Komponen ui/dialog dan ui/sheet adalah primitive internal, bukan modal fitur tambahan. Tidak ditemukan pemanggilan alert/confirm/prompt browser dalam Vue aplikasi.
+WorkspaceDialog digunakan untuk dialog native; layout AppHeader alternatif tidak dipakai oleh layout aplikasi aktif. Komponen ui/dialog dan ui/sheet adalah primitive internal, bukan modal fitur tambahan. Tidak ditemukan pemanggilan alert/confirm/prompt browser dalam Vue aplikasi.
 
 Verifikasi browser: role detail pada 1440px/390px, drawer 390px (x=8, lebar=320, tinggi=828 pada viewport 844), pencarian tanpa hasil, filter role, panah dan Enter, kalender dalam editor diklat, penggantian bulan ke Februari, pemilihan 14 Februari 2026 mengisi 2026-02-14. Draf dibatalkan tanpa penyimpanan. Viewport dikembalikan setelah pemeriksaan. Pemeriksaan tema pada tugas ini memakai tema gelap sesi pengguna; pengujian terang pada detail akun tercatat dalam pekerjaan sebelumnya.
 

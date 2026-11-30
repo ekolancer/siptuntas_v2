@@ -2,7 +2,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { UserRound, ShieldCheck } from '@lucide/vue';
 import '../../../css/premium-workspace.css';
-import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
+import WorkspaceValidation from '@/components/shared/WorkspaceValidation.vue';
 import { usePasswordConfirmation } from '@/composables/usePasswordConfirmation';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { toUrl } from '@/lib/utils';

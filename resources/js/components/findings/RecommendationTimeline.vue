@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Check } from '@lucide/vue';
-import type { Recommendation } from './domain';
-import StatusBadge from './StatusBadge.vue';
+import type { Recommendation } from '@/types/findings';
+import StatusBadge from '@/components/shared/StatusBadge.vue';
 import { dateTime } from '@/composables/useAccess';
 const props = defineProps<{ recommendation: Recommendation; history: Record<string, Record<string, unknown>[]> }>();
 const steps = [

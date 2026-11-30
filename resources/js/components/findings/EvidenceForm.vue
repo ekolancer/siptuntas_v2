@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import MoneyInput from './MoneyInput.vue';
-import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
+import MoneyInput from '@/components/shared/MoneyInput.vue';
+import FormTextarea from '@/components/shared/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
-import FileUpload from './FileUpload.vue';
-import EvidenceLinkFields from './EvidenceLinkFields.vue';
-import type { Finding } from './domain';
-import ActionButton from './ActionButton.vue';
+import FileUpload from '@/components/shared/FileUpload.vue';
+import EvidenceLinkFields from '@/components/findings/EvidenceLinkFields.vue';
+import type { Finding } from '@/types/findings';
+import ActionButton from '@/components/shared/ActionButton.vue';
 const props = defineProps<{ finding: Finding }>();
 const form = useForm({
     lock_version: props.finding.lock_version,

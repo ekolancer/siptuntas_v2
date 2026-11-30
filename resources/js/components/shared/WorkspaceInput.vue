@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import FormInput from './FormInput.vue';
-import WorkspaceDateInput from './WorkspaceDateInput.vue';
+import FormInput from '@/components/shared/FormInput.vue';
+import WorkspaceDateInput from '@/components/shared/WorkspaceDateInput.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ type?: string }>();

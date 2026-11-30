@@ -41,7 +41,7 @@ flowchart TD
 | [AppSidebarLayout.vue](../resources/js/layouts/app/AppSidebarLayout.vue) | Shell: susunan sidebar, header dan area konten | Pertahankan |
 | [AppSidebar.vue](../resources/js/components/AppSidebar.vue) | Navigasi sidebar | Di luar cakupan |
 | [AppSidebarHeader.vue](../resources/js/components/AppSidebarHeader.vue) | Header aplikasi | Di luar cakupan |
-| [Page.vue](../resources/js/components/sip-tuntas/Page.vue) | Judul, aksi, loading, error dan slot konten untuk halaman operasional | Ubah hanya jika semua pemakainya harus ikut berubah |
+| [Page.vue](../resources/js/components/shared/Page.vue) | Judul, aksi, loading, error dan slot konten untuk halaman operasional | Ubah hanya jika semua pemakainya harus ikut berubah |
 | [Layout.vue pengaturan](../resources/js/layouts/settings/Layout.vue) | Navigasi dan area konten pengaturan akun | Opsional untuk custom kelompok pengaturan; bukan sidebar utama |
 | [AuthLayout.vue](../resources/js/layouts/AuthLayout.vue) | Pembungkus halaman autentikasi | Opsional jika seluruh kelompok autentikasi ikut berubah |
 | [app.css](../resources/css/app.css) | Tokens warna, tema dan styling global | Hindari perubahan global untuk kebutuhan satu halaman |
@@ -70,10 +70,10 @@ Keduanya sudah diimplementasikan dan digunakan oleh `Reports/Index.vue`,
   navy dan warna teks memiliki versi terang/gelap, tanpa mengubah shell aplikasi.
 - Detail laporan menggunakan satu kolom penuh. Surat Pernyataan Tuntas berada
   paling atas, diikuti identitas, rekap keuangan, daftar temuan, dan riwayat.
-- Detail temuan menggunakan satu kolom penuh. `FindingTimeline.vue` menampilkan
-  alur interaktif berdasarkan `history` yang sudah dibatasi izin controller,
-  diikuti identitas dan ruang tindak lanjut. Bagan menampilkan kartu ringkas berisi nama akun pelaku, waktu, status, dan
-  penanda batch aktif tanpa filter atau kontrol rincian.
+- Detail temuan menggunakan satu kolom penuh, diikuti identitas dan ruang tindak
+  lanjut. Bagan ringkas riwayat menampilkan nama akun pelaku, waktu, status, dan
+  penanda batch aktif tanpa filter atau kontrol rincian. Implementasi komponen
+  FindingTimeline sudah dihapus karena tidak memiliki pemakai aktif.
 - Temuan dan rekomendasi menggunakan daftar terstruktur; register laporan tetap
   menggunakan tabel dengan area gulir dan pagination.
 
@@ -84,9 +84,9 @@ Verifikator mengikuti route berbahasa Indonesia dalam `routes/web.php`.
 
 | File baru (belum ada) | Kapan dibutuhkan | Cara mengaktifkan |
 |---|---|---|
-| `resources/js/components/sip-tuntas/WorkspacePage.vue` | Beberapa halaman pegawai membutuhkan pembungkus konten baru yang sama | Impor dan pakai menggantikan `Page` pada halaman terpilih |
+| `resources/js/components/shared/WorkspacePage.vue` | Beberapa halaman pegawai membutuhkan pembungkus konten baru yang sama | Impor dan pakai menggantikan `Page` pada halaman terpilih |
 | `resources/css/workspace.css` | Styling konten baru berlaku lintas halaman pegawai | Impor dari pembungkus; batasi selector dengan `.workspace-page` |
-| `resources/js/components/sip-tuntas/ReportPage.vue` (sudah ada) | Pembungkus khusus laporan/temuan | Sudah diimpor oleh ketiga halaman laporan/temuan |
+| `resources/js/components/shared/ReportPage.vue` (sudah ada) | Pembungkus khusus laporan/temuan | Sudah diimpor oleh ketiga halaman laporan/temuan |
 | `resources/css/report-workspace.css` (sudah ada) | Styling khusus kelompok laporan/temuan | Sudah diimpor dari pembungkus laporan |
 
 Nama usulan bebas disesuaikan. Satu pembungkus bersama biasanya cukup. Jangan membuat satu layout baru untuk setiap halaman secara otomatis.
@@ -104,11 +104,11 @@ Route: `/dasbor`; `/dashboard` mengalihkan ke route tersebut.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Dashboard.vue](../resources/js/pages/Dashboard.vue) | Filter tahun audit, sumber dan unit; grafik persentase/nilai saran serta tabel rekap tahunan |
-| Ubah | [DashboardChart.vue](../resources/js/components/sip-tuntas/DashboardChart.vue) | Grafik Chart.js, tooltip jumlah/rupiah, sorotan segmen, animasi reduced-motion, tema dan pembersihan instance |
-| Ubah | [DashboardStatusWidget.vue](../resources/js/components/sip-tuntas/DashboardStatusWidget.vue) | Kedua doughnut dengan struktur dan legend yang sama; tombol legend menyorot segmen lewat klik atau keyboard |
-| Opsional | [Page.vue](../resources/js/components/sip-tuntas/Page.vue) | Pembungkus bersama; gunakan pembungkus khusus bila perubahan hanya untuk dashboard |
-| Opsional | [ContentSection.vue](../resources/js/components/sip-tuntas/ContentSection.vue), [StatItem.vue](../resources/js/components/sip-tuntas/StatItem.vue) | Susunan section dan angka ringkasan |
-| Opsional | [DataTable.vue](../resources/js/components/sip-tuntas/DataTable.vue), [StatusBadge.vue](../resources/js/components/sip-tuntas/StatusBadge.vue), [ActionButton.vue](../resources/js/components/sip-tuntas/ActionButton.vue) | Tabel, status dan aksi |
+| Ubah | [DashboardChart.vue](../resources/js/components/dashboard/DashboardChart.vue) | Grafik Chart.js, tooltip jumlah/rupiah, sorotan segmen, animasi reduced-motion, tema dan pembersihan instance |
+| Ubah | [DashboardStatusWidget.vue](../resources/js/components/dashboard/DashboardStatusWidget.vue) | Kedua doughnut dengan struktur dan legend yang sama; tombol legend menyorot segmen lewat klik atau keyboard |
+| Opsional | [Page.vue](../resources/js/components/shared/Page.vue) | Pembungkus bersama; gunakan pembungkus khusus bila perubahan hanya untuk dashboard |
+| Opsional | [StatItem.vue](../resources/js/components/shared/StatItem.vue) | Angka ringkasan |
+| Opsional | [DataTable.vue](../resources/js/components/shared/DataTable.vue), [StatusBadge.vue](../resources/js/components/shared/StatusBadge.vue), [ActionButton.vue](../resources/js/components/shared/ActionButton.vue) | Tabel, status dan aksi |
 | Pertahankan | [DashboardController.php](../app/Http/Controllers/DashboardController.php), [useAccess.ts](../resources/js/composables/useAccess.ts) | Data, izin dan format nilai |
 
 Dashboard memakai ReportPage dan style scoped. Chart.js dimuat bersama halaman dashboard.
@@ -127,9 +127,9 @@ Route: `/laporan`.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Reports/Index.vue](../resources/js/pages/Reports/Index.vue) | Empat total sesuai filter/cakupan akses, pencarian, daftar, formulir pencatatan dan ekspor dengan unduhan otomatis |
-| Opsional | [FindingFields.vue](../resources/js/components/sip-tuntas/FindingFields.vue) | Formulir temuan dan rekomendasi dalam pencatatan laporan |
-| Opsional | [Pagination.vue](../resources/js/components/sip-tuntas/Pagination.vue), [StatusBadge.vue](../resources/js/components/sip-tuntas/StatusBadge.vue) | Navigasi daftar dan label status |
-| Opsional | [FormInput.vue](../resources/js/components/sip-tuntas/FormInput.vue), [FormSelect.vue](../resources/js/components/sip-tuntas/FormSelect.vue) | Input laporan dan filter |
+| Opsional | [FindingFields.vue](../resources/js/components/findings/FindingFields.vue) | Formulir temuan dan rekomendasi dalam pencatatan laporan |
+| Opsional | [Pagination.vue](../resources/js/components/shared/Pagination.vue), [StatusBadge.vue](../resources/js/components/shared/StatusBadge.vue) | Navigasi daftar dan label status |
+| Opsional | [FormInput.vue](../resources/js/components/shared/FormInput.vue), [FormSelect.vue](../resources/js/components/shared/FormSelect.vue) | Input laporan dan filter |
 | Pertahankan | [ReportController.php](../app/Http/Controllers/ReportController.php), [ExportController.php](../app/Http/Controllers/ExportController.php) | Props, pencatatan laporan dan ekspor |
 
 ## 8. Detail laporan
@@ -139,9 +139,9 @@ Route: `/laporan/{report}`.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Reports/Show.vue](../resources/js/pages/Reports/Show.vue) | Ringkasan, syarat penutupan, surat pernyataan, rekap keuangan, daftar temuan, koreksi metadata dan dialog lifecycle |
-| Opsional | [FindingFields.vue](../resources/js/components/sip-tuntas/FindingFields.vue) | Formulir tambah temuan |
-| Opsional | [FileUpload.vue](../resources/js/components/sip-tuntas/FileUpload.vue) | Kontrol unggah surat pernyataan |
-| Opsional | [FormInput.vue](../resources/js/components/sip-tuntas/FormInput.vue), [FormTextarea.vue](../resources/js/components/sip-tuntas/FormTextarea.vue), [StatusBadge.vue](../resources/js/components/sip-tuntas/StatusBadge.vue) | Formulir koreksi, alasan dan status |
+| Opsional | [FindingFields.vue](../resources/js/components/findings/FindingFields.vue) | Formulir tambah temuan |
+| Opsional | [FileUpload.vue](../resources/js/components/shared/FileUpload.vue) | Kontrol unggah surat pernyataan |
+| Opsional | [FormInput.vue](../resources/js/components/shared/FormInput.vue), [FormTextarea.vue](../resources/js/components/shared/FormTextarea.vue), [StatusBadge.vue](../resources/js/components/shared/StatusBadge.vue) | Formulir koreksi, alasan dan status |
 | Pertahankan | [ReportController.php](../app/Http/Controllers/ReportController.php) | Data, kelayakan tutup/buka, versi dan aturan surat |
 
 Dialog penutupan/pembukaan kembali berada pada halaman ini. Jangan menganggap perubahan komponen dialog bersama otomatis mengubah dialog tersebut; periksa template yang benar-benar digunakan.
@@ -153,14 +153,14 @@ Route: `/temuan/{finding}`.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Findings/Show.vue](../resources/js/pages/Findings/Show.vue) | Ringkasan, status, unit/nilai, navigasi bagian, saran, keputusan aktif, koreksi, pengalihan dan riwayat |
-| Ubah | [FindingTimeline.vue](../resources/js/components/sip-tuntas/FindingTimeline.vue) | Bagan ringkas, nama akun pelaku, urutan waktu dan status aktif |
-| Opsional | [FindingFields.vue](../resources/js/components/sip-tuntas/FindingFields.vue) | Formulir koreksi substansi |
-| Opsional | [EvidenceForm.vue](../resources/js/components/sip-tuntas/EvidenceForm.vue) | Formulir bukti dan pengajuan PIC |
-| Opsional | [EvidenceLinkFields.vue](../resources/js/components/sip-tuntas/EvidenceLinkFields.vue) | Tautan bukti dan hubungan dengan rekomendasi |
-| Opsional | [ReviewForm.vue](../resources/js/components/sip-tuntas/ReviewForm.vue) | Penilaian Verifikator |
-| Opsional | [FinalizationForm.vue](../resources/js/components/sip-tuntas/FinalizationForm.vue) | Validasi/finalisasi Admin dan pengembalian |
-| Opsional | [FormSelect.vue](../resources/js/components/sip-tuntas/FormSelect.vue), [FormTextarea.vue](../resources/js/components/sip-tuntas/FormTextarea.vue), [StatusBadge.vue](../resources/js/components/sip-tuntas/StatusBadge.vue) | Pilihan unit, alasan dan label status |
-| Pertahankan | [FindingController.php](../app/Http/Controllers/FindingController.php), [domain.ts](../resources/js/components/sip-tuntas/domain.ts), [useAccess.ts](../resources/js/composables/useAccess.ts) | Props, tipe data, izin dan format nilai |
+| Tidak dipakai | `FindingTimeline.vue` | Implementasi tidak memiliki pemakai aktif; komponen dihapus setelah audit referensi |
+| Opsional | [FindingFields.vue](../resources/js/components/findings/FindingFields.vue) | Formulir koreksi substansi |
+| Opsional | [EvidenceForm.vue](../resources/js/components/findings/EvidenceForm.vue) | Formulir bukti dan pengajuan PIC |
+| Opsional | [EvidenceLinkFields.vue](../resources/js/components/findings/EvidenceLinkFields.vue) | Tautan bukti dan hubungan dengan rekomendasi |
+| Opsional | [ReviewForm.vue](../resources/js/components/findings/ReviewForm.vue) | Penilaian Verifikator |
+| Opsional | [FinalizationForm.vue](../resources/js/components/findings/FinalizationForm.vue) | Validasi/finalisasi Admin dan pengembalian |
+| Opsional | [FormSelect.vue](../resources/js/components/shared/FormSelect.vue), [FormTextarea.vue](../resources/js/components/shared/FormTextarea.vue), [StatusBadge.vue](../resources/js/components/shared/StatusBadge.vue) | Pilihan unit, alasan dan label status |
+| Pertahankan | [FindingController.php](../app/Http/Controllers/FindingController.php), [domain.ts](../resources/js/types/findings.ts), [useAccess.ts](../resources/js/composables/useAccess.ts) | Props, tipe data, izin dan format nilai |
 
 Mengubah halaman induk saja tidak mengubah susunan internal formulir bukti, review dan finalisasi. Untuk redesign menyeluruh, periksa masing-masing komponen fitur tersebut.
 
@@ -179,10 +179,10 @@ Semua variasi berikut memakai **satu halaman**, bukan file Vue terpisah.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Admin/Index.vue](../resources/js/pages/Admin/Index.vue) | Judul, filter, daftar, formulir, dialog dan kontrol khusus setiap resource |
-| Opsional | [FormField.vue](../resources/js/components/sip-tuntas/FormField.vue) | Label, helper dan error field |
-| Opsional | [ModalDialog.vue](../resources/js/components/sip-tuntas/ModalDialog.vue) | Dialog tambah/edit dan aksi administratif yang memakai komponen ini |
-| Opsional | [DataTable.vue](../resources/js/components/sip-tuntas/DataTable.vue), [Pagination.vue](../resources/js/components/sip-tuntas/Pagination.vue) | Daftar dan perpindahan halaman |
-| Opsional | [FormInput.vue](../resources/js/components/sip-tuntas/FormInput.vue), [FormSelect.vue](../resources/js/components/sip-tuntas/FormSelect.vue), [FormTextarea.vue](../resources/js/components/sip-tuntas/FormTextarea.vue), [ActionButton.vue](../resources/js/components/sip-tuntas/ActionButton.vue) | Kontrol formulir dan aksi |
+| Opsional | [FormField.vue](../resources/js/components/shared/FormField.vue) | Label, helper dan error field |
+| Opsional | [WorkspaceDialog.vue](../resources/js/components/shared/WorkspaceDialog.vue) | Dialog tambah/edit dan aksi administratif yang memakai komponen ini |
+| Opsional | [DataTable.vue](../resources/js/components/shared/DataTable.vue), [Pagination.vue](../resources/js/components/shared/Pagination.vue) | Daftar dan perpindahan halaman |
+| Opsional | [FormInput.vue](../resources/js/components/shared/FormInput.vue), [FormSelect.vue](../resources/js/components/shared/FormSelect.vue), [FormTextarea.vue](../resources/js/components/shared/FormTextarea.vue), [ActionButton.vue](../resources/js/components/shared/ActionButton.vue) | Kontrol formulir dan aksi |
 | Pertahankan | [AdministrationController.php](../app/Http/Controllers/AdministrationController.php) | Definisi resource/field, validasi dan izin |
 
 Jika custom hanya untuk pegawai, batasi perubahan berdasarkan prop `resource`. Jangan mengganti seluruh template generik tanpa memeriksa resource lain. Ekstrak komponen khusus hanya jika struktur memang berbeda jauh.
@@ -199,8 +199,8 @@ Variasi ini juga memakai halaman administrasi generik.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Admin/Index.vue](../resources/js/pages/Admin/Index.vue) | Daftar konten, pencarian, field dinamis, publikasi dan pengarsipan |
-| Opsional | [FormField.vue](../resources/js/components/sip-tuntas/FormField.vue), [ModalDialog.vue](../resources/js/components/sip-tuntas/ModalDialog.vue), [DataTable.vue](../resources/js/components/sip-tuntas/DataTable.vue), [Pagination.vue](../resources/js/components/sip-tuntas/Pagination.vue) | Struktur formulir, dialog dan daftar |
-| Opsional | [FormInput.vue](../resources/js/components/sip-tuntas/FormInput.vue), [FormSelect.vue](../resources/js/components/sip-tuntas/FormSelect.vue), [FormTextarea.vue](../resources/js/components/sip-tuntas/FormTextarea.vue), [ActionButton.vue](../resources/js/components/sip-tuntas/ActionButton.vue) | Kontrol yang dipakai template generik |
+| Opsional | [FormField.vue](../resources/js/components/shared/FormField.vue), [WorkspaceDialog.vue](../resources/js/components/shared/WorkspaceDialog.vue), [DataTable.vue](../resources/js/components/shared/DataTable.vue), [Pagination.vue](../resources/js/components/shared/Pagination.vue) | Struktur formulir, dialog dan daftar |
+| Opsional | [FormInput.vue](../resources/js/components/shared/FormInput.vue), [FormSelect.vue](../resources/js/components/shared/FormSelect.vue), [FormTextarea.vue](../resources/js/components/shared/FormTextarea.vue), [ActionButton.vue](../resources/js/components/shared/ActionButton.vue) | Kontrol yang dipakai template generik |
 | Pertahankan | [AdministrationController.php](../app/Http/Controllers/AdministrationController.php) | Registry resource, props, validasi dan izin untuk resource yang route-nya aktif |
 
 ## 12. Monitoring operasional
@@ -210,7 +210,7 @@ Route: `/operasional`.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Operations/Index.vue](../resources/js/pages/Operations/Index.vue) | Kesehatan dependensi, metrik operasional dan navigasi ke log/audit |
-| Opsional | [StatItem.vue](../resources/js/components/sip-tuntas/StatItem.vue), [DataTable.vue](../resources/js/components/sip-tuntas/DataTable.vue), [StatusBadge.vue](../resources/js/components/sip-tuntas/StatusBadge.vue), [ActionButton.vue](../resources/js/components/sip-tuntas/ActionButton.vue) | Angka, daftar pemeriksaan, status dan aksi |
+| Opsional | [StatItem.vue](../resources/js/components/shared/StatItem.vue), [DataTable.vue](../resources/js/components/shared/DataTable.vue), [StatusBadge.vue](../resources/js/components/shared/StatusBadge.vue), [ActionButton.vue](../resources/js/components/shared/ActionButton.vue) | Angka, daftar pemeriksaan, status dan aksi |
 | Pertahankan | [OperationsController.php](../app/Http/Controllers/OperationsController.php) | Hasil pemeriksaan dependensi dan metrik |
 
 ## 13. Audit aktivitas dan log operasional
@@ -223,7 +223,7 @@ Route: `/operasional`.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Admin/Index.vue](../resources/js/pages/Admin/Index.vue) | Filter, daftar kejadian, rincian dan aksi ekspor yang tersedia |
-| Opsional | [DataTable.vue](../resources/js/components/sip-tuntas/DataTable.vue), [Pagination.vue](../resources/js/components/sip-tuntas/Pagination.vue), [FormInput.vue](../resources/js/components/sip-tuntas/FormInput.vue), [FormSelect.vue](../resources/js/components/sip-tuntas/FormSelect.vue), [ActionButton.vue](../resources/js/components/sip-tuntas/ActionButton.vue) | Daftar/filter bersama |
+| Opsional | [DataTable.vue](../resources/js/components/shared/DataTable.vue), [Pagination.vue](../resources/js/components/shared/Pagination.vue), [FormInput.vue](../resources/js/components/shared/FormInput.vue), [FormSelect.vue](../resources/js/components/shared/FormSelect.vue), [ActionButton.vue](../resources/js/components/shared/ActionButton.vue) | Daftar/filter bersama |
 | Pertahankan | [OperationsController.php](../app/Http/Controllers/OperationsController.php) | Props `audit_logs`/`system_logs`, akses, batas data dan ekspor |
 
 ## 14. Pengaturan aplikasi
@@ -233,7 +233,7 @@ Route: `/pengaturan/aplikasi`. Ini berbeda dari pengaturan akun pribadi dan tida
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [Settings/Platform.vue](../resources/js/pages/Settings/Platform.vue) | Kelompok konfigurasi, field, petunjuk, aksi simpan dan uji SMTP (pengiriman email) |
-| Opsional | [Page.vue](../resources/js/components/sip-tuntas/Page.vue), [FormInput.vue](../resources/js/components/sip-tuntas/FormInput.vue), [FormTextarea.vue](../resources/js/components/sip-tuntas/FormTextarea.vue) | Pembungkus dan kontrol formulir |
+| Opsional | [Page.vue](../resources/js/components/shared/Page.vue), [FormInput.vue](../resources/js/components/shared/FormInput.vue), [FormTextarea.vue](../resources/js/components/shared/FormTextarea.vue) | Pembungkus dan kontrol formulir |
 | Pertahankan | [OperationsController.php](../app/Http/Controllers/OperationsController.php) | Izin konfigurasi, perlindungan kredensial dan validasi |
 
 ## 15. Profil akun
@@ -325,7 +325,7 @@ Route standar Fortify: `/two-factor-challenge`. TOTP adalah kode sekali pakai be
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [auth/TwoFactorChallenge.vue](../resources/js/pages/auth/TwoFactorChallenge.vue) | Input OTP, perpindahan ke recovery code dan feedback |
-| Opsional | [AuthLayout.vue](../resources/js/layouts/AuthLayout.vue), [InputError.vue](../resources/js/components/InputError.vue), [FormInput.vue](../resources/js/components/sip-tuntas/FormInput.vue) | Pembungkus, validasi dan kontrol |
+| Opsional | [AuthLayout.vue](../resources/js/layouts/AuthLayout.vue), [InputError.vue](../resources/js/components/InputError.vue), [FormInput.vue](../resources/js/components/shared/FormInput.vue) | Pembungkus, validasi dan kontrol |
 | Opsional | [input-otp/](../resources/js/components/ui/input-otp/), [button/](../resources/js/components/ui/button/), [input/](../resources/js/components/ui/input/), [label/](../resources/js/components/ui/label/) | Tampilan segmen kode dan aksi |
 | Pertahankan | [FortifyServiceProvider.php](../app/Providers/FortifyServiceProvider.php) | View dan alur tantangan autentikasi |
 
@@ -349,7 +349,7 @@ Route standar Fortify: `/two-factor-challenge`. TOTP adalah kode sekali pakai be
 | Warna/jarak khusus kelompok halaman | Pembungkus/root class kelompok dan CSS khusus | Kelompok terpilih |
 | Susunan formulir fitur | Komponen fitur seperti bukti/review/finalisasi | Semua pemakai komponen fitur |
 | Gaya tombol/input khusus | Props variant/class pada pemakaian | Lokal, tanpa mengubah default global |
-| Default kontrol aplikasi | [sip-tuntas/](../resources/js/components/sip-tuntas/) atau [ui/](../resources/js/components/ui/) sesuai komponen yang dipakai | Semua pemakai; cek sebelum edit |
+| Default kontrol aplikasi | [shared/](../resources/js/components/shared/) atau [ui/](../resources/js/components/ui/) sesuai primitive yang dipakai | Semua pemakai; cek sebelum edit |
 | Tokens warna dan tema global | [app.css](../resources/css/app.css) | Seluruh aplikasi, termasuk shell; di luar kebutuhan custom konten lokal |
 
 Untuk kontrol tanpa tampilan browser default, gunakan komponen custom yang sudah terpasang. Tetap gunakan HTML semantik, label, keyboard dan focus. Dialog pemilih file milik OS tetap diperlukan saat unggah. Jangan menghapus validasi atau aksesibilitas agar terlihat custom.

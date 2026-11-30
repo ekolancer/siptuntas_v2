@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PasswordConfirmation from '@/components/sip-tuntas/PasswordConfirmation.vue';
+import PasswordConfirmation from '@/components/security/PasswordConfirmation.vue';
 import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 

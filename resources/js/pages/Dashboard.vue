@@ -2,15 +2,15 @@
 import { vDashboardMotion } from '@/directives/dashboardMotion';
 import { computed, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
-import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
-import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
-import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
-import DashboardPicOverview from '@/components/sip-tuntas/DashboardPicOverview.vue';
-import DashboardStatusWidget from '@/components/sip-tuntas/DashboardStatusWidget.vue';
-import DashboardQueueChart from '@/components/sip-tuntas/DashboardQueueChart.vue';
-import DashboardAgeChart from '@/components/sip-tuntas/DashboardAgeChart.vue';
-import DashboardEselonOverview from '@/components/sip-tuntas/DashboardEselonOverview.vue';
-import DashboardUnitChart from '@/components/sip-tuntas/DashboardUnitChart.vue';
+import ReportPage from '@/components/shared/ReportPage.vue';
+import ActionButton from '@/components/shared/ActionButton.vue';
+import FormSelect from '@/components/shared/FormSelect.vue';
+import DashboardPicOverview from '@/components/dashboard/DashboardPicOverview.vue';
+import DashboardStatusWidget from '@/components/dashboard/DashboardStatusWidget.vue';
+import DashboardQueueChart from '@/components/dashboard/DashboardQueueChart.vue';
+import DashboardAgeChart from '@/components/dashboard/DashboardAgeChart.vue';
+import DashboardEselonOverview from '@/components/dashboard/DashboardEselonOverview.vue';
+import DashboardUnitChart from '@/components/dashboard/DashboardUnitChart.vue';
 import { money } from '@/composables/useAccess';
 
 type Status = 'SS' | 'BSS' | 'BTL';

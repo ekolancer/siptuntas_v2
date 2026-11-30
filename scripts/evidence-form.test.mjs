@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../resources/js/components/sip-tuntas/EvidenceForm.vue', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../resources/js/components/findings/EvidenceForm.vue', import.meta.url), 'utf8');
 
 test('files automatically stay attached to current recommendation after add, remove and reorder', () => {
     const handler = source.match(/function selectFiles\(next: File\[\]\) \{[\s\S]*?\n\}/)[0];

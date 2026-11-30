@@ -4,7 +4,7 @@ import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import ImpersonationBanner from '@/components/ImpersonationBanner.vue';
-import SlaReminderDialog from '@/components/sip-tuntas/SlaReminderDialog.vue';
+import SlaReminderDialog from '@/components/notifications/SlaReminderDialog.vue';
 import { usePage } from '@inertiajs/vue3';
 import { Toaster } from '@/components/ui/sonner';
 import type { BreadcrumbItem } from '@/types';

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
 import { MoreHorizontal } from '@lucide/vue';
-import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
+import ActionButton from '@/components/shared/ActionButton.vue';
 import {
     DropdownMenu,
     DropdownMenuContent,

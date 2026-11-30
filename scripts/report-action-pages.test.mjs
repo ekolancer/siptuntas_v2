@@ -15,7 +15,7 @@ test('add and correction actions navigate to pages, not dialogs', () => {
     assert.doesNotMatch(finding, /<FindingTimeline/);
 });
 test('portalled custom dropdown keeps globally reachable namespaced styles', () => {
-    const dropdown = read('resources/js/components/sip-tuntas/FindingSelect.vue');
+    const dropdown = read('resources/js/components/findings/FindingSelect.vue');
     assert.match(dropdown, /<SelectPortal>/);
     assert.match(dropdown, /<style>/);
     assert.doesNotMatch(dropdown, /<style scoped>|:deep\(/);

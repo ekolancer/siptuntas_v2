@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 const page = usePage();
-import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
+import WorkspaceValidation from '@/components/shared/WorkspaceValidation.vue';
 import { Toaster } from '@/components/ui/sonner';
 import '../../../css/auth-login.css';
 

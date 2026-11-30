@@ -166,6 +166,6 @@ Dasar pemeriksaan implementasi:
 | [FindingController](../../app/Http/Controllers/FindingController.php) | Tindakan koreksi, verifikasi, validasi, dan pengembalian. |
 | [ReportController](../../app/Http/Controllers/ReportController.php) | Tindakan laporan dan penyajian data. |
 | [CompletionStatementService](../../app/Services/CompletionStatementService.php) | Surat terikat pada keadaan penyelesaian; validasi berkas dan pembatalan surat. |
-| [RecommendationWorkflow](../../resources/js/components/sip-tuntas/RecommendationWorkflow.vue) | Formulir, tahap proses, dan riwayat ditampilkan per saran. |
+| [RecommendationWorkflow](../../resources/js/components/findings/RecommendationWorkflow.vue) | Formulir, tahap proses, dan riwayat ditampilkan per saran. |
 | [Detail temuan](../../resources/js/pages/Findings/Show.vue) | Progres berdasarkan jumlah saran SS. |
 | [RecommendationLifecycleTest](../../tests/Feature/RecommendationLifecycleTest.php), [RecommendationCapacityTest](../../tests/Feature/RecommendationCapacityTest.php), [CompletionStatementTest](../../tests/Feature/CompletionStatementTest.php) | Pengujian terkait kemandirian proses, kapasitas saran, dan syarat surat/penutupan; keberadaan tes bukan klaim hasil eksekusinya. |

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, useId, useSlots } from 'vue';
 import { X } from '@lucide/vue';
-import WorkspaceValidation from './WorkspaceValidation.vue';
+import WorkspaceValidation from '@/components/shared/WorkspaceValidation.vue';
 
 const props = withDefaults(
     defineProps<{

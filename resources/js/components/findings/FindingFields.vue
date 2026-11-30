@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { toRaw } from 'vue';
-import MoneyInput from './MoneyInput.vue';
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
-import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
-import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
+import MoneyInput from '@/components/shared/MoneyInput.vue';
+import FormInput from '@/components/shared/FormInput.vue';
+import FormSelect from '@/components/shared/FormSelect.vue';
+import FormTextarea from '@/components/shared/FormTextarea.vue';
 export type Unit = {
     id: number;
     name: string;

@@ -2,7 +2,7 @@
 import { onUnmounted, provide, readonly, ref, useId } from 'vue';
 import { toast } from 'vue-sonner';
 import PasswordInput from '@/components/PasswordInput.vue';
-import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
+import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
 import { passwordConfirmationKey } from '@/composables/usePasswordConfirmation';
 import { confirmation } from '@/routes/password';
 import { store } from '@/routes/password/confirm';

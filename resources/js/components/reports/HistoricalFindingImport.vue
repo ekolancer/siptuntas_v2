@@ -3,9 +3,9 @@ import { router } from '@inertiajs/vue3';
 import { CalendarDays, CircleAlert, CircleCheck, Copy, FileSpreadsheet, LoaderCircle, ShieldCheck } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
-import FileUpload from './FileUpload.vue';
-import WorkspaceDateInput from './WorkspaceDateInput.vue';
-import WorkspaceDialog from './WorkspaceDialog.vue';
+import FileUpload from '@/components/shared/FileUpload.vue';
+import WorkspaceDateInput from '@/components/shared/WorkspaceDateInput.vue';
+import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
 
 type Issue = { sheet: string; row: number; column: string; message: string };
 type Preview = { digest: string; cutoff_date: string; importable: boolean; issues: Issue[]; summary: { reports: number; findings: number; recommendations: number; closed_reports: number; open_reports: number } };

@@ -35,7 +35,7 @@ Halaman memakai komponen dan token SIP-TUNTAS yang sama: pengelompokan identitas
 
 ## Titik implementasi
 
-- `resources/js/components/sip-tuntas/ReportPage.vue`: judul browser, header,
+- `resources/js/components/shared/ReportPage.vue`: judul browser, header,
   navigasi kembali, aksi, status request, dan ringkasan error.
 - `resources/css/report-workspace.css`: gaya khusus kelompok laporan/temuan.
 - `resources/js/pages/Reports/Index.vue`: ringkasan dalam cakupan halaman,
@@ -123,15 +123,10 @@ komposisi panel samping pada implementasi awal. Surat Pernyataan Tuntas berada
 paling atas pada detail laporan, menggantikan kartu pemberitahuan laporan terbuka.
 Izin surat, kelayakan unggah, progress, unduhan, dan aturan penutupan dipertahankan.
 
-`FindingTimeline.vue` menampilkan peristiwa yang benar-benar tersedia dalam props
-history. Pengguna dapat memfilter jenis, membalik urutan, membuka rincian kartu,
-dan menampilkan seluruh peristiwa. Secara awal delapan peristiwa terbaru terlihat
-dalam urutan kronologis. Badge keputusan berasal dari item penilaian; penanda
-Masih berlaku menggunakan ID batch aktif, bukan hanya peristiwa paling baru.
-Label pelaku menunjukkan fungsi proses, karena nama pelaku tidak disediakan props.
-Tidak ada data riwayat baru yang dibuka di backend. Ikon unggah, penilaian,
-persetujuan, dan pengembalian membedakan jenis peristiwa; konektor garis membantu
-pembacaan urutan. Desktop memakai empat kartu per baris, tablet dua, ponsel satu.
+Bagan ringkas riwayat menampilkan history yang disediakan halaman temuan.
+Implementasi komponen FindingTimeline terdahulu tidak memiliki pemakai aktif dan
+sudah dihapus; dokumentasi perilaku komponen tersebut bukan kontrak UI saat ini.
+Data rinci riwayat tetap tersedia pada bagian Riwayat halaman temuan.
 
 
 Verifikasi detail satu kolom: type check, build, lint terfokus, dan diff check

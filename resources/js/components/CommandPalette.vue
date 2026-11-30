@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import WorkspacePageSearch from '@/components/sip-tuntas/WorkspacePageSearch.vue';
+import WorkspacePageSearch from '@/components/shared/WorkspacePageSearch.vue';
 import {
     Activity,
     Building2,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormInput from '@/components/shared/FormInput.vue';
 import { useForm } from '@inertiajs/vue3';
 import { useClipboard } from '@vueuse/core';
 import { Check, Copy, ScanLine } from '@lucide/vue';
@@ -7,7 +7,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import AlertError from '@/components/AlertError.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
+import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
 import {
     InputOTP,
     InputOTPGroup,

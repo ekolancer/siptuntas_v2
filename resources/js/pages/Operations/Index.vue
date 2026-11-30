@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import Page from '@/components/sip-tuntas/Page.vue';
-import DataTable from '@/components/sip-tuntas/DataTable.vue';
-import StatItem from '@/components/sip-tuntas/StatItem.vue';
-import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
-import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
+import Page from '@/components/shared/Page.vue';
+import DataTable from '@/components/shared/DataTable.vue';
+import StatItem from '@/components/shared/StatItem.vue';
+import ActionButton from '@/components/shared/ActionButton.vue';
+import StatusBadge from '@/components/shared/StatusBadge.vue';
 import { useAccess, dateTime } from '@/composables/useAccess';
 import { Activity, RefreshCw } from '@lucide/vue';
 defineProps<{

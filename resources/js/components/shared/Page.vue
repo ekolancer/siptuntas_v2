@@ -2,7 +2,7 @@
 import { onUnmounted, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import '../../../css/premium-workspace.css';
-import WorkspaceValidation from './WorkspaceValidation.vue';
+import WorkspaceValidation from '@/components/shared/WorkspaceValidation.vue';
 defineOptions({ inheritAttrs: false });
 defineProps<{
     title: string;

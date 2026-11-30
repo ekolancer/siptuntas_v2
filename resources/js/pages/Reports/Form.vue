@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Link, useForm } from '@inertiajs/vue3';
-import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
-import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
-import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
-import FindingFields, { type FindingInput, type Unit } from '@/components/sip-tuntas/FindingFields.vue';
+import ReportPage from '@/components/shared/ReportPage.vue';
+import FormInput from '@/components/shared/FormInput.vue';
+import FormSelect from '@/components/shared/FormSelect.vue';
+import FormTextarea from '@/components/shared/FormTextarea.vue';
+import FindingFields, { type FindingInput, type Unit } from '@/components/findings/FindingFields.vue';
 const props = defineProps<{ report: { public_id: string; lock_version: number; title: string; report_date: string; report_number: string; issuer: string } | null; units: Unit[] }>();
 const blankFinding = (): FindingInput => ({ title: '', description: '', audited_unit_id: '', handling_unit_id: '', recommendations: [{ content: '', kind: 'financial', amount: '' }] });
 const form = useForm({ source: 'APIP', title: props.report?.title ?? '', report_date: props.report?.report_date.slice(0, 10) ?? '', report_number: props.report?.report_number ?? '', issuer: props.report?.issuer ?? '', audit_year: '', report_link: '', assignment_link: '', lock_version: props.report?.lock_version ?? 0, reason: '', findings: [blankFinding()] });

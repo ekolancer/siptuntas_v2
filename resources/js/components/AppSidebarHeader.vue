@@ -2,7 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
-import SlaReminderDialog from '@/components/sip-tuntas/SlaReminderDialog.vue';
+import SlaReminderDialog from '@/components/notifications/SlaReminderDialog.vue';
 import { Button } from '@/components/ui/button';
 import { ChartNoAxesCombined, Radio } from '@lucide/vue';
 import { ref } from 'vue';

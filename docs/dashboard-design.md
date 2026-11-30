@@ -9,7 +9,7 @@
 
 Mode **Operate** · **ENERGY 2 / RHYTHM 2 / MOTION 2** adalah catatan desain historis, bukan kontrak tema aktif.
 
-Cakupan terbatas pada dashboard `/dasbor`: penyesuaian SaaS premium mengikuti antarmuka yang sudah ada. Dasar implementasi: `Dashboard.vue`, `DashboardStatusWidget.vue`, `DashboardChart.vue`, dan bagian dashboard dalam `panduan-custom-layout.md`.
+Cakupan terbatas pada dashboard `/dasbor`: penyesuaian SaaS premium mengikuti antarmuka yang sudah ada. Dasar implementasi: `resources/js/pages/Dashboard.vue`, komponen di `resources/js/components/dashboard/`, dan bagian dashboard dalam `panduan-custom-layout.md`.
 
 ## Keputusan
 
@@ -21,7 +21,7 @@ Cakupan terbatas pada dashboard `/dasbor`: penyesuaian SaaS premium mengikuti an
 
 ## Kontrak implementation saat ini
 
-Dashboard operasional dan rekapitulasi berbagi `resources/js/pages/Dashboard.vue`, tetapi memakai data/controller berbeda. Dashboard operasional menerima filter tahun, sumber dan unit (route GET `/dasbor`); rekap manual berstatus `recap` dan menampilkan metadata sumber/tanggal posisi, tanpa filter operasional. Komponen mencakup `DashboardStatusWidget`, `DashboardQueueChart`, `DashboardAgeChart`, `DashboardUnitChart`, `DashboardEselonOverview`, `DashboardPicOverview` dan `DashboardChart`; widget terlihat bergantung scope dan ketersediaan data, bukan selalu dua doughnut.
+Dashboard operasional dan rekapitulasi berbagi `resources/js/pages/Dashboard.vue`, tetapi memakai data/controller berbeda. Dashboard operasional menerima filter tahun, sumber dan unit (route GET `/dasbor`); rekap manual berstatus `recap` dan menampilkan metadata sumber/tanggal posisi, tanpa filter operasional. Komponen khusus dashboard berada di `resources/js/components/dashboard/`, mencakup `DashboardStatusWidget`, `DashboardQueueChart`, `DashboardAgeChart`, `DashboardUnitChart`, `DashboardEselonOverview`, `DashboardPicOverview` dan `DashboardChart`. Kontrol bersama seperti `ActionButton` berada di `resources/js/components/shared/`; widget terlihat bergantung scope dan ketersediaan data, bukan selalu dua doughnut.
 
 Token warna aktif ditetapkan `resources/css/tokens.css`; `resources/css/report-workspace.css` membatasi style kelompok laporan, bukan tema dashboard. Aplikasi memakai tema terang global. Pemetaan grafik harus dibaca dari token dan props saat ini, bukan mengasumsikan tema gelap atau pemetaan tetap SS/BSS/BTL lintas widget.
 

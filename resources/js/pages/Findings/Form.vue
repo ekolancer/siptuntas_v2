@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref, toRaw } from 'vue';
-import type { Unit, RecommendationInput } from '@/components/sip-tuntas/FindingFields.vue';
-import type { Finding, Recommendation } from '@/components/sip-tuntas/domain';
-import FindingSelect from '@/components/sip-tuntas/FindingSelect.vue';
-import MoneyInput from '@/components/sip-tuntas/MoneyInput.vue';
+import type { Unit, RecommendationInput } from '@/components/findings/FindingFields.vue';
+import type { Finding, Recommendation } from '@/types/findings';
+import FindingSelect from '@/components/findings/FindingSelect.vue';
+import MoneyInput from '@/components/shared/MoneyInput.vue';
 
 const props = defineProps<{ mode: string; report: { public_id: string; lock_version: number; title: string }; finding: Finding | null; recommendation: Recommendation | null; units: Unit[] }>();
 const isRecommendation = props.mode.startsWith('recommendation-');

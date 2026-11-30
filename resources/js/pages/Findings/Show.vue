@@ -1,27 +1,27 @@
 <script setup lang="ts">
-import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
-import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
-import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton.vue';
-import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
-import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
+import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
+import ActionTooltip from '@/components/shared/ActionTooltip.vue';
+import PermanentDeleteButton from '@/components/shared/PermanentDeleteButton.vue';
+import FormSelect from '@/components/shared/FormSelect.vue';
+import FormTextarea from '@/components/shared/FormTextarea.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowRightLeft, ChevronDown, ClipboardPen, ExternalLink, ListPlus } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
-import RecommendationTimeline from '@/components/sip-tuntas/RecommendationTimeline.vue';
-import RecommendationWorkflow from '@/components/sip-tuntas/RecommendationWorkflow.vue';
-import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
+import ReportPage from '@/components/shared/ReportPage.vue';
+import RecommendationTimeline from '@/components/findings/RecommendationTimeline.vue';
+import RecommendationWorkflow from '@/components/findings/RecommendationWorkflow.vue';
+import StatusBadge from '@/components/shared/StatusBadge.vue';
 import type {
     FindingInput,
     Unit,
-} from '@/components/sip-tuntas/FindingFields.vue';
+} from '@/components/findings/FindingFields.vue';
 import type {
     Finding,
     Submission,
     Review,
     Finalization,
     Recommendation,
-} from '@/components/sip-tuntas/domain';
+} from '@/types/findings';
 import { useAccess, money, dateTime } from '@/composables/useAccess';
 const props = defineProps<{
     finding: Finding;

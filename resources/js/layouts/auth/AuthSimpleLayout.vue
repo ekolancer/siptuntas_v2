@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 const page = usePage();
 import { ArrowLeft, FileCheck2, FolderCheck, ShieldCheck } from '@lucide/vue';
 import '../../../css/premium-workspace.css';
-import WorkspaceValidation from '@/components/sip-tuntas/WorkspaceValidation.vue';
+import WorkspaceValidation from '@/components/shared/WorkspaceValidation.vue';
 
 defineProps<{
     title?: string;

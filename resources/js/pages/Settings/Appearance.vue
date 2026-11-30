@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import AppearanceTabs from '@/components/sip-tuntas/WorkspaceAppearance.vue';
+import AppearanceTabs from '@/components/settings/WorkspaceAppearance.vue';
 import Heading from '@/components/Heading.vue';
 import { edit } from '@/routes/appearance';
 

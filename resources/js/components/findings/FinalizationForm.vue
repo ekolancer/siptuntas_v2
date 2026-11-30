@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import FormInput from './FormInput.vue';
+import FormInput from '@/components/shared/FormInput.vue';
 import { money } from '@/composables/useAccess';
-import FormTextarea from './FormTextarea.vue';
+import FormTextarea from '@/components/shared/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import type { Finding, Submission, Review } from './domain';
-import ActionButton from './ActionButton.vue';
+import type { Finding, Submission, Review } from '@/types/findings';
+import ActionButton from '@/components/shared/ActionButton.vue';
 const props = defineProps<{
     finding: Finding;
     submission: Submission;

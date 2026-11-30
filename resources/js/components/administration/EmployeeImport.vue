@@ -3,9 +3,9 @@ import { router } from '@inertiajs/vue3';
 import { FileSpreadsheet, Loader2, Upload } from '@lucide/vue';
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
-import ActionButton from '@/components/sip-tuntas/ActionButton.vue';
-import FileUpload from './FileUpload.vue';
-import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
+import ActionButton from '@/components/shared/ActionButton.vue';
+import FileUpload from '@/components/shared/FileUpload.vue';
+import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
 
 type Summary = {
     existing: number;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../resources/js/components/sip-tuntas/FinalizationForm.vue', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../resources/js/components/findings/FinalizationForm.vue', import.meta.url), 'utf8');
 
 test('returning to verifier targets only current recommendation without manual selection', () => {
     const handlers = ['choose', 'submit'].map(name => source.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\}`))[0]).join('\n');

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
+import FormInput from '@/components/shared/FormInput.vue';
 import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref, watchEffect } from 'vue';
 import InputError from '@/components/InputError.vue';

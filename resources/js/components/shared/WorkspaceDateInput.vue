@@ -9,7 +9,7 @@ import {
     watchEffect,
 } from 'vue';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from '@lucide/vue';
-import WorkspaceSelect from './WorkspaceSelect.vue';
+import WorkspaceSelect from '@/components/shared/WorkspaceSelect.vue';
 import { Input } from '@/components/ui/input';
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ withTime?: boolean }>();

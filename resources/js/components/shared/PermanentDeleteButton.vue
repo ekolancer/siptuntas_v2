@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
+import ActionTooltip from '@/components/shared/ActionTooltip.vue';
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { Trash2 } from '@lucide/vue';
-import WorkspaceDialog from './WorkspaceDialog.vue';
-import FormInput from './FormInput.vue';
-import FormTextarea from './FormTextarea.vue';
+import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
+import FormInput from '@/components/shared/FormInput.vue';
+import FormTextarea from '@/components/shared/FormTextarea.vue';
 import { useId } from 'vue';
 const props = defineProps<{
     url: string;

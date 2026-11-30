@@ -29,7 +29,7 @@ test('typing, pasting, empty and invalid values keep canonical payloads', () => 
 });
 
 test('component handlers retain cursor and emit only backend-safe values', () => {
-    const source = readFileSync(new URL('../resources/js/components/sip-tuntas/MoneyInput.vue', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../resources/js/components/shared/MoneyInput.vue', import.meta.url), 'utf8');
     const script = source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1].replace(/^import .*;$/gm, '');
     const code = ts.transpileModule(script, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
     const model = ref('');

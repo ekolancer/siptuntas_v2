@@ -7,7 +7,7 @@ import {
     X,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import ActionButton from './ActionButton.vue';
+import ActionButton from '@/components/shared/ActionButton.vue';
 
 defineOptions({ inheritAttrs: false });
 

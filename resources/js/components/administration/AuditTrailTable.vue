@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { Check, CircleX, Eye, ShieldCheck, UserRound } from '@lucide/vue';
-import WorkspaceDialog from './WorkspaceDialog.vue';
-import AuditValue from './AuditValue.vue';
+import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
+import AuditValue from '@/components/administration/AuditValue.vue';
 import {
     auditRoute,
     auditActor,

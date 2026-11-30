@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
-import FormSelect from '@/components/sip-tuntas/FormSelect.vue';
+import ActionTooltip from '@/components/shared/ActionTooltip.vue';
+import FormInput from '@/components/shared/FormInput.vue';
+import FormSelect from '@/components/shared/FormSelect.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref, watch } from 'vue';
-import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
-import Pagination from '@/components/sip-tuntas/Pagination.vue';
-import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
-import HistoricalFindingImport from '@/components/sip-tuntas/HistoricalFindingImport.vue';
+import ReportPage from '@/components/shared/ReportPage.vue';
+import Pagination from '@/components/shared/Pagination.vue';
+import StatusBadge from '@/components/shared/StatusBadge.vue';
+import HistoricalFindingImport from '@/components/reports/HistoricalFindingImport.vue';
 import { ArrowDown, ArrowUp, ClipboardPlus, CloudDownload, CloudUpload, LoaderCircle, RotateCcw } from '@lucide/vue';
 import type {
     FindingInput,
     Unit,
-} from '@/components/sip-tuntas/FindingFields.vue';
+} from '@/components/findings/FindingFields.vue';
 import { useAccess } from '@/composables/useAccess';
 type Report = {
     public_id: string;

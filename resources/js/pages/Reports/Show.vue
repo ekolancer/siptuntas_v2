@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import WorkspaceDialog from '@/components/sip-tuntas/WorkspaceDialog.vue';
-import ActionTooltip from '@/components/sip-tuntas/ActionTooltip.vue';
-import PermanentDeleteButton from '@/components/sip-tuntas/PermanentDeleteButton.vue';
-import FormInput from '@/components/sip-tuntas/FormInput.vue';
-import FileUpload from '@/components/sip-tuntas/FileUpload.vue';
-import FormTextarea from '@/components/sip-tuntas/FormTextarea.vue';
+import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
+import ActionTooltip from '@/components/shared/ActionTooltip.vue';
+import PermanentDeleteButton from '@/components/shared/PermanentDeleteButton.vue';
+import FormInput from '@/components/shared/FormInput.vue';
+import FileUpload from '@/components/shared/FileUpload.vue';
+import FormTextarea from '@/components/shared/FormTextarea.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { ClipboardPen, ListPlus, LockKeyhole, LockKeyholeOpen } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import ReportPage from '@/components/sip-tuntas/ReportPage.vue';
-import StatusBadge from '@/components/sip-tuntas/StatusBadge.vue';
+import ReportPage from '@/components/shared/ReportPage.vue';
+import StatusBadge from '@/components/shared/StatusBadge.vue';
 import type {
     FindingInput,
     Unit,
-} from '@/components/sip-tuntas/FindingFields.vue';
+} from '@/components/findings/FindingFields.vue';
 import { useAccess, money } from '@/composables/useAccess';
 type Finding = {
     public_id: string;

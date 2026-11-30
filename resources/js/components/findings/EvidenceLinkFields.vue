@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import FormInput from './FormInput.vue';
-import ActionButton from './ActionButton.vue';
-import type { Recommendation } from './domain';
+import FormInput from '@/components/shared/FormInput.vue';
+import ActionButton from '@/components/shared/ActionButton.vue';
+import type { Recommendation } from '@/types/findings';
 defineProps<{ index: number; recommendations: Recommendation[] }>();
 const model = defineModel<{
     url: string;

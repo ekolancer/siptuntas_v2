@@ -3,7 +3,7 @@ import { vDashboardMotion } from '@/directives/dashboardMotion';
 import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { ChevronRight } from '@lucide/vue';
-import ActionButton from './ActionButton.vue';
+import ActionButton from '@/components/shared/ActionButton.vue';
 
 const props = defineProps<{
     queues: Record<string, number>;
