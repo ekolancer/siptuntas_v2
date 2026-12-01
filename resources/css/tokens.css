@@ -48,6 +48,10 @@
     --palette-data-5: #64748b; /* slate  */
 
     /* ---------- 2. SEMANTIC ---------- */
+    --auth-visual-foreground: #fff;
+    --auth-visual-sky: #001a4d;
+    --auth-visual-depth: #001233;
+    --auth-emblem-shadow: rgb(0 20 80 / 0.45);
     --background: color-mix(
         in srgb,
         var(--palette-secondary) 3%,

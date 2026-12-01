@@ -33,6 +33,9 @@ class HistoricalFindingWorkbook
 
         $issues = [];
         $add = function (string $sheet, int $row, string $column, string $message) use (&$issues): void {
+            if ($column === 'Status per cutoff') {
+                $column = 'Status per tanggal acuan data';
+            }
             $issues[] = compact('sheet', 'row', 'column', 'message');
         };
         $reportMap = [];
@@ -168,7 +171,7 @@ class HistoricalFindingWorkbook
         $digest = hash_file('sha256', $path);
         $existing = DB::table('historical_import_batches')->where('digest', $digest)->where('cutoff_date', $cutoff)->exists();
         if ($existing) {
-            $add('File', 0, 'Berkas', 'Berkas yang sama dengan tanggal cutoff ini sudah pernah diimpor. Impor ulang akan membuat data ganda.');
+            $add('File', 0, 'Berkas', 'Berkas yang sama dengan tanggal acuan data ini sudah pernah diimpor. Impor ulang akan membuat data ganda.');
         }
         $importedIdentities = DB::table('historical_import_recommendations')
             ->whereIn('source_report_id', array_keys($reportMap))
@@ -232,6 +235,8 @@ class HistoricalFindingWorkbook
         $columns = [];
         foreach ($rows as $index => $row) {
             $normalized = array_map(fn ($value) => $this->normalize($value), $row);
+            $normalized = array_map(fn ($name) => $name === $this->normalize('Status per tanggal acuan data')
+                ? $this->normalize('Status per cutoff') : $name, $normalized);
             $found = [];
             foreach ($normalized as $i => $name) {
                 if ($name !== '') {

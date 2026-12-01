@@ -382,7 +382,7 @@ function submitAction() {
                     <dd>{{ report.issuer || 'Belum dicatat' }}</dd>
                 </div>
                 <div v-if="report.historical_import">
-                    <dt>Tanggal CutOff</dt>
+                    <dt>Tanggal Acuan Data</dt>
                     <dd>
                         <time class="report-source-mark" :datetime="report.historical_import.cutoff_date">
                             {{ reportDate(report.historical_import.cutoff_date) }}

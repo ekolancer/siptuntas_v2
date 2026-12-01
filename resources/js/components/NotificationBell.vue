@@ -47,8 +47,8 @@ onUnmounted(() => clearInterval(timer));
 </script>
 <template>
     <DropdownMenu>
-        <DropdownMenuTrigger as-child><Button variant="ghost" size="icon" aria-label="Notifikasi" class="relative">
-            <Bell class="size-5" /><span v-if="unread" class="absolute -right-1 -top-1 min-w-5 rounded-full bg-destructive px-1 text-center text-xs text-destructive-foreground">{{ count }}</span>
+        <DropdownMenuTrigger as-child><Button variant="ghost" size="icon" :aria-label="unread ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi'" class="relative">
+            <Bell class="size-5" aria-hidden="true" /><span v-if="unread" aria-hidden="true" class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[10px] leading-none font-semibold tabular-nums text-on-destructive">{{ count }}</span>
         </Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-[min(24rem,calc(100vw-2rem))] p-0">
             <p v-if="error" role="alert" class="px-4 py-3 text-sm text-destructive">{{ error }} <button class="underline" @click="refresh">Coba lagi</button></p>

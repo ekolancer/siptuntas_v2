@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'as_of' => '16 November 2026',
+    'as_of' => '01 Desember 2026',
     'sources' => [
         'global' => 'Rekap ITTAMA · Pengawasan APIP',
         'units' => 'Rekap masing-masing unit kerja',
@@ -9,21 +9,21 @@ return [
     'available' => true,
     'analytics' => [
         'totals' => [
-            'findings' => 304,
-            'recommendations' => 370,
+            'findings' => 303,
+            'recommendations' => 369,
             'amount' => '82708806967.25',
             'statuses' => [
                 'SS' => [
-                    'count' => 237,
+                    'count' => 249,
                     'amount' => '57234806510.99',
                 ],
                 'BSS' => [
-                    'count' => 39,
-                    'amount' => '13453033489.31',
+                    'count' => 42,
+                    'amount' => '13903033489.31',
                 ],
                 'BTL' => [
-                    'count' => 94,
-                    'amount' => '12020966967.60',
+                    'count' => 78,
+                    'amount' => '11570966967.60',
                 ],
             ],
         ],
@@ -50,12 +50,12 @@ return [
             ],
             1 => [
                 'year' => 2021,
-                'findings' => 95,
-                'recommendations' => 125,
+                'findings' => 94,
+                'recommendations' => 124,
                 'amount' => '22965152572.67',
                 'statuses' => [
                     'SS' => [
-                        'count' => 68,
+                        'count' => 73,
                         'amount' => '12562199498.07',
                     ],
                     'BSS' => [
@@ -63,7 +63,7 @@ return [
                         'amount' => '5077877345.00',
                     ],
                     'BTL' => [
-                        'count' => 46,
+                        'count' => 40,
                         'amount' => '5325075729.60',
                     ],
                 ],
@@ -75,16 +75,16 @@ return [
                 'amount' => '31028841300.22',
                 'statuses' => [
                     'SS' => [
-                        'count' => 30,
+                        'count' => 37,
                         'amount' => '19199010459.26',
                     ],
                     'BSS' => [
-                        'count' => 4,
-                        'amount' => '6563648462.96',
+                        'count' => 7,
+                        'amount' => '7013648462.96',
                     ],
                     'BTL' => [
-                        'count' => 31,
-                        'amount' => '5266182378.00',
+                        'count' => 21,
+                        'amount' => '4816182378.00',
                     ],
                 ],
             ],
@@ -150,12 +150,17 @@ return [
             ],
         ],
     ],
+    // DashboardRecapController meneruskan bagian ini sebagai props globalAnalytics ke pages/Dashboard.vue.
+    // Kartu total, distribusi global, dan tabel tahunan memakai analytics di atas, bukan global_analytics.
     'global_analytics' => [
+        // Grafik "Status Saran Per Unit Kerja": components/dashboard/DashboardUnitChart.vue.
+        // Baris diurutkan berdasarkan recommendations terbesar; mapping contoh berikut berlaku untuk seluruh unit.
         'units' => [
             0 => [
-                'findings' => 140,
-                'recommendations' => 178,
-                'amount' => '28167659239.00',
+                'findings' => 140, // Metadata jumlah temuan; tidak ditampilkan pada grafik unit saat ini.
+                'recommendations' => 178, // Label "Total saran" dan dasar pengurutan unit.
+                'amount' => '28167659239.00', // Metadata nominal unit; tidak ditampilkan pada grafik unit saat ini.
+                // count menentukan panjang segmen SS/BSS/BTL dan angka legenda; amount belum dipakai grafik unit.
                 'statuses' => [
                     'SS' => [
                         'count' => 143,
@@ -170,10 +175,10 @@ return [
                         'amount' => '2188081592.00',
                     ],
                 ],
-                'unit_id' => 1,
-                'unit' => 'Kedeputian Bidang Penanganan Darurat/D3',
-                'completed_percent' => 80.34,
-                'unfinished' => 35,
+                'unit_id' => 1, // Key unik baris grafik pada dataset statis ini.
+                'unit' => 'Kedeputian Bidang Penanganan Darurat/D3', // Nama unit pada judul baris grafik.
+                'completed_percent' => 80.34, // Label "% SS": SS.count / recommendations * 100; perbarui manual.
+                'unfinished' => 35, // Metadata belum selesai: BSS.count + BTL.count; belum ditampilkan grafik unit.
             ],
             1 => [
                 'findings' => 107,
@@ -181,21 +186,21 @@ return [
                 'amount' => '31068851240.00',
                 'statuses' => [
                     'SS' => [
-                        'count' => 58,
-                        'amount' => '18000025503.00',
+                        'count' => 70,
+                        'amount' => '17970025503.00',
                     ],
                     'BSS' => [
-                        'count' => 11,
-                        'amount' => '5412410054.00',
+                        'count' => 14,
+                        'amount' => '5862410054.00',
                     ],
                     'BTL' => [
-                        'count' => 51,
-                        'amount' => '7656415684.00',
+                        'count' => 35,
+                        'amount' => '7206415684.00',
                     ],
                 ],
                 'unit_id' => 2,
                 'unit' => 'Kedeputian Bidang Logistik dan Peralatan/D5',
-                'completed_percent' => 48.33,
+                'completed_percent' => 58.82,
                 'unfinished' => 62,
             ],
             2 => [
@@ -383,7 +388,11 @@ return [
                 'unfinished' => 0,
             ],
         ],
+        // DashboardQueueChart: jumlah per tahap (awaiting_evidence, pic_revision, awaiting_verification,
+        // awaiting_validation, verifier_revision). null berarti tidak tersedia; controller mengirim [].
         'queues' => null,
+        // DashboardAgeChart menerima baris {name, range, value}; null berarti belum ada data umur/sisa waktu.
+        // Kedua grafik ini disembunyikan saat mode rekap (!recap), meskipun datanya kelak diisi.
         'ageBuckets' => null,
     ],
 ];

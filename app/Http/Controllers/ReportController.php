@@ -30,7 +30,7 @@ class ReportController extends Controller
     public static function findingRules(string $prefix = ''): array
     {
         return [
-            $prefix.'title' => ['required', 'string', 'max:255'], $prefix.'description' => ['nullable', 'string', 'max:20000'],
+            $prefix.'title' => ['required', 'string', 'max:512'], $prefix.'description' => ['nullable', 'string', 'max:20000'],
             $prefix.'audited_unit_id' => ['required', 'integer', 'exists:organizational_units,id'],
             $prefix.'handling_unit_id' => ['required', 'integer', 'exists:organizational_units,id'],
             $prefix.'recommendations' => ['required', 'array', 'min:1', 'max:200'],
@@ -124,7 +124,7 @@ class ReportController extends Controller
     {
         $data = $request->validate([
             'source' => ['required', Rule::in(['APIP', 'BPK', 'BPKP'])], 'report_date' => ['required', 'date_format:Y-m-d'],
-            'title' => ['required', 'string', 'max:255'], 'report_number' => ['nullable', 'string', 'max:255'], 'issuer' => ['nullable', 'string', 'max:255'],
+            'title' => ['required', 'string', 'max:512'], 'report_number' => ['nullable', 'string', 'max:255'], 'issuer' => ['nullable', 'string', 'max:255'],
             'audit_year' => ['nullable', 'integer', 'between:1900,2200'], 'report_link' => ['nullable', 'url:http,https', 'max:2048'],
             'assignment_link' => ['nullable', 'url:http,https', 'max:2048'], 'findings' => ['required', 'array', 'min:1', 'max:200'],
             ...self::findingRules('findings.*.'),
@@ -266,7 +266,7 @@ class ReportController extends Controller
 
     public function correct(Request $request, AuditReport $report): RedirectResponse
     {
-        $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'max:2000'], 'title' => ['required', 'string', 'max:255'], 'report_date' => ['required', 'date_format:Y-m-d'], 'report_number' => ['nullable', 'string', 'max:255'], 'issuer' => ['nullable', 'string', 'max:255']]);
+        $data = $request->validate(['lock_version' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'max:2000'], 'title' => ['required', 'string', 'max:512'], 'report_date' => ['required', 'date_format:Y-m-d'], 'report_number' => ['nullable', 'string', 'max:255'], 'issuer' => ['nullable', 'string', 'max:255']]);
         try {
             $this->workflow->correctReport($request->user(), $report, $data);
         } catch (QueryException $e) {

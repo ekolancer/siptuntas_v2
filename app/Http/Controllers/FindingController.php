@@ -191,7 +191,7 @@ class FindingController extends Controller
             $thresholds = $sla['thresholds'] ?? $slaSettings;
             $recommendation->setAttribute('sla', $sla ? [
                 'days' => $sla['days'],
-                'category' => ($sla['historical'] ?? false) && ! $sla['finished'] ? 'Lewat SLA' : (($sla['historical'] ?? false) ? 'Selesai pada cutoff' : RecommendationAgeSla::classify($sla['days'], $thresholds)['name']),
+                'category' => ($sla['historical'] ?? false) && ! $sla['finished'] ? 'Lewat SLA' : (($sla['historical'] ?? false) ? 'Sesuai data pada tanggal acuan' : RecommendationAgeSla::classify($sla['days'], $thresholds)['name']),
                 'paused' => $sla['paused'],
                 'finished' => $sla['finished'],
                 'days_remaining' => max(0, (int) $thresholds['sla.critical_days'] - $sla['days']),

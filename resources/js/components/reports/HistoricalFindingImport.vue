@@ -44,7 +44,7 @@ async function post(url: string, confirm = false) {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) { error.value = data.errors?.file?.[0] ?? data.errors?.cutoff_date?.[0] ?? data.message ?? 'Impor tidak dapat diproses. Periksa file dan koneksi, lalu coba lagi.'; return; }
         if (confirm) {
-            toast.success('Impor selesai', { description: `${data.reports} laporan, ${data.findings} temuan dan saran masuk dengan cutoff ${data.cutoff_date}.` });
+            toast.success('Impor selesai', { description: `${data.reports} laporan, ${data.findings} temuan dan saran masuk dengan tanggal acuan data ${data.cutoff_date}.` });
             file.value = []; preview.value = undefined; dialog.value?.close(); router.reload({ only: ['reports', 'summary'] });
         } else { sheetFilter.value = ''; preview.value = data; }
     } catch { error.value = 'Koneksi terputus sebelum server memberi hasil. Jalankan pratinjau kembali untuk memastikan status berkas.'; }
@@ -52,7 +52,7 @@ async function post(url: string, confirm = false) {
 }
 
 /* ---------- Tampilan saja (tidak mengubah alur data di atas) ---------- */
-const steps = ['Cutoff', 'File', 'Periksa', 'Impor'];
+const steps = ['Tanggal acuan', 'File', 'Periksa', 'Impor'];
 const stepDone = computed(() => [!!cutoffDate.value, file.value.length > 0, !!preview.value?.importable, false]);
 const stepCurrent = computed(() => stepDone.value.findIndex((done) => !done));
 const stepHasError = computed(() => !!preview.value && !preview.value.importable);
@@ -101,7 +101,7 @@ async function copyIssues() {
         <div class="hi-body" :aria-busy="busy">
             <span v-if="busy" class="hi-progress" aria-hidden="true" />
             <div class="hi-intro-row">
-                <p class="hi-intro">Unggah workbook, pilih tanggal cutoff, lalu tinjau data sebelum impor.</p>
+                <p class="hi-intro">Unggah workbook, pilih tanggal acuan data, lalu tinjau data sebelum impor.</p>
             </div>
 
             <ol class="hi-steps" aria-label="Tahapan impor">
@@ -117,7 +117,7 @@ async function copyIssues() {
 
             <div class="hi-grid">
                 <div class="hi-field">
-                    <label for="historical-cutoff">Tanggal cutoff <span aria-hidden="true" class="hi-req">*</span></label>
+                    <label for="historical-cutoff">Tanggal Acuan Data <span aria-hidden="true" class="hi-req">*</span></label>
                     <WorkspaceDateInput
                         id="historical-cutoff"
                         v-model="cutoff"
@@ -126,6 +126,7 @@ async function copyIssues() {
                         required
                         :disabled="busy"
                     />
+                    <small id="historical-cutoff-help" class="hi-help">Tanggal acuan status dan nilai tindak lanjut pada data impor. Bukan tanggal penutupan laporan.</small>
                 </div>
                 <div class="hi-field">
                     <span id="historical-file-label" class="hi-label">File Excel</span>
@@ -151,7 +152,7 @@ async function copyIssues() {
             <section v-if="preview" class="hi-preview" aria-live="polite">
                 <header class="hi-preview-head">
                     <h3>Pratinjau</h3>
-                    <span class="hi-chip"><CalendarDays aria-hidden="true" /> cutoff {{ preview.cutoff_date }}</span>
+                    <span class="hi-chip"><CalendarDays aria-hidden="true" /> Tanggal Acuan Data: {{ preview.cutoff_date }}</span>
                 </header>
 
                 <dl class="hi-stats">
@@ -173,7 +174,7 @@ async function copyIssues() {
                     </div>
                 </dl>
 
-                <p v-if="preview.importable" class="hi-notice hi-notice--ok"><CircleCheck aria-hidden="true" /><span>Tidak ada masalah. Pastikan tanggal cutoff dan ringkasan sudah benar sebelum mengimpor.</span></p>
+                <p v-if="preview.importable" class="hi-notice hi-notice--ok"><CircleCheck aria-hidden="true" /><span>Tidak ada masalah. Pastikan tanggal acuan data dan ringkasan sudah benar sebelum mengimpor.</span></p>
                 <div v-else class="hi-notice hi-notice--bad hi-notice--list" role="alert">
                     <div class="hi-notice-head">
                         <CircleAlert aria-hidden="true" />

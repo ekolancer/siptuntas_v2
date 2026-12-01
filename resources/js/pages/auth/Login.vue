@@ -17,7 +17,7 @@ defineOptions({
     inheritAttrs: false,
     layout: {
         title: 'Masuk',
-        description: 'Gunakan akun pegawai yang telah diberikan akses.',
+        description: 'Gunakan akun yang telah diberikan akses.',
     },
 });
 
@@ -43,7 +43,7 @@ defineProps<{
         <div class="login-fields">
             <div class="login-field">
                 <Label for="email" class="login-label"
-                    >Email atau username</Label
+                    >Email atau Username</Label
                 >
                 <div class="login-field-wrap">
                     <AtSign :size="17" aria-hidden="true" />
@@ -56,7 +56,7 @@ defineProps<{
                         required
                         v-focus
                         autocomplete="username"
-                        placeholder="Email atau username"
+                        placeholder="Email atau Username"
                         class="login-input"
                     />
                 </div>

@@ -222,13 +222,16 @@ const sectionNames: Record<string, string> = {
 
                 <div class="fd-recs">
                     <article v-for="(rec, index) in finding.recommendations" :key="rec.id" class="fd-rec" :data-final="finalStatus(rec.id)">
-                        <header class="fd-rec-head">
+                        <header class="fd-rec-head" style="align-items: center;">
                             <span class="fd-rec-num" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
-                            <div class="fd-rec-title">
-                                <h3 class="fd-rec-label">Saran {{ String(index + 1).padStart(2, '0') }}</h3>
-                                <div class="fd-rec-tags">
-                                    <StatusBadge :status="rec.kind === 'nonfinancial' ? 'Nonkeuangan' : 'Keuangan'" />
-                                </div>
+                            <div class="fd-rec-title" style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                                <h3 class="fd-rec-label">Saran</h3>
+                                <StatusBadge
+                                    :status="rec.kind === 'nonfinancial' ? 'Nonkeuangan' : 'Keuangan'"
+                                    :style="rec.kind === 'nonfinancial'
+                                        ? { backgroundColor: 'var(--info-surface)', color: 'var(--info-foreground)', borderColor: 'var(--info-border)' }
+                                        : { backgroundColor: 'var(--success-surface)', color: 'var(--success-foreground)', borderColor: 'var(--success-border)' }"
+                                />
                             </div>
                             <Link v-if="can('findings.correct') && finding.report.lifecycle_status === 'open'" :href="`/temuan/${finding.public_id}/saran/${rec.id}/correct`" class="sip-tuntas-button secondary" :aria-label="`Koreksi saran ${index + 1}`">
                                 <ClipboardPen :size="18" aria-hidden="true" />
@@ -236,7 +239,10 @@ const sectionNames: Record<string, string> = {
                         </header>
 
                         <div class="fd-rec-body">
-                            <p class="fd-rec-content">{{ rec.content }}</p>
+                            <section class="fd-recommendation-copy" aria-label="Uraian saran">
+                                <h4>Uraian saran</h4>
+                                <p class="fd-rec-content">{{ rec.content }}</p>
+                            </section>
 
                             <div v-if="final(rec.id)?.verification_description" class="fd-note">
                                 <strong>Keterangan verifikasi</strong>
@@ -249,14 +255,15 @@ const sectionNames: Record<string, string> = {
                             </div>
 
                             <div class="fd-block">
-                                <h4 class="fd-block-title">Nilai</h4>
-                                <dl class="fd-values">
+                                <h4 class="fd-block-title">Nilai tindak lanjut</h4>
+                                <p v-if="rec.kind === 'nonfinancial'" class="fd-nonfinancial-note">Saran nonkeuangan · tidak memiliki nilai tindak lanjut dalam rupiah.</p>
+                                <dl v-else class="fd-values">
                                     <div>
                                         <dt>Nilai acuan</dt>
                                         <dd>{{ money(rec.effective_baseline_amount) }}</dd>
                                     </div>
                                     <div>
-                                        <dt>{{ historical(rec.id) && !final(rec.id) ? 'Nilai tindak lanjut per cutoff' : 'Nilai diakui final' }}</dt>
+                                        <dt>{{ historical(rec.id) && !final(rec.id) ? 'Nilai tindak lanjut per tanggal acuan data' : 'Nilai diakui final' }}</dt>
                                         <dd>
                                             {{
                                                 final(rec.id)
@@ -276,7 +283,7 @@ const sectionNames: Record<string, string> = {
                                                     : final(rec.id)
                                                       ? money(rec.remaining_amount)
                                                       : historical(rec.id)
-                                                        ? (historicalStatus(rec.id) === 'SS' ? 'Selesai pada cutoff' : 'Menunggu nilai yang diakui')
+                                                        ? (historicalStatus(rec.id) === 'SS' ? 'Tidak ada per tanggal acuan data' : 'Menunggu nilai yang diakui')
                                                         : 'Belum disetujui'
                                             }}
                                         </dd>
@@ -292,9 +299,9 @@ const sectionNames: Record<string, string> = {
                                     </div>
                                     <div>
                                         <dt>Status tenggat</dt>
-                                        <dd v-if="rec.sla.finished" class="fd-sla fd-sla--done">Selesai{{ rec.sla.finished_at ? ` · ${dateTime(rec.sla.finished_at)}` : '' }}</dd>
-                                        <dd v-else-if="rec.sla.historical" class="fd-sla fd-sla--bad">Lewat SLA sejak cutoff</dd>
-                                        <dd v-else-if="rec.sla.paused" class="fd-sla fd-sla--warn">SLA dijeda · {{ rec.sla.days_remaining > 0 ? `Sisa ${rec.sla.days_remaining} hari` : rec.sla.days_remaining === 0 ? 'Tenggat hari ini' : `Terlambat ${rec.sla.days_overdue} hari` }}</dd>
+                                        <dd v-if="rec.sla.finished" class="fd-sla fd-sla--done">Selesai{{ rec.sla.finished_at ? ` · ${new Date(rec.sla.finished_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}` : '' }}</dd>
+                                        <dd v-else-if="rec.sla.historical" class="fd-sla fd-sla--bad">Lewat tenggat per tanggal acuan data</dd>
+                                        <dd v-else-if="rec.sla.paused" class="fd-sla fd-sla--warn">Waktu dijeda · {{ rec.sla.days_remaining > 0 ? `Sisa ${rec.sla.days_remaining} hari` : rec.sla.days_remaining === 0 ? 'Tenggat hari ini' : `Terlambat ${rec.sla.days_overdue} hari` }}</dd>
                                         <dd v-else-if="rec.sla.days_overdue > 0" class="fd-sla fd-sla--bad">Terlambat {{ rec.sla.days_overdue }} hari</dd>
                                         <dd v-else-if="rec.sla.days_remaining === 0" class="fd-sla fd-sla--warn">Tenggat hari ini</dd>
                                         <dd v-else class="fd-sla">Sisa {{ rec.sla.days_remaining }} hari</dd>
@@ -329,7 +336,7 @@ const sectionNames: Record<string, string> = {
                     </button>
                 </h2>
                 <div v-show="historicalExpanded" id="finding-import-content" class="fd-import-content">
-                    <p class="fd-muted">Status dan nilai di bawah berasal dari file sumber pada tanggal cutoff.</p>
+                    <p class="fd-muted">Status dan nilai di bawah berasal dari file sumber pada tanggal acuan data.</p>
                     <dl class="fd-facts">
                         <div>
                             <dt>ID laporan sumber</dt>
@@ -351,11 +358,11 @@ const sectionNames: Record<string, string> = {
                                 <dd>{{ snapshot.source_recommendation_id }}</dd>
                             </div>
                             <div>
-                                <dt>Tanggal cutoff</dt>
+                                <dt>Tanggal Acuan Data</dt>
                                 <dd><time :datetime="snapshot.cutoff_date">{{ snapshot.cutoff_date }}</time></dd>
                             </div>
                             <div v-if="snapshot.followup_amount != null">
-                                <dt>Nilai tindak lanjut saat cutoff</dt>
+                                <dt>Nilai tindak lanjut per tanggal acuan data</dt>
                                 <dd>{{ money(snapshot.followup_amount) }}</dd>
                             </div>
                         </dl>
@@ -521,6 +528,9 @@ const sectionNames: Record<string, string> = {
 .fd-tag { padding: 0.125rem 0.65rem; border: 1px solid var(--border-accent); border-radius: 99px; background: var(--accent); color: var(--accent-foreground); font-size: 0.75rem; font-weight: 600; }
 .fd-rec-body { display: grid; gap: 1.25rem; padding: 0.875rem 1.125rem 1.25rem 1.375rem; }
 .fd-rec-content { margin: 0; font-size: 0.9375rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fd-recommendation-copy { padding: 0.875rem 1rem; border: 1px solid var(--border-subtle); border-left: 3px solid var(--primary); border-radius: 0.75rem; background: var(--surface-subtle); }
+.fd-recommendation-copy h4 { margin: 0 0 0.375rem; color: var(--muted-foreground); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; }
+.fd-nonfinancial-note { margin: 0; padding: 0.75rem 0.875rem; border-radius: 0.625rem; background: var(--surface-subtle); color: var(--muted-foreground); font-size: 0.875rem; line-height: 1.5; }
 .fd-rec-body :deep(.recommendation-timeline) { margin-block: 0; }
 
 .fd-block { min-width: 0; }

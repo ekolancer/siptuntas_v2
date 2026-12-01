@@ -36,6 +36,23 @@ class ReportWorkspaceTest extends TestCase
         $this->actingAs($this->actor);
     }
 
+    public function test_report_and_finding_titles_accept_512_characters_and_reject_513(): void
+    {
+        $data = [
+            'source' => 'APIP', 'report_date' => '2026-12-01', 'title' => str_repeat('L', 512),
+            'findings' => [['title' => str_repeat('T', 512), 'audited_unit_id' => $this->unit,
+                'handling_unit_id' => $this->inspectorate,
+                'recommendations' => [['content' => 'Saran', 'kind' => 'nonfinancial']]]],
+        ];
+        $this->post('/laporan', $data)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseHas('audit_reports', ['title' => $data['title'], 'normalized_title' => str_repeat('l', 512)]);
+        $this->assertDatabaseHas('findings', ['title' => $data['findings'][0]['title']]);
+
+        $data['title'] .= 'L';
+        $data['findings'][0]['title'] .= 'T';
+        $this->post('/laporan', $data)->assertSessionHasErrors(['title', 'findings.0.title']);
+    }
+
     public function test_financial_summary_counts_all_non_ss_findings_once_including_nonfinancial_findings(): void
     {
         $role = DB::table('roles')->where('code', 'workspace')->value('id');

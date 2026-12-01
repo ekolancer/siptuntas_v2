@@ -122,7 +122,7 @@ defineProps<{
 .fp-submit:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 16px 28px -12px color-mix(in srgb, var(--primary) 90%, transparent); }
 
 /* ---------- Kembali masuk ---------- */
-.fp-back { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.25rem 0.5rem; color: var(--muted-foreground); font-size: 0.875rem; }
+.fp-back { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; color: var(--muted-foreground); font-size: 0.875rem; }
 .fp-back-link { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 650; }
 .fp-back-icon { width: 1rem; height: 1rem; transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 .fp-back-link:hover .fp-back-icon { transform: translateX(-4px); }

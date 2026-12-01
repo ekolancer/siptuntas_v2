@@ -277,7 +277,7 @@ Route: `/settings/appearance`.
 
 Route standar Fortify: `/login`. Fortify adalah backend autentikasi Laravel. Nama view terhubung melalui provider autentikasi.
 
-Seluruh halaman `auth/*` dipetakan langsung ke [LoginLayout.vue](../resources/js/layouts/auth/LoginLayout.vue) melalui [app.ts](../resources/js/app.ts). Perubahan pembungkus ini memengaruhi login, lupa password, reset password, OTP beserta mode kode pemulihan, dan konfirmasi password. Judul login memuat nama aplikasi; halaman lain menampilkan judul masing-masing. Formulir dan endpoint tetap terpisah. `AuthLayout.vue` dan `AuthSimpleLayout.vue` tidak dipakai pemetaan aktif; varian lama dipertahankan, bukan sumber perubahan tampilan auth saat ini.
+Seluruh halaman `auth/*` dipetakan langsung ke [LoginLayout.vue](../resources/js/layouts/auth/LoginLayout.vue) melalui [app.ts](../resources/js/app.ts). Perubahan pembungkus ini memengaruhi login, lupa password, reset password, OTP beserta mode kode pemulihan, dan konfirmasi password. Judul login memuat nama aplikasi; halaman lain menampilkan judul masing-masing. Formulir dan endpoint tetap terpisah. Pada desktop kedua panel berbagi lebar dan tinggi yang sama; tablet/mobile memakai satu panel. Pergantian halaman atau judul OTP/kode pemulihan menganimasikan pembungkus form selama 220 ms tanpa memasang ulang form atau menghapus isian. Reduced motion menonaktifkan gerakan ini dan efek mengikuti kursor. `AuthLayout.vue` dan `AuthSimpleLayout.vue` tidak dipakai pemetaan aktif; varian lama dipertahankan, bukan sumber perubahan tampilan auth saat ini.
 
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|

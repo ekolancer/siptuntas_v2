@@ -18,7 +18,7 @@ function submit() { form.post(props.report ? `${back}/correct` : '/laporan'); }
                 <legend>Identitas laporan</legend>
                 <div class="sip-tuntas-form-grid">
                     <div v-if="!report" class="sip-tuntas-field"><label for="source">Sumber pemeriksaan</label><FormSelect id="source" v-model="form.source"><option>APIP</option><option>BPK</option><option>BPKP</option></FormSelect></div>
-                    <div class="sip-tuntas-field wide"><label for="title">Judul laporan</label><FormInput id="title" v-model="form.title" required maxlength="255" /></div>
+                    <div class="sip-tuntas-field wide"><label for="title">Judul laporan</label><FormInput id="title" v-model="form.title" required maxlength="512" /></div>
                     <div class="sip-tuntas-field"><label for="date">Tanggal laporan</label><FormInput id="date" v-model="form.report_date" type="date" required /></div>
                     <div class="sip-tuntas-field"><label for="number">Nomor laporan</label><FormInput id="number" v-model="form.report_number" maxlength="255" /></div>
                     <div class="sip-tuntas-field"><label for="issuer">Penerbit</label><FormInput id="issuer" v-model="form.issuer" maxlength="255" /></div>

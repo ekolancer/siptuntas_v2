@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { Download, ExternalLink, FileText, Link as LinkIcon, Paperclip } from '@lucide/vue';
 import { useAccess, money } from '@/composables/useAccess';
 import RecommendationTimeline from '@/components/findings/RecommendationTimeline.vue';
 import EvidenceForm from '@/components/findings/EvidenceForm.vue';
@@ -50,15 +51,25 @@ const stageNames: Record<string, string> = {
                 </article>
 
                 <div class="wf-attach">
-                    <h4>Lampiran <span class="wf-count">{{ recommendation.submission.attachments.length }}</span></h4>
-                    <ul v-if="recommendation.submission.attachments.length">
+                    <header class="wf-attach-head">
+                        <h4>Bukti pendukung <span class="wf-count">{{ recommendation.submission.attachments.length }} lampiran</span></h4>
+                        <p>Berkas dan tautan dari pengajuan terbaru untuk saran ini.</p>
+                    </header>
+                    <ul v-if="recommendation.submission.attachments.length" class="wf-attachment-list" aria-label="Lampiran bukti pendukung">
                         <li v-for="file in recommendation.submission.attachments" :key="file.id" class="wf-file">
-                            <span class="wf-kind" :class="{ 'is-link': file.kind === 'link' }">{{ file.kind === 'link' ? 'Tautan' : 'Berkas' }}</span>
-                            <p class="wf-file-desc">{{ file.description }}</p>
-                            <a v-if="can('evidence.download')" class="wf-open" :href="'/bukti/' + file.public_id + '/unduh'" target="_blank" rel="noopener">{{ file.kind === 'link' ? 'Buka tautan bukti' : 'Unduh berkas bukti' }}</a>
+                            <span class="wf-file-icon" aria-hidden="true"><LinkIcon v-if="file.kind === 'link'" :size="20" /><FileText v-else :size="20" /></span>
+                            <div class="wf-file-info">
+                                <p class="wf-file-name">{{ file.kind === 'link' ? (file.description || 'Tautan bukti') : (file.original_name || file.description || 'Berkas bukti') }}</p>
+                                <p class="wf-file-meta">{{ file.kind === 'link' ? 'Tautan bukti' : 'Berkas bukti' }}<span v-if="!can('evidence.download')"> · Akses buka tidak tersedia</span></p>
+                                <p v-if="file.kind !== 'link' && file.original_name && file.description && file.description !== file.original_name" class="wf-file-desc">{{ file.description }}</p>
+                            </div>
+                            <a v-if="can('evidence.download')" class="wf-open" :href="'/bukti/' + file.public_id + '/unduh'" target="_blank" rel="noopener" :aria-label="`${file.kind === 'link' ? 'Buka tautan bukti' : 'Unduh berkas bukti'}: ${file.original_name || file.description || 'Lampiran'} (tab baru)`">
+                                <ExternalLink v-if="file.kind === 'link'" :size="16" aria-hidden="true" /><Download v-else :size="16" aria-hidden="true" />
+                                {{ file.kind === 'link' ? 'Buka tautan' : 'Unduh berkas' }}
+                            </a>
                         </li>
                     </ul>
-                    <p v-else class="wf-muted">Tidak ada lampiran pada pengajuan ini.</p>
+                    <div v-else class="wf-attachment-empty"><Paperclip :size="20" aria-hidden="true" /><p>Belum ada bukti pendukung.<span>Pengajuan ini tidak menyertakan berkas atau tautan.</span></p></div>
                 </div>
             </section>
             <p v-else class="wf-empty">Belum ada pengajuan bukti untuk saran ini.</p>
@@ -109,19 +120,25 @@ const stageNames: Record<string, string> = {
 .wf-amount strong { display: block; font-size: 1.375rem; font-weight: 750; letter-spacing: -0.035em; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .wf-desc p { margin: 0; font-size: 0.9375rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.wf-attach { display: grid; gap: 0.5rem; }
-.wf-attach h4 { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.875rem; font-weight: 700; }
-.wf-count { padding: 0 0.5rem; border-radius: 999px; background: var(--secondary); color: var(--secondary-foreground); font-size: 0.6875rem; font-weight: 700; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
-.wf-attach ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.wf-file { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0.75rem 0.625rem 0.875rem; border: 1px solid var(--border-subtle); border-radius: 0.75rem; background: var(--card); transition: border-color 0.15s ease; }
-.wf-file:hover { border-color: var(--border-accent); }
-.wf-kind { flex: none; padding: 0.125rem 0.6rem; border-radius: 999px; background: var(--secondary); color: var(--secondary-foreground); font-size: 0.6875rem; font-weight: 700; }
-.wf-kind.is-link { background: var(--accent); color: var(--accent-foreground); }
-.wf-file-desc { flex: 1; min-width: 0; margin: 0; font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
-.wf-open { flex: none; display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 0.875rem; border: 1px solid var(--border-accent); border-radius: 0.625rem; background: var(--accent); color: var(--accent-foreground); font-size: 0.8125rem; font-weight: 650; text-decoration: none; white-space: nowrap; transition: background-color 0.15s ease; }
-.wf-open:hover { background: var(--surface-selected); }
+.wf-attach { display: grid; gap: 0.875rem; min-width: 0; padding-top: 0.5rem; }
+.wf-attach-head h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.375rem 0.75rem; margin: 0; font-size: 0.9375rem; font-weight: 700; }
+.wf-attach-head > p { margin: 0.25rem 0 0; color: var(--muted-foreground); font-size: 0.8125rem; line-height: 1.6; }
+.wf-count { color: var(--muted-foreground); font-size: 0.75rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.wf-attachment-list { margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 0.75rem; list-style: none; }
+.wf-file { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-width: 0; padding: 1rem; }
+.wf-file + .wf-file { border-top: 1px solid var(--border-subtle); }
+.wf-file-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.5rem; background: var(--surface-subtle); color: var(--muted-foreground); }
+.wf-file-info { min-width: 0; }
+.wf-file-name { margin: 0; color: var(--foreground); font-size: 0.875rem; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.wf-file-meta { margin: 0.125rem 0 0; color: var(--muted-foreground); font-size: 0.75rem; line-height: 1.6; }
+.wf-file-desc { margin: 0.375rem 0 0; font-size: 0.8125rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wf-open { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--card); color: var(--link); font-size: 0.8125rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.wf-open:hover { border-color: var(--border-accent); background: var(--accent); }
 .wf-open:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
-.wf-muted { margin: 0; color: var(--muted-foreground); font-size: 0.8125rem; }
+.wf-attachment-empty { display: flex; align-items: flex-start; gap: 0.75rem; padding: 1rem; border: 1px dashed var(--border); border-radius: 0.75rem; color: var(--muted-foreground); }
+.wf-attachment-empty > svg { flex-shrink: 0; margin-top: 0.125rem; }
+.wf-attachment-empty p { margin: 0; color: var(--foreground); font-size: 0.875rem; font-weight: 600; line-height: 1.6; }
+.wf-attachment-empty span { display: block; margin-top: 0.125rem; color: var(--muted-foreground); font-size: 0.8125rem; font-weight: 400; }
 
 /* ---------- Kosong & tindakan ---------- */
 .wf-empty { margin: 0; padding: 1.125rem 1rem; border: 1.5px dashed var(--border); border-radius: 0.875rem; color: var(--muted-foreground); font-size: 0.875rem; line-height: 1.6; text-align: center; }
@@ -132,9 +149,9 @@ const stageNames: Record<string, string> = {
 /* ---------- Responsif (mengikuti lebar kartu) ---------- */
 @container wf (max-width: 40rem) {
     .wf-submission { grid-template-columns: minmax(0, 1fr); }
-    .wf-file { flex-wrap: wrap; }
-    .wf-file-desc { flex-basis: calc(100% - 4.5rem); }
-    .wf-open { flex: 1 1 100%; justify-content: center; }
+    .wf-file { grid-template-columns: 2.5rem minmax(0, 1fr); padding: 0.875rem; }
+    .wf-open { grid-column: 2; justify-self: start; }
+
     .wf-action { padding: 0.75rem; }
 }
 </style>

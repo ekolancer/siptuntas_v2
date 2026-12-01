@@ -39,7 +39,7 @@ class HistoricalFindingImportTest extends TestCase
         $this->actingAs($this->actor);
     }
 
-    private function workbook(array $statuses = ['SS', 'BSS', 'BTL'], bool $grouped = false): string
+    private function workbook(array $statuses = ['SS', 'BSS', 'BTL'], bool $grouped = false, string $statusHeader = 'Status per cutoff *'): string
     {
         $path = storage_path('framework/testing/historic-'.Str::uuid().'.xlsx');
         if (! is_dir(dirname($path))) {
@@ -53,13 +53,25 @@ class HistoricalFindingImportTest extends TestCase
         $statusLaporan = count(array_diff($statuses, ['SS'])) ? 'Terbuka' : 'Ditutup';
         $writer->addRow(Row::fromValues(['R-001', 'BPK', 'LHP-001', '2021-06-10', 2020, 'Laporan Uji', 'BPK', '', '', $statusLaporan, '']));
         $writer->addNewSheetAndMakeItCurrent()->setName('Temuan dan Saran');
-        $writer->addRow(Row::fromValues(['ID laporan sumber *', 'ID temuan asal *', 'ID saran sumber *', 'Kode unit diperiksa *', 'Kode inspektorat *', 'Judul temuan *', 'Uraian temuan', 'Isi saran *', 'Jenis saran *', 'Nilai acuan (Rp)', 'Status per cutoff *', 'Nilai tindak lanjut (Rp)', 'Tautan bukti', 'Catatan']));
+        $writer->addRow(Row::fromValues(['ID laporan sumber *', 'ID temuan asal *', 'ID saran sumber *', 'Kode unit diperiksa *', 'Kode inspektorat *', 'Judul temuan *', 'Uraian temuan', 'Isi saran *', 'Jenis saran *', 'Nilai acuan (Rp)', $statusHeader, 'Nilai tindak lanjut (Rp)', 'Tautan bukti', 'Catatan']));
         foreach ($statuses as $index => $status) {
             $writer->addRow(Row::fromValues(['R-001', 'F-00'.($grouped ? 1 : $index + 1), 'S-00'.($index + 1), 'UNIT-X', 'INS-X', 'Temuan '.($grouped ? 1 : $index + 1), 'Uraian', 'Saran '.($index + 1), 'Keuangan', '1000000', $status, $status === 'SS' ? '1000000' : ($status === 'BSS' ? '250000' : '0'), '', '']));
         }
         $writer->close();
 
         return $path;
+    }
+
+    public function test_date_reference_header_preserves_legacy_import_status_mapping(): void
+    {
+        $path = $this->workbook(statusHeader: 'Status per tanggal acuan data *');
+        try {
+            $preview = app(HistoricalFindingWorkbook::class)->preview($path, '2026-11-16');
+            $this->assertSame([], $preview['issues']);
+            $this->assertSame(['SS', 'BSS', 'BTL'], array_values(array_column($preview['recommendations'], 'Status per cutoff')));
+        } finally {
+            unlink($path);
+        }
     }
 
     public function test_multiple_source_recommendations_share_one_finding_without_merging_status_or_evidence(): void

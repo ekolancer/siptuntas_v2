@@ -47,7 +47,10 @@ function stepLabel(index: number) {
                 <h3>{{ current?.title ?? 'Tahap tindak lanjut belum tersedia' }}</h3>
                 <p>{{ current?.action ?? 'Muat ulang halaman untuk memeriksa status terbaru saran ini.' }}</p>
             </div>
-            <span v-if="current" class="workflow-position">Tahap {{ current.index + 1 }} dari {{ steps.length }}</span>
+            <div v-if="current" class="workflow-current-meta">
+                <span class="workflow-position">Tahap {{ current.index + 1 }} dari {{ steps.length }}</span>
+                <StatusBadge v-if="recommendation.business_status === 'BTL'" status="BTL" />
+            </div>
         </header>
         <ol aria-label="Tahapan tindak lanjut saran" class="recommendation-steps">
             <li v-for="(step, index) in steps" :key="step.title" :data-state="stepState(index)" :aria-current="index === current?.index ? 'step' : undefined" :title="step.description">
@@ -57,7 +60,6 @@ function stepLabel(index: number) {
                         <strong class="step-title">{{ step.title }}</strong>
                         <span class="step-meta"><span class="step-owner">{{ step.owner }}</span><span class="step-state">{{ stepLabel(index) }}</span></span>
                     </div>
-                    <StatusBadge v-if="index === steps.length - 1" :status="recommendation.business_status" />
                 </div>
                 <p class="step-description">{{ step.description }}</p>
             </li>
@@ -92,6 +94,7 @@ function stepLabel(index: number) {
     border-radius: 1rem;
     background: linear-gradient(100deg, var(--accent), var(--card) 65%);
 }
+.workflow-current-meta { display: flex; flex: none; align-items: center; gap: 0.5rem; }
 .workflow-current::before {
     content: '';
     position: absolute;

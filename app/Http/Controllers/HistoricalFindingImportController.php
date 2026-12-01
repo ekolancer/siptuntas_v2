@@ -29,8 +29,8 @@ class HistoricalFindingImportController extends Controller
             'file.required' => 'Pilih berkas XLSX yang akan diperiksa.',
             'file.mimes' => 'Format berkas harus XLSX.',
             'file.max' => 'Ukuran berkas tidak boleh melebihi 40 MiB.',
-            'cutoff_date.required' => 'Tanggal cutoff wajib diisi.',
-            'cutoff_date.before_or_equal' => 'Tanggal cutoff tidak boleh melewati hari ini.',
+            'cutoff_date.required' => 'Tanggal acuan data wajib diisi.',
+            'cutoff_date.before_or_equal' => 'Tanggal acuan data tidak boleh melewati hari ini.',
         ]);
         $result = $workbook->preview($data['file']->getRealPath(), $data['cutoff_date']);
         $result['importable'] = $result['issues'] === [];
@@ -62,7 +62,7 @@ class HistoricalFindingImportController extends Controller
 
         $result = DB::transaction(function () use ($preview, $user) {
             if (DB::table('historical_import_batches')->where('digest', $preview['digest'])->where('cutoff_date', $preview['cutoff_date'])->lockForUpdate()->exists()) {
-                throw ValidationException::withMessages(['file' => 'Berkas dan tanggal cutoff ini sudah diimpor.']);
+                throw ValidationException::withMessages(['file' => 'Berkas dan tanggal acuan data ini sudah diimpor.']);
             }
             $batchId = DB::table('historical_import_batches')->insertGetId([
                 'digest' => $preview['digest'], 'cutoff_date' => $preview['cutoff_date'], 'imported_by' => $user->id,
@@ -129,7 +129,7 @@ class HistoricalFindingImportController extends Controller
                     DB::table('recommendation_versions')->insert([
                         'recommendation_id' => $recommendation->id, 'version' => 1, 'finding_content_version' => 1,
                         'content' => $recommendation->content, 'kind' => $recommendation->kind, 'baseline_amount' => $amount,
-                        'reason' => 'Impor data historis pada cutoff '.$preview['cutoff_date'], 'recorded_by' => $user->id, 'created_at' => now(),
+                        'reason' => 'Impor data historis per tanggal acuan data '.$preview['cutoff_date'], 'recorded_by' => $user->id, 'created_at' => now(),
                     ]);
                     DB::table('historical_import_recommendations')->insert([
                         'batch_id' => $batchId, 'audit_report_id' => $report->id, 'finding_id' => $finding->id,
@@ -146,7 +146,7 @@ class HistoricalFindingImportController extends Controller
                 DB::table('finding_versions')->insert([
                     'finding_id' => $finding->id, 'version' => 1,
                     'snapshot' => json_encode($finding->fresh()->load('recommendations')->toArray(), JSON_THROW_ON_ERROR),
-                    'reason' => 'Impor data historis pada cutoff '.$preview['cutoff_date'], 'recorded_by' => $user->id, 'created_at' => now(),
+                    'reason' => 'Impor data historis per tanggal acuan data '.$preview['cutoff_date'], 'recorded_by' => $user->id, 'created_at' => now(),
                 ]);
                 $findingRows[] = $finding;
             }
@@ -154,7 +154,7 @@ class HistoricalFindingImportController extends Controller
                 if ($report->lifecycle_status === 'closed') {
                     DB::table('report_lifecycle_events')->insert([
                         'audit_report_id' => $report->id, 'action' => 'closed', 'from_status' => 'open', 'to_status' => 'closed',
-                        'actor_id' => $user->id, 'reason' => 'Status Ditutup pada data sumber per cutoff '.$preview['cutoff_date'],
+                        'actor_id' => $user->id, 'reason' => 'Status Ditutup pada data sumber per tanggal acuan data '.$preview['cutoff_date'],
                         'report_version' => 0, 'request_id' => (string) Str::uuid(), 'created_at' => now(),
                     ]);
                 }

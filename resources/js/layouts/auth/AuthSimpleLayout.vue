@@ -40,18 +40,18 @@ function resetTilt() {
                     <svg viewBox="0 0 290 300">
                         <defs>
                             <linearGradient id="ws-edge" x1="0" y1="0" x2="1" y2="1">
-                                <stop offset="0" stop-color="#fff" stop-opacity="0.95" />
-                                <stop offset="0.45" stop-color="#fff" stop-opacity="0.15" />
-                                <stop offset="1" stop-color="#fff" stop-opacity="0.7" />
+                                <stop offset="0" stop-color="var(--auth-visual-foreground)" stop-opacity="0.95" />
+                                <stop offset="0.45" stop-color="var(--auth-visual-foreground)" stop-opacity="0.15" />
+                                <stop offset="1" stop-color="var(--auth-visual-foreground)" stop-opacity="0.7" />
                             </linearGradient>
                             <linearGradient id="ws-fill" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0" stop-color="#fff" stop-opacity="0.34" />
-                                <stop offset="1" stop-color="#fff" stop-opacity="0.04" />
+                                <stop offset="0" stop-color="var(--auth-visual-foreground)" stop-opacity="0.34" />
+                                <stop offset="1" stop-color="var(--auth-visual-foreground)" stop-opacity="0.04" />
                             </linearGradient>
                         </defs>
                         <path fill="url(#ws-fill)" stroke="url(#ws-edge)" stroke-width="5" stroke-linejoin="round" d="M145 18 246 56V150C246 216 203 262 145 284 87 262 44 216 44 150V56Z" />
                         <path fill="none" stroke="url(#ws-edge)" stroke-width="3" stroke-linejoin="round" opacity="0.6" d="M145 46 222 74V150C222 202 190 240 145 258 100 240 68 202 68 150V74Z" />
-                        <path class="check" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" d="m104 152 30 30 58-64" />
+                        <path class="check" fill="none" stroke="var(--auth-visual-foreground)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" d="m104 152 30 30 58-64" />
                         <circle class="spark s1" cx="78" cy="70" r="5" />
                         <circle class="spark s2" cx="232" cy="104" r="3.5" />
                         <circle class="spark s3" cx="212" cy="238" r="4" />
@@ -142,34 +142,34 @@ function resetTilt() {
     overflow: hidden;
     padding: clamp(1.5rem, 3vw, 2.5rem);
     border-radius: 1.6rem;
-    color: #fff;
+    color: var(--auth-visual-foreground);
     background:
-        radial-gradient(40rem 24rem at 80% 0%, color-mix(in srgb, var(--primary) 40%, #001a4d), transparent 70%),
-        linear-gradient(180deg, color-mix(in srgb, var(--primary) 78%, #fff) 0%, var(--primary) 40%, color-mix(in srgb, var(--primary) 52%, #001233) 100%);
+        radial-gradient(40rem 24rem at 80% 0%, color-mix(in srgb, var(--primary) 40%, var(--auth-visual-sky)), transparent 70%),
+        linear-gradient(180deg, color-mix(in srgb, var(--primary) 78%, var(--auth-visual-foreground)) 0%, var(--primary) 40%, color-mix(in srgb, var(--primary) 52%, var(--auth-visual-depth)) 100%);
 }
-.cloud { position: absolute; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0) 72%); filter: blur(6px); transform: translate3d(calc(var(--tx) * var(--m, 10) * 1px), calc(var(--ty) * var(--m, 10) * 1px), 0); transition: transform 0.6s var(--ease); animation: cloud-drift var(--t, 24s) ease-in-out infinite alternate; }
+.cloud { position: absolute; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--auth-visual-foreground) 85%, transparent), transparent 72%); filter: blur(6px); transform: translate3d(calc(var(--tx) * var(--m, 10) * 1px), calc(var(--ty) * var(--m, 10) * 1px), 0); transition: transform 0.6s var(--ease); animation: cloud-drift var(--t, 24s) ease-in-out infinite alternate; }
 .cloud-a { --m: 22; --t: 22s; top: 22%; left: -6%; width: 11rem; height: 7rem; }
 .cloud-b { --m: -16; --t: 28s; top: 40%; right: -8%; width: 12rem; height: 6rem; opacity: 0.8; }
 .cloud-c { --m: 12; --t: 30s; top: 4%; right: 14%; width: 8rem; height: 4rem; opacity: 0.5; }
 .cloud-d { --m: -26; --t: 26s; bottom: 12%; left: 6%; width: 16rem; height: 6rem; opacity: 0.45; }
 
 .auth-emblem { position: absolute; top: 7%; left: 50%; width: clamp(8.5rem, 18vw, 12.5rem); transform: translate3d(-50%, 0, 0); perspective: 900px; }
-.auth-emblem svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 24px 40px rgb(0 20 80 / 0.45)); transform: translate3d(calc(var(--tx) * 16px), calc(var(--ty) * 16px), 0) rotateX(calc(var(--ty) * -10deg)) rotateY(calc(var(--tx) * 12deg)); transition: transform 0.5s var(--ease); animation: emblem-float 7s ease-in-out infinite; }
+.auth-emblem svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 24px 40px var(--auth-emblem-shadow)); transform: translate3d(calc(var(--tx) * 16px), calc(var(--ty) * 16px), 0) rotateX(calc(var(--ty) * -10deg)) rotateY(calc(var(--tx) * 12deg)); transition: transform 0.5s var(--ease); animation: emblem-float 7s ease-in-out infinite; }
 .check { stroke-dasharray: 150; stroke-dashoffset: 150; animation: draw 1s var(--ease) 0.6s forwards; }
-.spark { fill: #fff; animation: twinkle 3.2s ease-in-out infinite; }
+.spark { fill: var(--auth-visual-foreground); animation: twinkle 3.2s ease-in-out infinite; }
 .s2 { animation-delay: 1s; } .s3 { animation-delay: 2s; }
 
 .auth-visual-copy { position: relative; display: grid; gap: 0.875rem; margin-top: clamp(10rem, 24vw, 14rem); }
 .auth-visual-copy h2 { margin: 0; font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; text-wrap: balance; }
-.auth-emphasis { display: inline-block; background: linear-gradient(100deg, #fff, color-mix(in srgb, var(--brand-accent) 55%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.auth-lead { max-width: 30rem; margin: 0; color: rgb(255 255 255 / 0.82); font-size: 0.9375rem; line-height: 1.6; }
-.auth-points { display: grid; gap: 0.25rem; margin: 0.5rem 0 0; padding: 0.625rem; list-style: none; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 1.25rem; background: rgb(255 255 255 / 0.1); backdrop-filter: blur(10px); }
+.auth-emphasis { display: inline-block; background: linear-gradient(100deg, var(--auth-visual-foreground), color-mix(in srgb, var(--brand-accent) 55%, var(--auth-visual-foreground))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.auth-lead { max-width: 30rem; margin: 0; color: color-mix(in srgb, var(--auth-visual-foreground) 82%, transparent); font-size: 0.9375rem; line-height: 1.6; }
+.auth-points { display: grid; gap: 0.25rem; margin: 0.5rem 0 0; padding: 0.625rem; list-style: none; border: 1px solid color-mix(in srgb, var(--auth-visual-foreground) 20%, transparent); border-radius: 1.25rem; background: color-mix(in srgb, var(--auth-visual-foreground) 10%, transparent); backdrop-filter: blur(10px); }
 .auth-points li { display: flex; align-items: center; gap: 0.875rem; padding: 0.5rem 0.625rem; border-radius: 0.875rem; font-size: 0.875rem; font-weight: 500; transition: background-color 0.25s ease, transform 0.3s var(--ease); }
-.auth-points li:hover { background: rgb(255 255 255 / 0.12); transform: translateX(4px); }
-.auth-point-icon { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; border-radius: 0.625rem; background: #fff; color: color-mix(in srgb, var(--primary) 70%, #001233); transition: transform 0.35s var(--ease); }
+.auth-points li:hover { background: color-mix(in srgb, var(--auth-visual-foreground) 12%, transparent); transform: translateX(4px); }
+.auth-point-icon { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; border-radius: 0.625rem; background: var(--auth-visual-foreground); color: color-mix(in srgb, var(--primary) 70%, var(--auth-visual-depth)); transition: transform 0.35s var(--ease); }
 .auth-points li:hover .auth-point-icon { transform: rotate(-8deg) scale(1.08); }
 .auth-point-icon :deep(svg) { width: 1.0625rem; height: 1.0625rem; }
-.auth-footnote { margin: 0; color: rgb(255 255 255 / 0.62); font-size: 0.6875rem; line-height: 1.5; }
+.auth-footnote { margin: 0; color: color-mix(in srgb, var(--auth-visual-foreground) 62%, transparent); font-size: 0.6875rem; line-height: 1.5; }
 
 /* ---------- Panel formulir ---------- */
 .auth-form { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1.25rem, 4vw, 3rem); }
