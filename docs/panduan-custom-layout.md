@@ -43,7 +43,7 @@ flowchart TD
 | [AppSidebarHeader.vue](../resources/js/components/AppSidebarHeader.vue) | Header aplikasi | Di luar cakupan |
 | [Page.vue](../resources/js/components/shared/Page.vue) | Judul, aksi, loading, error dan slot konten untuk halaman operasional | Ubah hanya jika semua pemakainya harus ikut berubah |
 | [Layout.vue pengaturan](../resources/js/layouts/settings/Layout.vue) | Navigasi dan area konten pengaturan akun | Opsional untuk custom kelompok pengaturan; bukan sidebar utama |
-| [AuthLayout.vue](../resources/js/layouts/AuthLayout.vue) | Pembungkus halaman autentikasi | Opsional jika seluruh kelompok autentikasi ikut berubah |
+| [LoginLayout.vue](../resources/js/layouts/auth/LoginLayout.vue) | Pembungkus aktif seluruh halaman autentikasi | Ubah untuk tampilan bersama login, lupa/reset password, OTP, dan konfirmasi password |
 | [app.css](../resources/css/app.css) | Tokens warna, tema dan styling global | Hindari perubahan global untuk kebutuhan satu halaman |
 
 **Pemisahan penting:** header aplikasi tetap, tetapi judul halaman dan toolbar/tombol aksi di dalam konten boleh diubah.
@@ -277,10 +277,12 @@ Route: `/settings/appearance`.
 
 Route standar Fortify: `/login`. Fortify adalah backend autentikasi Laravel. Nama view terhubung melalui provider autentikasi.
 
+Seluruh halaman `auth/*` dipetakan langsung ke [LoginLayout.vue](../resources/js/layouts/auth/LoginLayout.vue) melalui [app.ts](../resources/js/app.ts). Perubahan pembungkus ini memengaruhi login, lupa password, reset password, OTP beserta mode kode pemulihan, dan konfirmasi password. Judul login memuat nama aplikasi; halaman lain menampilkan judul masing-masing. Formulir dan endpoint tetap terpisah. `AuthLayout.vue` dan `AuthSimpleLayout.vue` tidak dipakai pemetaan aktif; varian lama dipertahankan, bukan sumber perubahan tampilan auth saat ini.
+
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [auth/Login.vue](../resources/js/pages/auth/Login.vue) | Formulir login, label, tautan pemulihan, ingat saya dan feedback |
-| Opsional | [AuthLayout.vue](../resources/js/layouts/AuthLayout.vue) | Pilihan pembungkus autentikasi bersama; periksa import varian aktif sebelum mengeditnya |
+| Opsional | [LoginLayout.vue](../resources/js/layouts/auth/LoginLayout.vue) | Pembungkus autentikasi bersama, panel visual, branding, dan judul |
 | Opsional | [PasswordInput.vue](../resources/js/components/PasswordInput.vue), [InputError.vue](../resources/js/components/InputError.vue), [TextLink.vue](../resources/js/components/TextLink.vue) | Password, validasi dan tautan |
 | Opsional | [button/](../resources/js/components/ui/button/), [checkbox/](../resources/js/components/ui/checkbox/), [input/](../resources/js/components/ui/input/), [label/](../resources/js/components/ui/label/), [spinner/](../resources/js/components/ui/spinner/) | Kontrol yang sudah dipakai halaman |
 | Pertahankan | [FortifyServiceProvider.php](../app/Providers/FortifyServiceProvider.php) | Pemilihan view dan props autentikasi |
@@ -292,7 +294,7 @@ Route standar Fortify: `/forgot-password`.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [auth/ForgotPassword.vue](../resources/js/pages/auth/ForgotPassword.vue) | Penjelasan pemulihan, input email, feedback dan kembali ke login |
-| Opsional | [AuthLayout.vue](../resources/js/layouts/AuthLayout.vue), [InputError.vue](../resources/js/components/InputError.vue), [TextLink.vue](../resources/js/components/TextLink.vue) | Pembungkus, error dan tautan |
+| Opsional | [LoginLayout.vue](../resources/js/layouts/auth/LoginLayout.vue), [InputError.vue](../resources/js/components/InputError.vue), [TextLink.vue](../resources/js/components/TextLink.vue) | Pembungkus, error dan tautan |
 | Opsional | [button/](../resources/js/components/ui/button/), [input/](../resources/js/components/ui/input/), [label/](../resources/js/components/ui/label/), [spinner/](../resources/js/components/ui/spinner/) | Kontrol formulir |
 | Pertahankan | [FortifyServiceProvider.php](../app/Providers/FortifyServiceProvider.php) | View dan alur autentikasi |
 
@@ -303,7 +305,7 @@ Route standar Fortify: `/reset-password/{token}`. Token adalah penanda pemulihan
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [auth/ResetPassword.vue](../resources/js/pages/auth/ResetPassword.vue) | Input password baru/konfirmasi, informasi akun, error dan submit |
-| Opsional | [AuthLayout.vue](../resources/js/layouts/AuthLayout.vue), [PasswordInput.vue](../resources/js/components/PasswordInput.vue), [InputError.vue](../resources/js/components/InputError.vue) | Pembungkus, kontrol password dan validasi |
+| Opsional | [LoginLayout.vue](../resources/js/layouts/auth/LoginLayout.vue), [PasswordInput.vue](../resources/js/components/PasswordInput.vue), [InputError.vue](../resources/js/components/InputError.vue) | Pembungkus, kontrol password dan validasi |
 | Opsional | [button/](../resources/js/components/ui/button/), [input/](../resources/js/components/ui/input/), [label/](../resources/js/components/ui/label/), [spinner/](../resources/js/components/ui/spinner/) | Kontrol formulir |
 | Pertahankan | [FortifyServiceProvider.php](../app/Providers/FortifyServiceProvider.php) | Props email/token dan view |
 
@@ -314,7 +316,7 @@ Route standar Fortify: `/user/confirm-password`.
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [auth/ConfirmPassword.vue](../resources/js/pages/auth/ConfirmPassword.vue) | Penjelasan aksi sensitif, input password dan submit |
-| Opsional | [AuthLayout.vue](../resources/js/layouts/AuthLayout.vue), [PasswordInput.vue](../resources/js/components/PasswordInput.vue), [InputError.vue](../resources/js/components/InputError.vue) | Pembungkus dan validasi |
+| Opsional | [LoginLayout.vue](../resources/js/layouts/auth/LoginLayout.vue), [PasswordInput.vue](../resources/js/components/PasswordInput.vue), [InputError.vue](../resources/js/components/InputError.vue) | Pembungkus dan validasi |
 | Opsional | [button/](../resources/js/components/ui/button/), [label/](../resources/js/components/ui/label/), [spinner/](../resources/js/components/ui/spinner/) | Kontrol formulir |
 | Pertahankan | [FortifyServiceProvider.php](../app/Providers/FortifyServiceProvider.php), [settings.php](../routes/settings.php) | View serta proteksi route sensitif |
 
@@ -325,7 +327,7 @@ Route standar Fortify: `/two-factor-challenge`. TOTP adalah kode sekali pakai be
 | Tindakan | File | Bagian yang dicustom |
 |---|---|---|
 | Ubah | [auth/TwoFactorChallenge.vue](../resources/js/pages/auth/TwoFactorChallenge.vue) | Input OTP, perpindahan ke recovery code dan feedback |
-| Opsional | [AuthLayout.vue](../resources/js/layouts/AuthLayout.vue), [InputError.vue](../resources/js/components/InputError.vue), [FormInput.vue](../resources/js/components/shared/FormInput.vue) | Pembungkus, validasi dan kontrol |
+| Opsional | [LoginLayout.vue](../resources/js/layouts/auth/LoginLayout.vue), [InputError.vue](../resources/js/components/InputError.vue), [FormInput.vue](../resources/js/components/shared/FormInput.vue) | Pembungkus, validasi dan kontrol |
 | Opsional | [input-otp/](../resources/js/components/ui/input-otp/), [button/](../resources/js/components/ui/button/), [input/](../resources/js/components/ui/input/), [label/](../resources/js/components/ui/label/) | Tampilan segmen kode dan aksi |
 | Pertahankan | [FortifyServiceProvider.php](../app/Providers/FortifyServiceProvider.php) | View dan alur tantangan autentikasi |
 
