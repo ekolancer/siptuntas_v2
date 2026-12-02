@@ -63,7 +63,7 @@ const destinations = [
         icon: Users,
         permission: 'users.view',
     },
-    { title: 'Tim Verifikator', href: '/administrasi/verifier-teams', group: 'Administrasi sistem', icon: FileText, permission: 'verifier_teams.view' },
+    { title: 'Tim Verifikator', href: '/administrasi/tim-verif', group: 'Administrasi sistem', icon: FileText, permission: 'verifier_teams.view' },
     {
         title: 'Role dan permission',
         href: '/administrasi/roles',

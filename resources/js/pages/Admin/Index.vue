@@ -1526,8 +1526,17 @@ function handleRecordAction(key: string, row: Row) {
                             </option>
                         </FormSelect>
                     </FormField>
-                    <p v-if="isVerifierAccess" class="wide text-sm text-muted-foreground">Role Verifikator dapat diberikan sebelum penempatan tim. Akun belum dapat melihat laporan sampai menjadi anggota tim aktif dengan unit penugasan aktif.</p>
+                    <div v-if="isVerifierAccess" class="admin-verifier-scope wide" aria-labelledby="verifier-scope-title">
+                        <Info :size="19" aria-hidden="true" />
+                        <div>
+                            <h3 id="verifier-scope-title">Cakupan mengikuti tim verifikator</h3>
+                            <p>Role dapat diberikan sekarang. Akses laporan tersedia setelah akun menjadi anggota tim aktif yang memiliki penugasan unit aktif.</p>
+                            <p>Atur keanggotaan dan unit penugasan melalui <strong>Organisasi → Tim Verifikator</strong>.</p>
+                            <p v-if="action.errors.scope_type" class="admin-verifier-scope-error" role="alert">{{ action.errors.scope_type }}</p>
+                        </div>
+                    </div>
                     <FormField
+                        v-else
                         id="access-scope"
                         label="Jenis cakupan"
                         :error="action.errors.scope_type"
@@ -1544,7 +1553,6 @@ function handleRecordAction(key: string, row: Row) {
                             <option v-if="!isVerifierAccess" value="audited_eselon2">
                                 Unit diperiksa · Eselon II
                             </option>
-                            <option v-if="isVerifierAccess" value="verifier_team">Tim Verifikator</option>
                         </FormSelect>
                     </FormField>
                     <FormField
@@ -1857,6 +1865,13 @@ function handleRecordAction(key: string, row: Row) {
 .admin-action-impact.is-caution { padding: 1rem; margin-top: 1rem; border: 1px solid var(--destructive-border); border-radius: 10px; }
 .admin-action-impact.is-caution > svg { color: var(--destructive); }
 .admin-action-fields { padding-top: 0.25rem; }
+.admin-action-fields > .admin-verifier-scope { grid-column: 1 / -1; }
+.admin-verifier-scope { display: flex; align-items: flex-start; gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--muted); min-width: 0; }
+.admin-verifier-scope > svg { flex-shrink: 0; color: var(--primary); margin-top: 0.125rem; }
+.admin-verifier-scope h3 { font-size: 0.875rem; font-weight: 650; line-height: 1.5; }
+.admin-verifier-scope p { margin-top: 0.375rem; color: var(--muted-foreground); font-size: 0.8125rem; line-height: 1.6; }
+.admin-verifier-scope strong { color: var(--foreground); font-weight: 600; }
+.admin-verifier-scope .admin-verifier-scope-error { color: var(--destructive); }
 .admin-action-confirmation { margin-top: 1.5rem; padding-top: 1.4rem; border-top: 1px solid var(--border); }
 .admin-permission-editor { min-width: 0; }
 .admin-permission-editor > legend { margin-bottom: 0.75rem; font-size: 0.95rem; font-weight: 700; }

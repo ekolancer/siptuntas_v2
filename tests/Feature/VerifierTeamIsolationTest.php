@@ -16,6 +16,42 @@ class VerifierTeamIsolationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_team_delete_requires_permission_and_returns_to_list(): void
+    {
+        $manager = User::factory()->create(['is_active' => true]);
+        $role = DB::table('roles')->insertGetId(['code' => 'team-deleter', 'name' => 'Team deleter', 'is_active' => true, 'lock_version' => 0]);
+        DB::table('user_access_assignments')->insert(['user_id' => $manager->id, 'role_id' => $role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Delete permission test']);
+        $team = DB::table('verifier_teams')->insertGetId(['code' => 'DELETE-TEAM', 'name' => 'Delete team', 'is_active' => true]);
+        $unit = DB::table('organizational_units')->insertGetId(['code' => 'DELETE-UNIT', 'name' => 'Delete unit', 'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => true]);
+        DB::table('verifier_team_members')->insert(['verifier_team_id' => $team, 'user_id' => $manager->id]);
+        DB::table('verifier_team_units')->insert(['verifier_team_id' => $team, 'organizational_unit_id' => $unit]);
+
+        $this->actingAs($manager)->delete('/administrasi/tim-verif/'.$team, ['confirmation' => 'HAPUS'])->assertForbidden();
+        $this->assertDatabaseHas('verifier_teams', ['id' => $team]);
+
+        $permission = DB::table('permissions')->where('code', 'verifier_teams.delete')->value('id');
+        DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
+        $this->from('/administrasi/tim-verif/'.$team)->delete('/administrasi/tim-verif/'.$team, ['confirmation' => 'HAPUS'])->assertRedirect('/administrasi/tim-verif');
+        $this->assertDatabaseMissing('verifier_teams', ['id' => $team]);
+        $this->assertDatabaseMissing('verifier_team_members', ['verifier_team_id' => $team]);
+        $this->assertDatabaseMissing('verifier_team_units', ['verifier_team_id' => $team]);
+        $this->assertDatabaseHas('organizational_units', ['id' => $unit]);
+    }
+
+    public function test_team_management_page_requires_view_permission(): void
+    {
+        $manager = User::factory()->create(['is_active' => true]);
+        $role = DB::table('roles')->insertGetId(['code' => 'team-reader', 'name' => 'Team reader', 'is_active' => true, 'lock_version' => 0]);
+        DB::table('user_access_assignments')->insert(['user_id' => $manager->id, 'role_id' => $role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Permission test']);
+
+        $this->actingAs($manager)->get('/administrasi/tim-verif')->assertForbidden();
+
+        $permission = DB::table('permissions')->where('code', 'verifier_teams.view')->value('id');
+        DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
+
+        $this->get('/administrasi/tim-verif')->assertOk();
+    }
+
     public function test_eselon_one_scope_covers_all_children_and_inactive_team_revokes_access(): void
     {
         $parent = DB::table('organizational_units')->insertGetId(['code' => 'TEAM-E1-PARENT', 'name' => 'Eselon I', 'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => true]);
@@ -64,10 +100,10 @@ class VerifierTeamIsolationTest extends TestCase
         $reservedTeam = DB::table('verifier_teams')->insertGetId(['code' => 'OVERLAP-A', 'name' => 'Parent owner', 'is_active' => false]);
         DB::table('verifier_team_units')->insert(['verifier_team_id' => $reservedTeam, 'organizational_unit_id' => $parent]);
 
-        $this->actingAs($manager)->get('/administrasi/verifier-teams')->assertOk()->assertInertia(fn ($page) => $page
+        $this->actingAs($manager)->get('/administrasi/tim-verif')->assertOk()->assertInertia(fn ($page) => $page
             ->has('unitReservations')->where('unitReservations', fn ($reservations) => collect($reservations)->contains(fn ($reservation) => (int) $reservation['team_id'] === $reservedTeam && (int) $reservation['id'] === $parent && ! (bool) $reservation['team_is_active'])));
 
-        $this->actingAs($manager)->postJson('/administrasi/verifier-teams', [
+        $this->actingAs($manager)->postJson('/administrasi/tim-verif', [
             'code' => 'OVERLAP-B', 'name' => 'Child owner', 'is_active' => true, 'members' => [], 'units' => [$child],
         ])->assertUnprocessable();
         $this->assertDatabaseMissing('verifier_teams', ['code' => 'OVERLAP-B']);
@@ -86,13 +122,13 @@ class VerifierTeamIsolationTest extends TestCase
         $assignment = DB::table('user_access_assignments')->insertGetId(['user_id' => $member->id, 'role_id' => $role, 'scope_type' => 'verifier_team', 'valid_from' => now(), 'reason' => 'Test']);
         $unit = DB::table('organizational_units')->insertGetId(['code' => 'VALIDATION-E1', 'name' => 'Unit', 'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => true]);
         $payload = ['code' => 'VALIDATION-TEAM', 'name' => 'Team', 'is_active' => true, 'members' => [$member->id], 'units' => [$unit]];
-        $this->actingAs($manager)->postJson('/administrasi/verifier-teams', $payload)->assertUnprocessable()->assertJsonValidationErrors('members');
+        $this->actingAs($manager)->postJson('/administrasi/tim-verif', $payload)->assertUnprocessable()->assertJsonValidationErrors('members');
         DB::table('roles')->where('id', $role)->update(['is_active' => true]);
         DB::table('user_access_assignments')->where('id', $assignment)->update(['scope_type' => 'global']);
-        $this->postJson('/administrasi/verifier-teams', $payload)->assertUnprocessable()->assertJsonValidationErrors('members');
+        $this->postJson('/administrasi/tim-verif', $payload)->assertUnprocessable()->assertJsonValidationErrors('members');
         $this->assertDatabaseMissing('verifier_teams', ['code' => 'VALIDATION-TEAM']);
         DB::table('user_access_assignments')->where('id', $assignment)->update(['scope_type' => 'verifier_team']);
-        $this->post('/administrasi/verifier-teams', $payload)->assertRedirect();
+        $this->post('/administrasi/tim-verif', $payload)->assertRedirect();
         $this->assertDatabaseHas('verifier_team_members', ['user_id' => $member->id]);
     }
 

@@ -99,7 +99,7 @@ const entries = [
         icon: Users,
         permission: 'users.view',
     },
-    { title: 'Tim Verifikator', href: '/administrasi/verifier-teams', icon: Users, permission: 'verifier_teams.view' },
+    { title: 'Tim Verifikator', href: '/administrasi/tim-verif', icon: Users, permission: 'verifier_teams.view' },
     {
         title: 'Role dan Permission',
         href: '/administrasi/roles',
@@ -140,6 +140,7 @@ const navigationGroups = [
         icon: BriefcaseBusiness,
         paths: [
             '/administrasi/organizations',
+            '/administrasi/tim-verif',
         ],
     },
     {

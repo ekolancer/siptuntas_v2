@@ -20,6 +20,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/impersonasi', [ImpersonationController::class, 'index'])->name('impersonation.index');
     Route::post('/impersonasi', [ImpersonationController::class, 'start'])->middleware('throttle:5,1')->name('impersonation.start');
     Route::delete('/impersonasi', [ImpersonationController::class, 'end'])->name('impersonation.end');
+    Route::delete('/administrasi/tim-verif/{id}', [AdministrationController::class, 'destroyVerifierTeam'])->whereNumber('id')->name('admin.verifier-teams.destroy');
     Route::delete('/administrasi/{resource}/{id}', [AdministrationController::class, 'destroy'])->whereNumber('id')->name('admin.destroy');
     Route::delete('/laporan/{report}', [ReportController::class, 'destroy'])->name('reports.destroy');
     Route::delete('/temuan/{finding}', [FindingController::class, 'destroy'])->name('findings.destroy');
@@ -60,9 +61,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/ekspor', [ExportController::class, 'store'])->name('exports.store');
     Route::get('/ekspor/{export}/unduh', [ExportController::class, 'download'])->name('exports.download');
     Route::get('/administrasi/{resource}', [AdministrationController::class, 'index'])->name('admin.index');
-    Route::post('/administrasi/verifier-teams', [AdministrationController::class, 'saveVerifierTeam'])->name('admin.verifier-teams.store');
-    Route::put('/administrasi/verifier-teams/{id}', [AdministrationController::class, 'updateVerifierTeam'])->whereNumber('id')->name('admin.verifier-teams.update');
-    Route::delete('/administrasi/verifier-teams/{id}', [AdministrationController::class, 'destroyVerifierTeam'])->whereNumber('id')->name('admin.verifier-teams.destroy');
+    Route::post('/administrasi/tim-verif', [AdministrationController::class, 'saveVerifierTeam'])->name('admin.verifier-teams.store');
+    Route::put('/administrasi/tim-verif/{id}', [AdministrationController::class, 'updateVerifierTeam'])->whereNumber('id')->name('admin.verifier-teams.update');
     Route::post('/administrasi/{resource}', [AdministrationController::class, 'store'])->name('admin.store');
     Route::put('/administrasi/{resource}/{id}', [AdministrationController::class, 'update'])->whereNumber('id')->name('admin.update');
     Route::post('/administrasi/{resource}/{id}/arsipkan', [AdministrationController::class, 'archive'])->whereNumber('id')->name('admin.archive');

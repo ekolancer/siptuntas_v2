@@ -199,7 +199,7 @@ class WorkflowConcurrencyTest extends TestCase
         $reservedTeam = $blocker->table('verifier_teams')->insertGetId(['code' => 'LOCK-OWNER', 'name' => 'Lock Owner', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         $blocker->table('verifier_team_units')->insert(['verifier_team_id' => $reservedTeam, 'organizational_unit_id' => $parent, 'created_at' => now(), 'updated_at' => now()]);
         $payload = ['code' => 'LOCK-CONFLICT', 'name' => 'Conflicting team', 'is_active' => true, 'members' => [], 'units' => [$child]];
-        $request = Request::create('/administrasi/verifier-teams', 'POST', $payload);
+        $request = Request::create('/administrasi/tim-verif', 'POST', $payload);
         $request->setUserResolver(fn () => $this->actor);
         try {
             app(AdministrationController::class)->saveVerifierTeam($request);

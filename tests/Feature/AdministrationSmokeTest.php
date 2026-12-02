@@ -160,7 +160,7 @@ class AdministrationSmokeTest extends TestCase
         $this->actingAs($user->fresh())->withSession(['auth_version' => $user->fresh()->auth_version])->get('/laporan')->assertForbidden();
 
         $this->actingAs($this->manager)->withSession(['auth_version' => $this->manager->auth_version, 'auth.password_confirmed_at' => time()])
-            ->post('/administrasi/verifier-teams', ['code' => 'ONBOARDING', 'name' => 'Tim Onboarding', 'is_active' => true, 'members' => [$user->id], 'units' => [$this->unit]])
+            ->post('/administrasi/tim-verif', ['code' => 'ONBOARDING', 'name' => 'Tim Onboarding', 'is_active' => true, 'members' => [$user->id], 'units' => [$this->unit]])
             ->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success', 'Tim verifikator disimpan.');
         $this->assertDatabaseHas('verifier_team_members', ['verifier_team_id' => DB::table('verifier_teams')->where('code', 'ONBOARDING')->value('id'), 'user_id' => $user->id]);
         $assignment = DB::table('user_access_assignments')->where('user_id', $user->id)->whereNull('revoked_at')->first();

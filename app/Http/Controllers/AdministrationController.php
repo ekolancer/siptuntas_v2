@@ -92,7 +92,7 @@ class AdministrationController extends Controller
 
     public function index(Request $request, string $resource): Response
     {
-        if ($resource === 'verifier-teams') {
+        if ($resource === 'tim-verif') {
             return $this->verifierTeams($request);
         }
         [$table,$title,, $columns] = $this->definition($resource);
@@ -426,7 +426,7 @@ class AdministrationController extends Controller
             DB::table('verifier_teams')->where('id', $id)->delete();
         });
 
-        return back()->with('success', 'Tim dihapus. Keanggotaan dan cakupan akses tim ini dicabut; laporan serta riwayat pemeriksaan tetap tersimpan.');
+        return redirect()->route('admin.index', ['resource' => 'tim-verif'])->with('success', 'Tim dihapus. Keanggotaan dan cakupan akses tim ini dicabut; laporan serta riwayat pemeriksaan tetap tersimpan.');
     }
 
     /**

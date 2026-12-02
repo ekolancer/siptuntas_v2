@@ -278,7 +278,7 @@ export function auditRoutePath(value: unknown): string | null {
     if (segments[0] === 'administrasi') {
         const labels: Record<string, string> = {
             organizations: 'Unit organisasi',
-            'verifier-teams': 'Tim Verifikator',
+            'tim-verif': 'Tim Verifikator',
             employees: 'Pegawai dan diklat',
             trainings: 'Diklat',
             users: 'Akun pengguna',
