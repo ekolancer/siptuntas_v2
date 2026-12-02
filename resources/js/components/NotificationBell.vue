@@ -1,63 +1,263 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Bell, CheckCheck } from '@lucide/vue';
+import { Bell } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { usePage } from '@inertiajs/vue3';
+
 const page = usePage();
 const readOnly = computed(() => !!page.props.impersonation);
+
 type Item = { id: string; data: { title?: string; message?: string; url?: string }; read_at: string | null; created_at: string };
+
 const items = ref<Item[]>([]);
 const unread = ref(0);
 const busy = ref(false);
+const loading = ref(true);
 const error = ref('');
-const count = computed(() => unread.value > 99 ? '99+' : unread.value);
+const filter = ref<'all' | 'unread'>('all');
+const now = ref(Date.now());
+
+const filters = [
+    { key: 'all', label: 'Semua' },
+    { key: 'unread', label: 'Belum dibaca' },
+] as const;
+
+const count = computed(() => (unread.value > 99 ? '99+' : unread.value));
+
+// Notifikasi belum dibaca terbaru menjadi satu-satunya kartu utama.
+const featured = computed(() => items.value.find((item) => !item.read_at) ?? null);
+
+const groups = computed(() => {
+    const rest = items.value.filter((item) => item !== featured.value && (filter.value === 'all' || !item.read_at));
+    const result: { label: string; items: Item[] }[] = [];
+    for (const item of rest) {
+        const label = groupLabel(item.created_at);
+        const last = result[result.length - 1];
+        if (last && last.label === label) last.items.push(item);
+        else result.push({ label, items: [item] });
+    }
+    return result;
+});
+
+const csrf = () => document.querySelector<HTMLMetaElement>('meta[name=csrf-token]')?.content ?? '';
+
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+function dayOffset(iso: string) {
+    const date = new Date(iso);
+    const today = new Date(now.value);
+    if (sameDay(date, today)) return 0;
+    if (sameDay(date, new Date(now.value - 86400000))) return 1;
+    return 2;
+}
+
+function groupLabel(iso: string) {
+    return ['Hari ini', 'Kemarin', 'Sebelumnya'][dayOffset(iso)];
+}
+
+function clock(iso: string) {
+    const date = new Date(iso);
+    if (dayOffset(iso) < 2) return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+
+const fullDate = (iso: string) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+
 async function refresh() {
     try {
         const response = await fetch('/notifikasi', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
-        if (response.ok) { const data = await response.json(); items.value = data.items; unread.value = data.unread; error.value = ''; }
-        else error.value = 'Notifikasi tidak dapat dimuat. Coba lagi.';
-    } catch { error.value = 'Koneksi bermasalah. Notifikasi belum dapat dimuat.'; }
+        if (response.ok) {
+            const data = await response.json();
+            items.value = data.items;
+            unread.value = data.unread;
+            error.value = '';
+        } else error.value = 'Notifikasi tidak dapat dimuat. Coba lagi.';
+    } catch {
+        error.value = 'Koneksi bermasalah. Notifikasi belum dapat dimuat.';
+    } finally {
+        now.value = Date.now();
+        loading.value = false;
+    }
 }
-async function markRead(id: string) {
-    if (readOnly.value) return;
-    if (busy.value) return;
+
+async function patch(url: string, failure: string) {
+    if (readOnly.value || busy.value) return;
     busy.value = true;
     try {
-        const response = await fetch(`/notifikasi/${id}/dibaca`, { method: 'PATCH', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name=csrf-token]')?.content ?? '' } });
+        const response = await fetch(url, {
+            method: 'PATCH',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf() },
+        });
         if (response.ok) await refresh();
-        else error.value = 'Status notifikasi belum berubah. Coba lagi.';
-    } catch { error.value = 'Koneksi terputus. Muat ulang notifikasi untuk memeriksa statusnya.';
-    } finally { busy.value = false; }
+        else error.value = failure;
+    } catch {
+        error.value = 'Koneksi terputus. Muat ulang notifikasi untuk memeriksa statusnya.';
+    } finally {
+        busy.value = false;
+    }
 }
-async function markAllRead() {
-    if (readOnly.value) return;
-    if (busy.value) return;
-    busy.value = true;
-    try {
-        const response = await fetch('/notifikasi/baca-semua', { method: 'PATCH', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name=csrf-token]')?.content ?? '' } });
-        if (response.ok) await refresh();
-        else error.value = 'Notifikasi belum dapat ditandai sudah dibaca. Coba lagi.';
-    } catch { error.value = 'Koneksi terputus. Muat ulang notifikasi untuk memeriksa statusnya.';
-    } finally { busy.value = false; }
+
+const markAllRead = () => patch('/notifikasi/baca-semua', 'Notifikasi belum dapat ditandai sudah dibaca. Coba lagi.');
+
+const isLink = (item: Item) => !readOnly.value && !!item.data.url;
+const actionable = (item: Item) => !readOnly.value && (!!item.data.url || !item.read_at);
+
+// Tautan menutup menu dan berpindah halaman. Tanpa tautan, menu tetap terbuka dan item hanya ditandai dibaca.
+function onSelect(item: Item, event: Event) {
+    if (!isLink(item)) event.preventDefault();
+    if (!item.read_at) void patch(`/notifikasi/${item.id}/dibaca`, 'Status notifikasi belum berubah. Coba lagi.');
 }
+
+function onOpenChange(value: boolean) {
+    if (value) void refresh();
+}
+
 let timer: ReturnType<typeof setInterval>;
-onMounted(() => { void refresh(); timer = setInterval(() => void refresh(), 30000); });
+onMounted(() => {
+    void refresh();
+    timer = setInterval(() => void refresh(), 30000);
+});
 onUnmounted(() => clearInterval(timer));
 </script>
+
 <template>
-    <DropdownMenu>
-        <DropdownMenuTrigger as-child><Button variant="ghost" size="icon" :aria-label="unread ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi'" class="relative">
-            <Bell class="size-5" aria-hidden="true" /><span v-if="unread" aria-hidden="true" class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[10px] leading-none font-semibold tabular-nums text-on-destructive">{{ count }}</span>
-        </Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="w-[min(24rem,calc(100vw-2rem))] p-0">
-            <p v-if="error" role="alert" class="px-4 py-3 text-sm text-destructive">{{ error }} <button class="underline" @click="refresh">Coba lagi</button></p>
-            <header class="flex items-center justify-between border-b px-4 py-3"><strong>Notifikasi</strong><Button v-if="unread && !readOnly" variant="ghost" size="sm" :disabled="busy" @click="markAllRead"><CheckCheck class="mr-1 size-4" /> Tandai dibaca</Button></header>
-            <ul v-if="items.length" class="max-h-96 divide-y overflow-y-auto"><li v-for="item in items" :key="item.id" class="p-3" :class="{ 'bg-muted/50': !item.read_at }">
-                <a v-if="item.data.url && !readOnly" :href="item.data.url" class="block" @click="!item.read_at && markRead(item.id)"><strong class="block text-sm">{{ item.data.title ?? 'Pemberitahuan' }}</strong><span class="text-sm text-muted-foreground">{{ item.data.message }}</span></a>
-                <div v-else class="block text-left"><strong class="block text-sm">{{ item.data.title ?? 'Pemberitahuan' }}</strong><span class="text-sm text-muted-foreground">{{ item.data.message }}</span></div>
-            </li></ul>
-            <p v-else-if="!error" class="p-6 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p>
+    <DropdownMenu @update:open="onOpenChange">
+        <DropdownMenuTrigger as-child>
+            <Button variant="ghost" size="icon" class="relative" :aria-label="unread ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi'">
+                <Bell class="size-5" aria-hidden="true" />
+                <span
+                    v-if="unread"
+                    aria-hidden="true"
+                    class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[10px] leading-none font-semibold tabular-nums text-on-destructive"
+                >{{ count }}</span>
+            </Button>
+        </DropdownMenuTrigger>
+
+        <DropdownMenuContent align="end" class="w-[min(26.5rem,calc(100vw-2rem))] overflow-hidden rounded-2xl p-0">
+            <header class="px-5 pb-3 pt-5">
+                <div class="flex items-end justify-between gap-3">
+                    <h2 class="font-serif text-[28px] font-medium leading-[1.1]">Notifikasi</h2>
+                    <div v-if="unread" class="text-right" aria-live="polite">
+                        <div class="font-serif text-[40px] font-medium leading-none tabular-nums">{{ unread }}</div>
+                        <div class="mt-1 text-xs text-muted-foreground">belum dibaca</div>
+                    </div>
+                    <p v-else class="pb-0.5 text-sm text-muted-foreground" aria-live="polite">Semua sudah dibaca</p>
+                </div>
+
+                <div class="mt-3.5 flex items-center justify-between gap-3 border-b">
+                    <div role="group" aria-label="Filter notifikasi" class="flex gap-4">
+                        <DropdownMenuItem
+                            v-for="option in filters"
+                            :key="option.key"
+                            :aria-current="filter === option.key ? 'true' : undefined"
+                            class="min-h-11 w-auto cursor-pointer rounded-none border-b-[1.5px] px-0 text-sm sm:min-h-9"
+                            :class="filter === option.key ? 'border-foreground font-medium text-foreground' : 'border-transparent text-muted-foreground'"
+                            @select.prevent="filter = option.key"
+                        >{{ option.label }}</DropdownMenuItem>
+                    </div>
+                    <DropdownMenuItem
+                        v-if="unread && !readOnly"
+                        :disabled="busy"
+                        class="min-h-11 w-auto cursor-pointer px-2 text-sm text-muted-foreground underline underline-offset-4 sm:min-h-9"
+                        @select.prevent="markAllRead"
+                    >Tandai semua dibaca</DropdownMenuItem>
+                </div>
+            </header>
+
+            <div v-if="error" role="alert" class="flex items-center justify-between gap-3 px-5 pb-3 text-sm text-destructive">
+                <span>{{ error }}</span>
+                <DropdownMenuItem class="min-h-11 w-auto shrink-0 cursor-pointer px-2 font-medium underline underline-offset-4 sm:min-h-9" @select.prevent="refresh">Coba lagi</DropdownMenuItem>
+            </div>
+
+            <div v-if="loading" aria-busy="true" class="pb-2">
+                <span class="sr-only">Memuat notifikasi</span>
+                <div class="mx-4 mb-3 mt-1 h-32 rounded-xl bg-muted motion-safe:animate-pulse" aria-hidden="true" />
+                <div v-for="n in 2" :key="n" class="grid grid-cols-[2.75rem_0.875rem_minmax(0,1fr)] gap-x-2.5 px-5 py-2.5 motion-safe:animate-pulse" aria-hidden="true">
+                    <span /><span />
+                    <div class="space-y-2">
+                        <div class="h-3.5 w-2/5 rounded bg-muted" />
+                        <div class="h-3 w-4/5 rounded bg-muted" />
+                    </div>
+                </div>
+            </div>
+
+            <div v-else-if="featured || groups.length" class="max-h-[min(30rem,60vh)] overflow-y-auto overscroll-contain pb-2">
+                <article v-if="featured" class="mx-4 mb-2 mt-1 rounded-xl bg-foreground p-[18px] text-background">
+                    <div class="flex justify-between text-xs text-background/70">
+                        <span>Terbaru</span>
+                        <time :datetime="featured.created_at" :title="fullDate(featured.created_at)" class="tabular-nums">{{ dayOffset(featured.created_at) === 0 ? 'Hari ini, ' : '' }}{{ clock(featured.created_at) }}</time>
+                    </div>
+                    <h3 class="mt-2.5 font-serif text-[22px] font-medium leading-[1.25]"><span class="sr-only">Belum dibaca. </span>{{ featured.data.title ?? 'Pemberitahuan' }}</h3>
+                    <p v-if="featured.data.message" class="mt-1.5 text-sm leading-relaxed text-background/70">{{ featured.data.message }}</p>
+                    <div v-if="!readOnly" class="mt-4">
+                        <DropdownMenuItem
+                            v-if="featured.data.url"
+                            as-child
+                            :disabled="busy"
+                            @select="onSelect(featured, $event)"
+                        >
+                            <a
+                                :href="featured.data.url"
+                                class="inline-flex min-h-11 w-auto cursor-pointer items-center rounded-lg bg-background px-3.5 text-sm font-medium text-foreground focus:bg-background focus:text-foreground focus:ring-2 focus:ring-background focus:ring-offset-2 focus:ring-offset-foreground sm:min-h-9"
+                            >Buka</a>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            v-else
+                            :disabled="busy"
+                            class="inline-flex min-h-11 w-auto cursor-pointer items-center rounded-lg bg-background px-3.5 text-sm font-medium text-foreground focus:bg-background focus:text-foreground focus:ring-2 focus:ring-background focus:ring-offset-2 focus:ring-offset-foreground sm:min-h-9"
+                            @select="onSelect(featured, $event)"
+                        >Tandai dibaca</DropdownMenuItem>
+                    </div>
+                </article>
+
+                <section v-for="group in groups" :key="group.label">
+                    <div class="flex items-center gap-3 px-5 pb-1 pt-3 text-xs text-muted-foreground">
+                        <h3>{{ group.label }}</h3>
+                        <span class="h-px flex-1 bg-border" aria-hidden="true" />
+                    </div>
+                    <ul>
+                        <li v-for="item in group.items" :key="item.id" class="group/row">
+                            <DropdownMenuItem as-child :disabled="!actionable(item)" @select="onSelect(item, $event)">
+                                <component
+                                    :is="isLink(item) ? 'a' : 'div'"
+                                    :href="isLink(item) ? item.data.url : undefined"
+                                    class="grid w-full grid-cols-[2.75rem_0.875rem_minmax(0,1fr)] items-start gap-x-2.5 rounded-none px-5 py-2.5 text-left data-[disabled]:opacity-100"
+                                    :class="actionable(item) && 'cursor-pointer'"
+                                >
+                                    <time :datetime="item.created_at" :title="fullDate(item.created_at)" class="pt-0.5 text-right text-xs tabular-nums text-muted-foreground">{{ clock(item.created_at) }}</time>
+                                    <span class="relative self-stretch before:absolute before:left-1/2 before:top-3.5 before:-bottom-[15px] before:w-px before:bg-border group-last/row:before:hidden" aria-hidden="true">
+                                        <span
+                                            class="absolute left-1/2 top-[5px] size-[9px] -translate-x-1/2 rounded-full border-[1.5px]"
+                                            :class="item.read_at ? 'border-foreground/30 bg-popover' : 'border-foreground bg-foreground'"
+                                        />
+                                    </span>
+                                    <span class="min-w-0">
+                                        <span class="block break-words text-sm leading-snug" :class="item.read_at ? 'text-muted-foreground' : 'font-medium text-foreground'">
+                                            <span v-if="!item.read_at" class="sr-only">Belum dibaca. </span>{{ item.data.title ?? 'Pemberitahuan' }}
+                                        </span>
+                                        <span v-if="item.data.message" class="mt-0.5 line-clamp-2 block text-[13px] leading-normal text-muted-foreground">{{ item.data.message }}</span>
+                                    </span>
+                                </component>
+                            </DropdownMenuItem>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+
+            <div v-else-if="!error" class="px-7 pb-12 pt-10 text-center">
+                <template v-if="items.length">
+                    <p class="font-serif text-xl font-medium">Tidak ada yang belum dibaca</p>
+                    <p class="mt-1.5 text-sm text-muted-foreground">Semua notifikasi sudah Anda baca.</p>
+                    <DropdownMenuItem class="mx-auto mt-3 min-h-11 w-auto cursor-pointer justify-center px-2 text-sm underline underline-offset-4 sm:min-h-9" @select.prevent="filter = 'all'">Tampilkan semua</DropdownMenuItem>
+                </template>
+                <template v-else>
+                    <p class="font-serif text-xl font-medium">Belum ada notifikasi</p>
+                    <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">Pemberitahuan tentang akun dan aktivitas Anda akan muncul di sini.</p>
+                </template>
+            </div>
+
+            <p v-if="readOnly" class="border-t bg-muted/40 px-5 py-2.5 text-xs text-muted-foreground">Mode lihat saja. Notifikasi tidak ditandai dibaca selama impersonasi.</p>
         </DropdownMenuContent>
     </DropdownMenu>
 </template>
