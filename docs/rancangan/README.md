@@ -10,6 +10,8 @@
 >
 > **Dokumen terkait:** [Portal dokumentasi](../README.md), [README proyek](../../README.md)
 
+- [Rencana akun mandiri dan tim verifikator](12-rencana-tim-verifikator.md): penghapusan pegawai, penugasan eselon I/II, isolasi laporan, migrasi, dan pengujian; belum diterapkan.
+
 - [Workflow mandiri per saran](11-workflow-per-saran.md): aturan terbaru, 1–200 saran aktif per temuan, proses mandiri, koreksi terarah, dan progres Parsial/Tuntas.
 
 - [Penghapusan permanen](10-penghapusan-permanen.md): permission per modul, konfirmasi, batas cascade, audit, dan penanganan kesalahan.

@@ -39,7 +39,7 @@ class HistoricalFindingImportTest extends TestCase
         $this->actingAs($this->actor);
     }
 
-    private function workbook(array $statuses = ['SS', 'BSS', 'BTL'], bool $grouped = false, string $statusHeader = 'Status per cutoff *'): string
+    private function workbook(array $statuses = ['SS', 'BSS', 'BTL'], bool $grouped = false, string $statusHeader = 'Status per cutoff *', string $reportTitle = 'Laporan Uji', ?string $findingTitle = null): string
     {
         $path = storage_path('framework/testing/historic-'.Str::uuid().'.xlsx');
         if (! is_dir(dirname($path))) {
@@ -51,15 +51,48 @@ class HistoricalFindingImportTest extends TestCase
         $writer->addRow(Row::fromValues(['SIP-TUNTAS | Laporan']));
         $writer->addRow(Row::fromValues(['ID laporan sumber *', 'Sumber audit *', 'Nomor laporan', 'Tanggal laporan *', 'Tahun audit *', 'Judul laporan *', 'Penerbit', 'Tautan LHP', 'Tautan penugasan', 'Status laporan asal *', 'Catatan']));
         $statusLaporan = count(array_diff($statuses, ['SS'])) ? 'Terbuka' : 'Ditutup';
-        $writer->addRow(Row::fromValues(['R-001', 'BPK', 'LHP-001', '2021-06-10', 2020, 'Laporan Uji', 'BPK', '', '', $statusLaporan, '']));
+        $writer->addRow(Row::fromValues(['R-001', 'BPK', 'LHP-001', '2021-06-10', 2020, $reportTitle, 'BPK', '', '', $statusLaporan, '']));
         $writer->addNewSheetAndMakeItCurrent()->setName('Temuan dan Saran');
         $writer->addRow(Row::fromValues(['ID laporan sumber *', 'ID temuan asal *', 'ID saran sumber *', 'Kode unit diperiksa *', 'Kode inspektorat *', 'Judul temuan *', 'Uraian temuan', 'Isi saran *', 'Jenis saran *', 'Nilai acuan (Rp)', $statusHeader, 'Nilai tindak lanjut (Rp)', 'Tautan bukti', 'Catatan']));
         foreach ($statuses as $index => $status) {
-            $writer->addRow(Row::fromValues(['R-001', 'F-00'.($grouped ? 1 : $index + 1), 'S-00'.($index + 1), 'UNIT-X', 'INS-X', 'Temuan '.($grouped ? 1 : $index + 1), 'Uraian', 'Saran '.($index + 1), 'Keuangan', '1000000', $status, $status === 'SS' ? '1000000' : ($status === 'BSS' ? '250000' : '0'), '', '']));
+            $writer->addRow(Row::fromValues(['R-001', 'F-00'.($grouped ? 1 : $index + 1), 'S-00'.($index + 1), 'UNIT-X', 'INS-X', $findingTitle ?? 'Temuan '.($grouped ? 1 : $index + 1), 'Uraian', 'Saran '.($index + 1), 'Keuangan', '1000000', $status, $status === 'SS' ? '1000000' : ($status === 'BSS' ? '250000' : '0'), '', '']));
         }
         $writer->close();
 
         return $path;
+    }
+
+    public function test_import_preserves_512_character_report_and_finding_titles_without_evidence(): void
+    {
+        $title = str_repeat('é', 512);
+        $path = $this->workbook(['SS'], reportTitle: $title, findingTitle: $title);
+        try {
+            $preview = app(HistoricalFindingWorkbook::class)->preview($path, '2026-11-16');
+            $this->assertSame([], $preview['issues']);
+            $this->postJson('/laporan/impor-historis', [
+                'file' => new UploadedFile($path, 'history.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
+                'cutoff_date' => '2026-11-16', 'digest' => $preview['digest'], 'confirm' => true,
+            ])->assertOk();
+            $this->assertDatabaseHas('audit_reports', ['title' => $title]);
+            $this->assertDatabaseHas('findings', ['title' => $title]);
+            $this->assertDatabaseHas('historical_import_recommendations', ['source_status' => 'SS', 'evidence_link' => null]);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_preview_rejects_report_and_finding_titles_over_512_characters(): void
+    {
+        $path = $this->workbook(['SS'], reportTitle: str_repeat('é', 513), findingTitle: str_repeat('é', 513));
+        try {
+            $preview = app(HistoricalFindingWorkbook::class)->preview($path, '2026-11-16');
+            $this->assertSame([
+                ['sheet' => 'Temuan dan Saran', 'row' => 2, 'column' => 'Judul temuan', 'message' => 'Maksimal 512 karakter.'],
+                ['sheet' => 'Laporan', 'row' => 3, 'column' => 'Judul laporan', 'message' => 'Maksimal 512 karakter.'],
+            ], $preview['issues']);
+        } finally {
+            unlink($path);
+        }
     }
 
     public function test_date_reference_header_preserves_legacy_import_status_mapping(): void

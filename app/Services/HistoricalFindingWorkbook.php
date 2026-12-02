@@ -183,14 +183,14 @@ class HistoricalFindingWorkbook
             if ($source && $importedIdentities->has(json_encode([$source, $r['ID laporan sumber'], $r['ID temuan asal'], $r['ID saran sumber']], JSON_THROW_ON_ERROR))) {
                 $add('Temuan dan Saran', $row, 'ID saran sumber', 'Identitas sumber ini sudah pernah diimpor. Periksa riwayat impor sebelum mengubah isi.');
             }
-            foreach ([['Judul temuan', 255], ['Uraian temuan', 20000], ['Isi saran', 20000], ['Tautan bukti', 2048], ['Catatan', 20000]] as [$field, $limit]) {
+            foreach ([['Judul temuan', 512], ['Uraian temuan', 20000], ['Isi saran', 20000], ['Tautan bukti', 2048], ['Catatan', 20000]] as [$field, $limit]) {
                 if (mb_strlen($r[$field]) > $limit) {
                     $add('Temuan dan Saran', $row, $field, "Maksimal {$limit} karakter.");
                 }
             }
         }
         foreach ($reports as $row => $r) {
-            foreach ([['Judul laporan', 255], ['Nomor laporan', 255], ['Penerbit', 255], ['Tautan LHP', 2048], ['Tautan penugasan', 2048], ['Catatan', 20000]] as [$field, $limit]) {
+            foreach ([['Judul laporan', 512], ['Nomor laporan', 255], ['Penerbit', 255], ['Tautan LHP', 2048], ['Tautan penugasan', 2048], ['Catatan', 20000]] as [$field, $limit]) {
                 if (mb_strlen($r[$field]) > $limit) {
                     $add('Laporan', $row, $field, "Maksimal {$limit} karakter.");
                 }

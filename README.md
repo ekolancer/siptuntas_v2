@@ -115,6 +115,8 @@ Pengaturan teknis sensitif meminta konfirmasi password. Sysadmin tidak otomatis 
 
 Buat laporan dengan sumber, tanggal, dan judul. Kombinasi sumber/tanggal/judul yang dinormalisasi harus unik. Satu laporan dapat berisi beberapa temuan dan setiap temuan wajib memiliki 1 sampai 200 saran aktif. Saran adalah rekomendasi hasil pemeriksaan; masing-masing diproses mandiri.
 
+Impor temuan historis menerima judul laporan dan judul temuan maksimal 512 karakter, sama dengan formulir laporan. Kolom `Tautan bukti` tetap harus ada, tetapi isinya boleh kosong untuk seluruh status historis (SS/BSS/BTL). Jika diisi, gunakan satu URL lengkap berawalan `http://` atau `https://` per sel, maksimal 2.048 karakter; beberapa URL dalam satu sel tidak diterima.
+
 Nilai acuan temuan merupakan jumlah acuan saran keuangan aktif. Nilai yang dikirim ke backend memakai string desimal, misalnya `100000000.00`; antarmuka input nominal menangani format tampilannya. Saran nonkeuangan tidak memakai nominal. Riwayat nilai asli tetap tersimpan ketika acuan dikoreksi.
 
 PIC mengirim nominal/deskripsi dan bukti untuk satu saran pada temuan terkait. Verifikator menilai kiriman terbaru dengan usulan SS/BSS, nilai keuangan, deskripsi wajib, serta arahan perbaikan saat BSS. Admin menyetujui penilaian tanpa input status atau nominal kedua, atau mengembalikannya ke Verifikator. BSS yang disetujui dikembalikan ke PIC untuk perbaikan bukti. SS keuangan harus memenuhi acuan; BSS menerima nilai nol sampai acuan. Sisa nol sendiri tidak membuat SS.
