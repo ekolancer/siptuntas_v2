@@ -35,6 +35,7 @@ Dokumen diselaraskan dengan sumber implementasi. Nama berkas bertanggal atau ber
 ## Operasi dan pemeriksaan
 
 - [Deployment server dev](deployment-dev.md): instalasi, worker, scheduler, dan pembaruan.
+- [Nginx produksi sip-tuntas.bnpb.go.id](../deploy/nginx/README.md): virtual host HTTPS, PHP-FPM, batas unggahan dan aktivasi.
 - [CLI penghapusan laporan](cli-bulk-report-deletion.md): scope, pratinjau, dan konfirmasi.
 - [Tinjauan optimasi](audits/optimization-report.md): bukti sumber dan pekerjaan verifikasi lanjutan.
 - [Tinjauan antarmuka](audits/2026-11-04-ui-audit.md): kondisi kode dan pemeriksaan visual yang masih diperlukan.
