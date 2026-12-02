@@ -72,6 +72,19 @@ class HistoricalFindingImportController extends Controller
                 'imported_at' => now(), 'created_at' => now(), 'updated_at' => now(),
             ]);
             $reports = [];
+            $units = DB::table('organizational_units')->where('is_active', true)->pluck('id', 'code');
+            $reportUnits = [];
+            foreach ($preview['recommendations'] as $row) {
+                $unitId = $units->get($row['Kode unit diperiksa']);
+                if (! $unitId) {
+                    throw ValidationException::withMessages(['file' => 'Kode unit berubah atau tidak aktif. Jalankan pratinjau kembali.']);
+                }
+                $sourceReportId = $row['ID laporan sumber'];
+                if (isset($reportUnits[$sourceReportId]) && $reportUnits[$sourceReportId] !== (int) $unitId) {
+                    throw ValidationException::withMessages(['file' => 'Satu laporan historis berisi lebih dari satu unit kerja. Pisahkan laporan sebelum mengimpor.']);
+                }
+                $reportUnits[$sourceReportId] = (int) $unitId;
+            }
             foreach ($preview['reports'] as $source) {
                 $identity = ['source' => $source['Sumber audit'], 'report_date' => $source['Tanggal laporan'], 'normalized_title' => FindingWorkflow::normalizedTitle($source['Judul laporan'])];
                 if (AuditReport::where($identity)->exists()) {
@@ -79,13 +92,13 @@ class HistoricalFindingImportController extends Controller
                 }
                 $reports[$source['ID laporan sumber']] = AuditReport::create($identity + [
                     'title' => $source['Judul laporan'], 'report_number' => $source['Nomor laporan'] ?: null, 'issuer' => $source['Penerbit'] ?: null,
+                    'audited_unit_id' => $reportUnits[$source['ID laporan sumber']] ?? throw ValidationException::withMessages(['file' => 'Laporan historis tidak memiliki unit kerja.']),
                     'audit_year' => (int) $source['Tahun audit'], 'report_link' => $source['Tautan LHP'] ?: null,
                     'assignment_link' => $source['Tautan penugasan'] ?: null, 'lifecycle_status' => $source['Status laporan asal'] === 'Ditutup' ? 'closed' : 'open',
                     'created_by' => $user->id,
                 ]);
             }
             $findingRows = [];
-            $units = DB::table('organizational_units')->where('is_active', true)->pluck('id', 'code');
             $groups = [];
             foreach ($preview['recommendations'] as $source) {
                 $key = json_encode([$source['ID laporan sumber'], $source['ID temuan asal']], JSON_THROW_ON_ERROR);

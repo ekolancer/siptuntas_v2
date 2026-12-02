@@ -3,7 +3,7 @@
 > **Jenis dokumen:** ERD dan kamus data fisik
 > **Status:** Diverifikasi dari urutan migration; belum disetujui pemilik bisnis
 > **Pemilik:** TBD
-> **Terakhir diperbarui:** 2026-11-23
+> **Terakhir diperbarui:** 2026-12-02
 > **Dokumen terkait:** [Spesifikasi](01-spesifikasi-kebutuhan.md), [Akses/alur](03-matriks-akses-dan-transisi.md), [Panduan paket](00-panduan-paket.md)
 
 ## 1. Sumber dan cara baca
@@ -17,8 +17,11 @@ Migration inti: `2026_10_27_000001_create_sidilan_schema.php`; overlay penting: 
 ```mermaid
 erDiagram
   ORGANIZATIONAL_UNITS ||--o{ ORGANIZATIONAL_UNITS : parent
-  ORGANIZATIONAL_UNITS ||--o{ EMPLOYEES : belongs_to
-  EMPLOYEES ||--o| USERS : account
+  ORGANIZATIONAL_UNITS ||--o{ AUDIT_REPORTS : audited_unit
+  VERIFIER_TEAMS ||--o{ VERIFIER_TEAM_MEMBERS : membership
+  USERS ||--o{ VERIFIER_TEAM_MEMBERS : member
+  VERIFIER_TEAMS ||--o{ VERIFIER_TEAM_UNITS : assignment
+  ORGANIZATIONAL_UNITS ||--o{ VERIFIER_TEAM_UNITS : assigned_unit
   USERS ||--o{ USER_ACCESS_ASSIGNMENTS : assignments
   ROLES ||--o{ USER_ACCESS_ASSIGNMENTS : assigned_role
   ROLES ||--o{ ROLE_PERMISSIONS : grants
@@ -37,6 +40,7 @@ erDiagram
   SUBMISSION_ATTACHMENTS ||--o{ ATTACHMENT_ITEM_LINKS : link
   SUBMISSION_ITEMS ||--o{ ATTACHMENT_ITEM_LINKS : supported_item
   EVIDENCE_SUBMISSIONS ||--o{ REVIEW_BATCHES : reviewed
+  USERS ||--o{ REVIEW_BATCHES : reviewer
   REVIEW_BATCHES ||--o{ REVIEW_ITEMS : item
   REVIEW_BATCHES ||--o{ FINALIZATION_BATCHES : finalized
   FINALIZATION_BATCHES ||--o{ FINALIZATION_ITEMS : item
@@ -60,9 +64,11 @@ Daftar atribut mencakup seluruh kolom domain pada migration akhir. `id` adalah P
 
 | Tabel | Kolom fisik dan aturan penting |
 |---|---|
-| `users` | `id`; `name`; `email` UQ; `email_verified_at` N; `password`; `remember_token` N; `created_at`, `updated_at`; `two_factor_secret` N; `two_factor_recovery_codes` N; `two_factor_confirmed_at` N; `employee_id` FK employees N UQ; `username` N UQ; `is_active` default true; `auth_version` unsigned big integer default 0; `archived_at` N. Kolom two-factor confirmation ditambahkan migration 2025-08-14. |
+| `users` | `id`; `name`; `email` UQ; `email_verified_at` N; `password`; `remember_token` N; `created_at`, `updated_at`; `two_factor_secret` N; `two_factor_recovery_codes` N; `two_factor_confirmed_at` N; `username` N UQ; `is_active` default true; `auth_version` unsigned big integer default 0; `archived_at` N. Kolom two-factor confirmation ditambahkan migration 2025-08-14. Tabel pegawai dan `employee_id` dihapus migration `2026_12_02_000002`. |
 | `organizational_units` | `id`; `parent_id` FK self N, restrict delete; `code` UQ; `name`; `organization_level` varchar(20); `classification` varchar(30), default `general`; `is_active` default true; timestamps TZ. |
-| `employees` | `id`; `organizational_unit_id` FK organizational_units **nullable** pada akhir migration (import tidak terpasang unit); `employee_number` N UQ; `name`; `position` N; `photo_asset_id` FK file_assets N, restrict delete; `is_active` default true; `archived_at` N; timestamps TZ. `grade` pernah ada lalu dihapus migration 2026-11-12. |
+| `verifier_teams` | `id`; `code` varchar(100) UQ; `name`; `is_active` default true; timestamps TZ. |
+| `verifier_team_members` | `id`; `verifier_team_id` FK verifier_teams cascade; `user_id` FK users cascade; timestamps TZ; UQ (`verifier_team_id`,`user_id`). |
+| `verifier_team_units` | `id`; `verifier_team_id` FK verifier_teams cascade; `organizational_unit_id` FK organizational_units restrict dan unique global; timestamps TZ; UQ (`verifier_team_id`,`organizational_unit_id`). Unit induk/anak yang berkonflik divalidasi dalam transaksi aplikasi. |
 | `roles` | `id`; `code` UQ; `name`; `description` N; `is_active` default true; `lock_version` unsigned big integer default 0; timestamps TZ. |
 | `permissions` | `id`; `code` UQ; `module`; `description`; `resource_kind`; timestamps TZ. |
 | `role_permissions` | `role_id` FK roles, `permission_id` FK permissions, `created_by` FK users N, `created_at` N; PK (`role_id`,`permission_id`). Role delete cascade; permission delete restrict. |
@@ -73,7 +79,7 @@ Daftar atribut mencakup seluruh kolom domain pada migration akhir. `id` adalah P
 
 | Tabel | Kolom fisik dan aturan penting |
 |---|---|
-| `audit_reports` | `id`; `public_id` UUID UQ NOT NULL; `source` varchar(10); `report_date`; `title` varchar(512); `normalized_title` varchar(512); `report_number` N; `issuer` N; `audit_year` N; `report_link` text N; `assignment_link` text N; `lifecycle_status` varchar(10), default `open`; `lock_version` unsigned big integer default 0; `archived_at` N; `created_by` FK users N null-on-delete; timestamps TZ. UQ (`source`,`report_date`,`normalized_title`); index (`source`,`report_date`). PostgreSQL CHECK source APIP/BPK/BPKP, lifecycle open/closed. |
+| `audit_reports` | `id`; `public_id` UUID UQ NOT NULL; `source` varchar(10); `audited_unit_id` FK organizational_units restrict (nullable hanya untuk kompatibilitas tingkat schema; migrasi memeriksa dan mengisi dari temuan); `report_date`; `title` varchar(512); `normalized_title` varchar(512); `report_number` N; `issuer` N; `audit_year` N; `report_link` text N; `assignment_link` text N; `lifecycle_status` varchar(10), default `open`; `lock_version` unsigned big integer default 0; `archived_at` N; `created_by` FK users N null-on-delete; timestamps TZ. UQ (`source`,`report_date`,`normalized_title`); index (`source`,`report_date`) dan `audited_unit_id`. PostgreSQL CHECK source APIP/BPK/BPKP, lifecycle open/closed. |
 | `findings` | `id`; `public_id` UUID UQ NOT NULL; `audit_report_id` FK audit_reports restrict; `audited_unit_id`, `handling_unit_id` FK organizational_units restrict; `title` varchar(512); `description` text N; `original_amount`, `initial_btl_amount`, `effective_baseline_amount` decimal(24,2) N; `content_version` unsigned integer default 1; `lock_version` unsigned big integer default 0; `business_status` varchar(10) default BTL; `workflow_stage` varchar(40) default `awaiting_evidence`; `current_submission_id` FK evidence_submissions N; `current_review_id` FK review_batches N; `current_finalization_id` FK finalization_batches N; `archived_at` N; timestamps TZ. Indexes `handling_unit_id`, `audited_unit_id`. Workflow column ditambahkan/dihapus lalu ditambahkan lagi oleh migration historis; skema akhir memiliki `workflow_stage`. |
 | `recommendations` | `id`; `finding_id` FK findings restrict; `sequence` unsigned integer; `content` text; `kind` varchar(20); `original_baseline_amount`, `effective_baseline_amount` decimal(24,2) N; `content_version` unsigned integer default 1; `archived_at` N; timestamps TZ; `current_submission_id`, `current_review_id`, `current_finalization_id` unsigned big integer N dengan index (migrasi 2026-11-21; pointer bukan FK); `business_status` varchar(10) default BTL; `workflow_stage` varchar(40) default `awaiting_evidence`. PostgreSQL CHECK validasi nominal dasar. Unique saran aktif per finding **tidak ada** pada schema akhir; indeks lama dihapus 2026-11-21. |
 | `finding_versions` | `id`; `finding_id` FK findings restrict; `version` unsigned integer; `snapshot` JSONB; `reason`; `recorded_by` FK users N null-on-delete; `created_at`; UQ (`finding_id`,`version`). |
@@ -83,7 +89,7 @@ Daftar atribut mencakup seluruh kolom domain pada migration akhir. `id` adalah P
 | `submission_items` | `id`; `submission_id` FK evidence_submissions restrict; `recommendation_id` FK recommendations restrict; `recommendation_version` unsigned integer; `claimed_amount` decimal(24,2) N; `followup_description` text; UQ (`submission_id`,`recommendation_id`). PostgreSQL CHECK nominal null/nonnegative. |
 | `submission_attachments` | `id`; `public_id` UUID UQ NOT NULL; `submission_id` FK evidence_submissions restrict; `kind` varchar(10); `file_asset_id` FK file_assets N restrict; `external_url` text N; `description` text; `created_by` FK users N null-on-delete; `created_at`. PostgreSQL CHECK: kind file dengan file ID saja atau link dengan URL saja. |
 | `attachment_item_links` | `attachment_id` FK submission_attachments; `submission_item_id` FK submission_items; PK pasangan, kedua FK restrict. |
-| `review_batches` | `id`; `finding_id` FK findings restrict; `submission_id` FK evidence_submissions restrict; `finding_content_version`, `revision_no` unsigned integer; `status` varchar(20) default `submitted`; `reviewed_by` FK users N null-on-delete; `reviewed_at`; `supersedes_id` FK self N restrict; timestamps TZ; UQ (`finding_id`,`revision_no`). |
+| `review_batches` | `id`; `finding_id` FK findings restrict; `submission_id` FK evidence_submissions restrict; `finding_content_version`, `revision_no` unsigned integer; `status` varchar(20) default `submitted`; `reviewed_by` FK users N null-on-delete; `reviewed_at`; `supersedes_id` FK self N restrict; `authority_snapshot` JSON N (migration `2026_12_02_000004`); timestamps TZ; UQ (`finding_id`,`revision_no`). |
 | `review_items` | `id`; `review_batch_id` FK review_batches restrict; `recommendation_id` FK recommendations restrict; `recommendation_version` unsigned integer; `recommended_status` varchar(10); `reviewed_amount` decimal(24,2) N; `review_description` text; `improvement_guidance` text N; UQ (`review_batch_id`,`recommendation_id`). PostgreSQL CHECK status SS/BSS dan nominal null/nonnegative. |
 | `finalization_batches` | `id`; `finding_id` FK findings restrict; `review_batch_id` FK review_batches restrict; `finding_content_version`, `revision_no` unsigned integer; `finalized_by` FK users N null-on-delete; `finalized_at`; `assignment_snapshot` JSONB; `request_id` UUID; timestamps TZ; UQ (`finding_id`,`revision_no`). |
 | `finalization_items` | `id`; `finalization_batch_id` FK finalization_batches restrict; `review_item_id` FK review_items restrict; `recommendation_id` FK recommendations restrict; `recommendation_version` unsigned integer; `final_status` varchar(10); `recognized_amount` decimal(24,2) N; `amount_source` varchar(30); `verification_description` text; `sla_pic_days` unsigned integer N; `sla_thresholds` JSON N; UQ (`finalization_batch_id`,`recommendation_id`). PostgreSQL CHECK final_status SS/BSS dan recognized null/nonnegative. SLA ditambahkan migration 2026-11-15. |
@@ -124,19 +130,19 @@ Tabel `passkeys` tetap tersedia: `id`; `user_id` FK users cascade; `name`; `cred
 ## 4. Constraint dan integritas yang benar-benar didefinisikan
 
 1. FK dan delete action seperti dinyatakan per tabel di atas; banyak relasi bisnis memakai `restrictOnDelete`, actor memakai `nullOnDelete`, pasangan role permission memakai cascade hanya untuk role.
-2. Unique kunci bisnis laporan, code permission/role/unit, public IDs, username/email, employee_number bila ada, storage key, nomor revisi, pasangan item/batch, dan identitas source import.
+2. Unique kunci bisnis laporan, code permission/role/unit, public IDs, username/email, unit tim global, storage key, nomor revisi, pasangan item/batch, dan identitas source import.
 3. PostgreSQL conditional CHECK: scope/unit assignment; source/lifecycle laporan; jenis/nilai rekomendasi; jenis lampiran; status review/final; nonnegative claim/review/recognized amounts. Migration utama tidak membuat CHECK rentang cross-table recognized amount <= baseline, keseluruhan total alokasi, seluruh child milik finding yang sama, atau workflow pointer yang stale.
 4. Assignment aktif satu per user dijamin unique partial index PostgreSQL. Index unik active recommendation/finding yang pernah dibuat dihapus oleh migration 2026-11-21.
 5. Foreign-key pointer `findings.current_*` nyata; pointer recommendations yang ditambahkan pada migration akhir adalah unsigned big integer nullable ber-index tanpa FK. Jangan menyamakan skema proposal lama dengan migration.
 
 ## 5. Tabel historis yang di-drop dan kolom yang berubah
 
-- `employee_trainings`: dihapus 2026-11-07; definisi sempat dibuat ulang pada `down()`, tetapi urutan `up()` akhir tidak memiliki tabel.
+- `employees` dan `employee_trainings`: tabel pegawai dihapus melalui migration `2026_12_02_000002`; `employee_trainings` sebelumnya dihapus 2026-11-07.
 - `news_articles`, `documents`, `correspondence_items`, `correspondence_dispositions`: dihapus 2026-11-06.
 - `finding_returns` tetap aktif pada urutan migration `up()` akhir; `down()` workflow hanya menghapusnya bila migration tersebut di-rollback.
 
-Migration berikut juga membuang kolom yang pernah dirancang: `employees.grade`; `finalization_batches.decision_source`, `external_result_date`, `external_result_reference`; kolom SLA awal pernah dicoba lalu drop, kemudian snapshot SLA baru `sla_pic_days`/`sla_thresholds` ditambahkan ke `finalization_items`. Kolom-kolom yang telah di-drop tidak dianggap aktif. Penghapusan historis tidak menyatakan ada/tidaknya data backup.
+Migration berikut juga membuang kolom yang pernah dirancang: `users.employee_id`, `employees.grade`; `finalization_batches.decision_source`, `external_result_date`, `external_result_reference`; kolom SLA awal pernah dicoba lalu drop, kemudian snapshot SLA baru `sla_pic_days`/`sla_thresholds` ditambahkan ke `finalization_items`. Kolom-kolom yang telah di-drop tidak dianggap aktif. Penghapusan historis tidak menyatakan ada/tidaknya data backup.
 
 ## 6. Validasi dan batas
 
-Kamus ini diturunkan dari migration, bukan introspeksi DB aktual. Rekonstruksi tabel/atribut dilakukan dengan memeriksa migration pencipta, perubahan, drop/rename, serta migration late-state; diagram hanya menampilkan relasi domain utama supaya keterbacaan terjaga. Source tidak selalu menjamin semua aturan lintas tabel pada DB constraint. Eksekusi migration, pemeriksaan drift produksi, dan pengujian integritas PostgreSQL belum dijalankan sebagai bagian dokumentasi ini. Definisi bisnis dari nama field/status serta owner: **TBD — konfirmasi dengan tim**.
+Kamus ini diturunkan dari migration dan diuji terhadap migration upgrade serta tes PostgreSQL khusus. Database dev telah menerima migration snapshot review `2026_12_02_000004`; ini bukan pemeriksaan drift produksi. Source tidak selalu menjamin semua aturan lintas tabel pada DB constraint. Definisi bisnis dari nama field/status serta owner: **TBD — konfirmasi dengan tim**.

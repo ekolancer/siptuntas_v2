@@ -1,13 +1,6 @@
 {
     "permissions": {
-        "employees": [
-            "view",
-            "create",
-            "import",
-            "update",
-            "archive",
-            "delete"
-        ],
+        "verifier_teams": ["view", "manage", "delete"],
         "users": [
             "view",
             "manage",
@@ -112,11 +105,9 @@
                 "access_assignments.manage",
                 "organizational_units.view",
                 "organizational_units.manage",
-                "employees.view",
-                "employees.create",
-                "employees.import",
-                "employees.update",
-                "employees.archive",
+                "verifier_teams.view",
+                "verifier_teams.manage",
+                "verifier_teams.delete",
                 "security_policy.manage",
                 "settings.site.manage",
                 "settings.theme.manage",

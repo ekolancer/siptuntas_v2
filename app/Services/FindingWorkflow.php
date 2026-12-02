@@ -63,6 +63,7 @@ class FindingWorkflow
             }
             $report = AuditReport::create($identity + [
                 'title' => $data['title'], 'report_number' => $data['report_number'] ?? null, 'issuer' => $data['issuer'] ?? null,
+                'audited_unit_id' => $data['findings'][0]['audited_unit_id'],
                 'audit_year' => $data['audit_year'] ?? null, 'report_link' => $data['report_link'] ?? null,
                 'assignment_link' => $data['assignment_link'] ?? null, 'created_by' => $user->id,
             ]);
@@ -111,6 +112,9 @@ class FindingWorkflow
     private function insertFinding(User $user, AuditReport $report, array $data): Finding
     {
         $this->validateUnits($data);
+        if ((int) $report->audited_unit_id !== (int) $data['audited_unit_id']) {
+            $this->problem('Seluruh temuan dalam laporan harus menggunakan unit kerja laporan yang sama.', 'audited_unit_id');
+        }
         $amount = $this->baseline($data);
         $finding = Finding::create([
             'audit_report_id' => $report->id, 'audited_unit_id' => $data['audited_unit_id'], 'handling_unit_id' => $data['handling_unit_id'],
@@ -302,6 +306,9 @@ class FindingWorkflow
                 $this->problem('Pilih saran terdampak koreksi substansi temuan.', 'affected_recommendation_ids');
             }
             $this->validateUnits($data);
+            if ((int) $data['audited_unit_id'] !== (int) $f->report()->value('audited_unit_id')) {
+                $this->problem('Unit kerja temuan harus sama dengan unit pada laporan.', 'audited_unit_id');
+            }
             $amount = $this->baseline($data);
             if ((int) $data['handling_unit_id'] !== (int) $f->handling_unit_id) {
                 $this->problem('Gunakan tindakan pengalihan inspektorat untuk mengganti penanggung jawab.', 'handling_unit_id');
@@ -468,8 +475,9 @@ class FindingWorkflow
                 $this->currentSubmission($f, $data, $rec);
             }
             $submission = $this->currentSubmission($f, $data, $recommendations->first());
+            $authoritySnapshot = $this->access->reviewAuthoritySnapshot($user, $f);
             $revision = (int) DB::table('review_batches')->where('finding_id', $f->id)->max('revision_no') + 1;
-            $id = DB::table('review_batches')->insertGetId(['finding_id' => $f->id, 'submission_id' => $submission->id, 'finding_content_version' => $f->content_version, 'revision_no' => $revision, 'status' => 'submitted', 'reviewed_by' => $user->id, 'reviewed_at' => now(), 'supersedes_id' => $f->current_review_id, 'created_at' => now(), 'updated_at' => now()]);
+            $id = DB::table('review_batches')->insertGetId(['finding_id' => $f->id, 'submission_id' => $submission->id, 'finding_content_version' => $f->content_version, 'revision_no' => $revision, 'status' => 'submitted', 'reviewed_by' => $user->id, 'reviewed_at' => now(), 'authority_snapshot' => json_encode($authoritySnapshot, JSON_THROW_ON_ERROR), 'supersedes_id' => $f->current_review_id, 'created_at' => now(), 'updated_at' => now()]);
             foreach ($data['items'] as $i => $item) {
                 $rec = $recommendations[$item['recommendation_id']];
                 $amount = $rec->kind === 'financial' ? self::amount($item['reviewed_amount'] ?? null, "items.$i.reviewed_amount") : null;

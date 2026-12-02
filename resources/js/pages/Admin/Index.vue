@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import FileUpload from '@/components/shared/FileUpload.vue';
-import EmployeeImport from '@/components/administration/EmployeeImport.vue';
 import FormInput from '@/components/shared/WorkspaceInput.vue';
 import FormSelect from '@/components/shared/WorkspaceSelect.vue';
 import FormTextarea from '@/components/shared/FormTextarea.vue';
@@ -48,16 +47,13 @@ const props = defineProps<{
         to?: number | null;
     };
     options?: {
-        roles?: { id: number; name: string }[];
+        roles?: { id: number; code: string; name: string }[];
         permissions?: { id: number; code: string; module?: string; description?: string }[];
         units?: { id: number; name: string; organization_level: string }[];
         organizationParents?: { id: number; name: string }[];
-        employees?: { id: number; name: string }[];
-    positions?: string[];
     };
     permissions: {
         create?: boolean;
-        importEmployees?: boolean;
         update?: boolean;
         archive?: boolean;
         delete?: boolean;
@@ -72,22 +68,19 @@ const props = defineProps<{
     downloadCSV?: string;
 }>();
 const resourceNames: Record<string, string> = {
-    organizations: 'unit organisasi', employees: 'pegawai', users: 'akun pengguna', roles: 'role',
+    organizations: 'unit organisasi', users: 'akun pengguna', roles: 'role',
 };
 const resourceName = computed(() => resourceNames[props.resource] ?? 'data');
 const search = ref(props.filters?.search ?? '');
 const isOrganizationDirectory = computed(
     () => props.resource === 'organizations',
 );
-const isEmployeeDirectory = computed(() => props.resource === 'employees');
 const isUserDirectory = computed(() => props.resource === 'users');
 const isRoleDirectory = computed(() => props.resource === 'roles');
 const isAuditActivityDirectory = computed(() => props.resource === 'audit_logs');
 const accountRoleFilter = ref(props.filters?.role_id ?? '');
 const accountScopeFilter = ref(props.filters?.scope_unit_id ?? '');
 const statusFilter = ref(props.filters?.status ?? '');
-const employeeUnitFilter = ref(props.filters?.unit_id ?? '');
-const employeePositionFilter = ref(props.filters?.position ?? '');
 const organizationParentFilter = ref(props.filters?.parent_id ?? '');
 const organizationLevelFilter = ref(props.filters?.organization_level ?? '');
 const permissionModuleFilter = ref(props.filters?.permission_module ?? '');
@@ -135,8 +128,6 @@ function resetDirectoryFilters() {
     search.value = '';
     accountRoleFilter.value = '';
     accountScopeFilter.value = '';
-    employeeUnitFilter.value = '';
-    employeePositionFilter.value = '';
     organizationParentFilter.value = '';
     organizationLevelFilter.value = '';
     statusFilter.value = '';
@@ -156,8 +147,6 @@ watch(
         accountRoleFilter.value = filters?.role_id ?? '';
         accountScopeFilter.value = filters?.scope_unit_id ?? '';
         statusFilter.value = filters?.status ?? '';
-        employeeUnitFilter.value = filters?.unit_id ?? '';
-        employeePositionFilter.value = filters?.position ?? '';
         organizationParentFilter.value = filters?.parent_id ?? '';
         organizationLevelFilter.value = filters?.organization_level ?? '';
         permissionModuleFilter.value = filters?.permission_module ?? '';
@@ -168,8 +157,6 @@ watchPostEffect(() => {
     accountRoleFilter.value;
     accountScopeFilter.value;
     statusFilter.value;
-    employeeUnitFilter.value;
-    employeePositionFilter.value;
     organizationParentFilter.value;
     organizationLevelFilter.value;
     permissionModuleFilter.value;
@@ -178,7 +165,6 @@ watchPostEffect(() => {
 });
 const directoryLabels: Record<string, string> = {
     organizations: 'unit',
-    employees: 'pegawai',
     roles: 'role',
     audit_logs: 'aktivitas',
     system_logs: 'entri log',
@@ -186,7 +172,7 @@ const directoryLabels: Record<string, string> = {
 const usesDirectoryTable = computed(() => Boolean(directoryLabels[props.resource]));
 const permissionCategories: Record<string, string> = {
     reports: 'Laporan audit', findings: 'Temuan dan tindak lanjut', evidence: 'Bukti dan pemeriksaan', reviews: 'Bukti dan pemeriksaan', finalizations: 'Bukti dan pemeriksaan',
-    employees: 'Pegawai dan organisasi', organizational_units: 'Pegawai dan organisasi', users: 'Akun dan kewenangan', roles: 'Akun dan kewenangan', access_assignments: 'Akun dan kewenangan', impersonation: 'Akun dan kewenangan',
+    organizational_units: 'Organisasi', users: 'Akun dan kewenangan', roles: 'Akun dan kewenangan', access_assignments: 'Akun dan kewenangan', impersonation: 'Akun dan kewenangan',
     dashboards: 'Ringkasan dan pengawasan', audit_logs: 'Ringkasan dan pengawasan', system_logs: 'Ringkasan dan pengawasan', monitoring: 'Ringkasan dan pengawasan',
     settings: 'Pengaturan aplikasi', security_policy: 'Pengaturan aplikasi', log_retention: 'Pengaturan aplikasi',
 };
@@ -214,7 +200,7 @@ const permissionGroups = computed(() => {
     }));
 });
 const permissionModuleLabels: Record<string, string> = {
-    access_assignments: 'Penugasan akses', audit_logs: 'Audit aktivitas', dashboards: 'Dashboard', employees: 'Pegawai', evidence: 'Bukti tindak lanjut', finalizations: 'Finalisasi', findings: 'Temuan', log_retention: 'Retensi log', monitoring: 'Monitoring', organizational_units: 'Organisasi', reports: 'Laporan', reviews: 'Penilaian', roles: 'Role', security_policy: 'Kebijakan keamanan', settings: 'Pengaturan', system_logs: 'Log operasional', users: 'Akun pengguna',
+    access_assignments: 'Penugasan akses', audit_logs: 'Audit aktivitas', dashboards: 'Dashboard', evidence: 'Bukti tindak lanjut', finalizations: 'Finalisasi', findings: 'Temuan', log_retention: 'Retensi log', monitoring: 'Monitoring', organizational_units: 'Organisasi', reports: 'Laporan', reviews: 'Penilaian', roles: 'Role', security_policy: 'Kebijakan keamanan', settings: 'Pengaturan', system_logs: 'Log operasional', users: 'Akun pengguna',
 };
 function permissionLabel(permission: Permission) {
     const parts = permission.code.split('.');
@@ -251,18 +237,11 @@ const directoryFilters = computed(() =>
                 status: statusFilter.value,
                 permission_module: permissionModuleFilter.value,
             }
-          : isOrganizationDirectory.value || isEmployeeDirectory.value
+          : isOrganizationDirectory.value
             ? {
                   status: statusFilter.value,
-                  ...(isOrganizationDirectory.value
-                      ? {
-                            parent_id: organizationParentFilter.value,
-                            organization_level: organizationLevelFilter.value,
-                        }
-                      : {
-                            unit_id: employeeUnitFilter.value,
-                            position: employeePositionFilter.value,
-                        }),
+                  parent_id: organizationParentFilter.value,
+                  organization_level: organizationLevelFilter.value,
               }
           : {},
 );
@@ -290,11 +269,6 @@ const organizationEmptyText = computed(() => {
     }
     return 'Belum ada unit organisasi yang tercatat.';
 });
-const employeeEmptyText = computed(() =>
-    search.value.trim()
-        ? 'Pegawai tidak ditemukan. Coba nama, NIP, jabatan, atau unit lain.'
-        : 'Belum ada pegawai yang tercatat.',
-);
 const exportUrl = computed(() => {
     const query = new URLSearchParams(
         Object.fromEntries(
@@ -357,12 +331,16 @@ const assignmentUnits = computed(() =>
     (props.options?.units ?? []).filter((unit) => {
         if (action.scope_type === 'audited_eselon1') return unit.organization_level === 'eselon1';
         if (action.scope_type === 'audited_eselon2') return unit.organization_level === 'eselon2';
-        if (action.scope_type === 'handling_inspectorate') {
-            return unit.organization_level === 'eselon2' && /inspektorat/i.test(unit.name);
-        }
         return false;
     }),
 );
+const selectedAccessRole = computed(() => (props.options?.roles ?? []).find((role) => String(role.id) === String(action.role_id)));
+const isVerifierAccess = computed(() => selectedAccessRole.value?.code === 'auditor' || selectedAccessRole.value?.name?.toLowerCase() === 'verifikator');
+watch(isVerifierAccess, (isVerifier) => {
+    if (activeAction.value !== 'access') return;
+    action.scope_type = isVerifier ? 'verifier_team' : action.scope_type === 'verifier_team' ? 'global' : action.scope_type;
+    action.scope_unit_id = '';
+});
 const labels: Record<string, string> = {
     name: 'Nama',
     title: 'Judul',
@@ -381,12 +359,8 @@ const labels: Record<string, string> = {
     organization_level: 'Tingkat organisasi',
     classification: 'Klasifikasi',
     is_active: 'Status',
-    position: 'Jabatan',
-    employee_number: 'NIP',
     organizational_unit_id: 'Unit kerja',
     organizational_unit_name: 'Unit kerja',
-    employee_id: 'Pegawai',
-    employee_name: 'Pegawai',
     organizer: 'Penyelenggara',
     training_year: 'Tahun',
     completed_at: 'Tanggal selesai',
@@ -564,17 +538,6 @@ function assignDetailedAccount() {
     detailDialog.value?.close();
     openAction('access', details.value);
 }
-function openEmployeeDetails(row: Row) {
-    const detail: Row = {
-        ...row,
-        organizational_unit_id:
-            row.organizational_unit_name ??
-            display(row, 'organizational_unit_id'),
-    };
-    delete detail.organizational_unit_name;
-    details.value = detail;
-    detailDialog.value?.showModal();
-}
 function openEditor(row?: Row) {
     editing.value = row?.id ?? null;
     form.defaults({
@@ -710,6 +673,7 @@ function assignmentUnitName(row: Row) {
     const assignment = row.assignment as Record<string, unknown> | null;
     if (!assignment) return 'Akses belum ditetapkan';
     if (assignment.scope_type === 'global') return 'Seluruh unit';
+    if (assignment.scope_type === 'verifier_team') return assignment.has_active_scope ? 'Cakupan tim aktif' : 'Belum memiliki cakupan tim aktif';
     return typeof assignment.scope_unit_name === 'string'
         ? assignment.scope_unit_name
         : 'Unit penugasan belum tersedia';
@@ -723,8 +687,10 @@ function scopeName(row: Row) {
         audited_eselon1: 'Unit diperiksa · Eselon I',
         audited_eselon2: 'Unit diperiksa · Eselon II',
         handling_inspectorate: 'Inspektorat penanggung jawab',
+        verifier_team: 'Tim Verifikator',
     };
     if (scope === 'global') return labels.global;
+    if (scope === 'verifier_team') return labels.verifier_team;
     const unit = props.options?.units?.find(
         (option) => String(option.id) === String(assignment.scope_unit_id),
     );
@@ -734,6 +700,14 @@ function scopeName(row: Row) {
             : undefined;
     const unitName = assignmentUnit ?? unit?.name;
     return `${labels[scope] ?? 'Cakupan terbatas'}${unitName ? ` · ${unitName}` : ''}`;
+}
+function assignmentScopeHint(row: Row) {
+    const assignment = row.assignment as Record<string, unknown> | null;
+    if (!assignment) return 'Tetapkan role dan cakupan agar akun memperoleh akses sesuai kewenangannya.';
+    if (assignment.scope_type === 'verifier_team' && !assignment.has_active_scope) {
+        return 'Role sudah ditetapkan, tetapi akun belum menjadi anggota tim aktif dengan unit penugasan aktif.';
+    }
+    return 'Batas data yang dapat diakses berdasarkan penugasan akun.';
 }
 function initials(value: unknown) {
     return String(value ?? '?')
@@ -792,22 +766,13 @@ function recordActions(row: Row) {
 }
 function recordLinks(row: Row) {
     const links: { label: string; href: string }[] = [];
-    const assetId =
-        row.photo_public_id ?? row.file_asset_id ?? row.photo_asset_id;
-    if (assetId) {
-        links.push({
-            label: isEmployeeDirectory.value ? 'Buka foto' : 'Buka lampiran',
-            href: `/berkas/${String(assetId)}`,
-        });
-    }
     if (row.download_url)
         links.push({ label: 'Unduh berkas', href: String(row.download_url) });
     return links;
 }
 function handleRecordAction(key: string, row: Row) {
     if (key === 'detail') {
-        if (isEmployeeDirectory.value) openEmployeeDetails(row);
-        else openDetails(row);
+        openDetails(row);
     } else if (key === 'impersonate') openImpersonation(row);
     else if (key === 'edit') openEditor(row);
     else openAction(key, row);
@@ -821,9 +786,7 @@ function handleRecordAction(key: string, row: Row) {
         :description="
             isOrganizationDirectory
                 ? 'Telusuri susunan unit, tingkat organisasi, dan klasifikasi yang tercatat.'
-                : isEmployeeDirectory
-                  ? 'Kelola identitas, penempatan, dan status pegawai dalam satu direktori.'
-                  : isUserDirectory
+                : isUserDirectory
                     ? 'Kelola identitas masuk, status akun, dan cakupan akses pengguna.'
                     : isRoleDirectory
                       ? 'Atur role dan permission yang menentukan tindakan di dalam aplikasi.'
@@ -831,7 +794,7 @@ function handleRecordAction(key: string, row: Row) {
         "
         :errors="form.errors"
         ><template #actions
-            ><EmployeeImport v-if="permissions.importEmployees" /><ActionButton
+            ><ActionButton
                 variant="primary"
                 v-if="permissions.create"
                 @click="openEditor()"
@@ -840,9 +803,7 @@ function handleRecordAction(key: string, row: Row) {
                 {{
                     isOrganizationDirectory
                         ? 'Tambah unit'
-                        : isEmployeeDirectory
-                          ? 'Tambah pegawai'
-                          : isUserDirectory
+                        : isUserDirectory
                             ? 'Buat akun'
                             : isRoleDirectory
                               ? 'Buat role'
@@ -858,7 +819,6 @@ function handleRecordAction(key: string, row: Row) {
         <section
             class="sip-tuntas-section"
             :class="{
-                'employee-directory': isEmployeeDirectory,
                 'organization-directory': isOrganizationDirectory,
                 'system-log-directory': resource === 'system_logs',
                 'standard-directory': usesDirectoryTable,
@@ -882,9 +842,7 @@ function handleRecordAction(key: string, row: Row) {
                     :label="
                         isOrganizationDirectory
                             ? 'Cari unit organisasi'
-                            : isEmployeeDirectory
-                              ? 'Cari pegawai'
-                              : isUserDirectory
+                            : isUserDirectory
                                 ? 'Cari akun pengguna'
                                 : isRoleDirectory
                                   ? 'Cari role'
@@ -899,33 +857,6 @@ function handleRecordAction(key: string, row: Row) {
                     />
                 </FormField>
                 <FormField
-                    v-if="isEmployeeDirectory"
-                    id="employee-unit-filter"
-                    label="Unit kerja"
-                    class="access-filter-select"
-                    v-slot="{ controlAttrs }"
-                >
-                    <FormSelect v-bind="controlAttrs" v-model="employeeUnitFilter">
-                        <option value="">Semua unit</option>
-                        <option v-for="unit in options?.units ?? []" :key="unit.id" :value="unit.id">
-                            {{ unit.name }}
-                        </option>
-                    </FormSelect>
-                </FormField>
-                <FormField
-                    v-if="isEmployeeDirectory"
-                    id="employee-position-filter"
-                    label="Jabatan"
-                    class="access-filter-select"
-                    v-slot="{ controlAttrs }"
-                >
-                    <FormSelect v-bind="controlAttrs" v-model="employeePositionFilter">
-                        <option value="">Semua jabatan</option>
-                        <option v-for="position in options?.positions ?? []" :key="position" :value="position">
-                            {{ position }}
-                        </option>
-                    </FormSelect>
-                </FormField>
                 <FormField
                     v-if="isOrganizationDirectory"
                     id="organization-parent-filter"
@@ -954,7 +885,7 @@ function handleRecordAction(key: string, row: Row) {
                     </FormSelect>
                 </FormField>
                 <FormField
-                    v-if="isOrganizationDirectory || isEmployeeDirectory"
+                    v-if="isOrganizationDirectory"
                     id="directory-status-filter"
                     label="Status"
                     class="access-filter-select"
@@ -994,7 +925,7 @@ function handleRecordAction(key: string, row: Row) {
                 <details v-if="resource === 'audit_logs'" class="audit-advanced-filters" :open="['action', 'module', 'actor', 'request_id'].some(key => Boolean(auditFilters[key]))">
                     <summary>Filter lanjutan · aktivitas, modul, pelaku, dan ID permintaan</summary>
                     <div><FormField v-for="key in ['action', 'module', 'actor', 'request_id']" :key="key" :id="'audit-filter-' + key" :label="auditLabels[key] ?? key" v-slot="{ controlAttrs }">
-                        <FormSelect v-if="key === 'module'" v-bind="controlAttrs" v-model="auditFilters[key]"><option value="">Semua modul</option><option v-for="key in ['users', 'roles', 'access_assignments', 'organizations', 'employees', 'trainings', 'reports', 'findings', 'evidence', 'audit_logs', 'system_logs', 'settings', 'auth', 'http', 'smtp', 'retention']" :key="key" :value="key">{{ auditModules[key] ?? key }}</option></FormSelect>
+                        <FormSelect v-if="key === 'module'" v-bind="controlAttrs" v-model="auditFilters[key]"><option value="">Semua modul</option><option v-for="key in ['users', 'roles', 'access_assignments', 'organizations', 'verifier_teams', 'reports', 'findings', 'evidence', 'audit_logs', 'system_logs', 'settings', 'auth', 'http', 'smtp', 'retention']" :key="key" :value="key">{{ auditModules[key] ?? key }}</option></FormSelect>
                         <FormInput v-else v-bind="controlAttrs" v-model="auditFilters[key]" :placeholder="key === 'action' ? 'Contoh: users.updated' : undefined" />
                     </FormField></div>
                 </details>
@@ -1068,11 +999,11 @@ function handleRecordAction(key: string, row: Row) {
                             ></FormSelect
                         ></FormField></template
                 ><ActionButton
-                    v-if="isEmployeeDirectory || isOrganizationDirectory || isUserDirectory || isRoleDirectory || isAuditActivityDirectory || resource === 'system_logs'"
+                    v-if="isOrganizationDirectory || isUserDirectory || isRoleDirectory || isAuditActivityDirectory || resource === 'system_logs'"
                     variant="secondary"
                     type="button"
-                    class="employee-filter-reset"
-                    :aria-label="isAuditActivityDirectory ? 'Reset filter audit aktivitas' : resource === 'system_logs' ? 'Reset filter log operasional' : isOrganizationDirectory ? 'Reset filter unit kerja' : isEmployeeDirectory ? 'Reset filter pegawai' : isUserDirectory ? 'Reset filter akun pengguna' : 'Reset filter role'"
+                    class="admin-filter-reset"
+                    :aria-label="isAuditActivityDirectory ? 'Reset filter audit aktivitas' : resource === 'system_logs' ? 'Reset filter log operasional' : isOrganizationDirectory ? 'Reset filter unit kerja' : isUserDirectory ? 'Reset filter akun pengguna' : 'Reset filter role'"
                     title="Reset filter"
                     @click="isAuditActivityDirectory || resource === 'system_logs' ? resetAuditFilters() : resetDirectoryFilters()"
                     ><RotateCcw :size="17" aria-hidden="true" /></ActionButton
@@ -1104,17 +1035,13 @@ function handleRecordAction(key: string, row: Row) {
                           ? 5
                           : isRoleDirectory
                             ? 5
-                        : isEmployeeDirectory
-                          ? 6
-                          : displayColumns.length + 1
+                        : displayColumns.length + 1
                 "
                 :empty="records.data.length === 0"
                 :empty-text="
                     isOrganizationDirectory
                         ? organizationEmptyText
-                        : isEmployeeDirectory
-                          ? employeeEmptyText
-                          : isUserDirectory
+                        : isUserDirectory
                             ? userEmptyText
                             : isRoleDirectory
                               ? roleEmptyText
@@ -1126,13 +1053,6 @@ function handleRecordAction(key: string, row: Row) {
                         <th scope="col">Unit induk</th>
                         <th scope="col">Tingkat</th>
                         <th scope="col">Klasifikasi</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Aksi</th>
-                    </template>
-                    <template v-else-if="isEmployeeDirectory">
-                        <th scope="col">NIP</th>
-                        <th scope="col">Nama / jabatan</th>
-                        <th scope="col">Unit kerja</th>
                         <th scope="col">Status</th>
                         <th scope="col">Aksi</th>
                     </template>
@@ -1212,45 +1132,6 @@ function handleRecordAction(key: string, row: Row) {
                                     <Check v-if="organizationIsActive(row)" :size="15" aria-hidden="true" />
                                     <CircleX v-else :size="15" aria-hidden="true" />
                                 </span>
-                            </span>
-                        </td>
-                    </template>
-                    <template v-else-if="isEmployeeDirectory">
-                        <td>
-                            <span class="employee-number-cell">{{ display(row, 'employee_number') }}</span>
-                        </td>
-                        <td>
-                            <div class="employee-name-cell">
-                                <strong>{{ display(row, 'name') }}</strong>
-                                <span>{{ display(row, 'position') }}</span>
-                            </div>
-                        </td>
-                        <td>
-                            {{
-                                row.organizational_unit_name ??
-                                'Unit belum ditetapkan'
-                            }}
-                        </td>
-                        <td>
-                            <span
-                                class="directory-status-indicator"
-                                :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
-                                role="img"
-                                :aria-label="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
-                                :title="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
-                            >
-                            <span
-                                class="admin-record-status"
-                                :class="
-                                    organizationIsActive(row)
-                                        ? 'is-active'
-                                        : 'is-inactive'
-                                "
-                                aria-hidden="true"
-                            >
-                                <Check v-if="organizationIsActive(row)" :size="15" aria-hidden="true" />
-                                <CircleX v-else :size="15" aria-hidden="true" />
-                            </span>
                             </span>
                         </td>
                     </template>
@@ -1345,7 +1226,7 @@ function handleRecordAction(key: string, row: Row) {
                         <AdminRowActions
                             :actions="recordActions(row)"
                             :links="recordLinks(row)"
-                            :compact="isEmployeeDirectory || isOrganizationDirectory || isUserDirectory || isRoleDirectory || resource === 'system_logs'"
+                            :compact="isOrganizationDirectory || isUserDirectory || isRoleDirectory || resource === 'system_logs'"
                             @select="handleRecordAction($event, row)"
                         />
                     </td>
@@ -1377,7 +1258,7 @@ function handleRecordAction(key: string, row: Row) {
                 <div class="admin-dialog-section-heading">
                     <h3>{{ isUserDirectory ? 'Identitas dan akun' : 'Informasi ' + resourceName }}</h3>
                     <p>
-                        {{ isUserDirectory ? 'Hubungkan pegawai dengan identitas masuk dan status akunnya.' : 'Lengkapi data berikut sesuai informasi yang tercatat.' }}
+                        {{ isUserDirectory ? 'Kelola identitas masuk dan status akun secara mandiri.' : 'Lengkapi data berikut sesuai informasi yang tercatat.' }}
                     </p>
                 </div>
                 <div class="sip-tuntas-form-grid">
@@ -1570,7 +1451,7 @@ function handleRecordAction(key: string, row: Row) {
                     <legend class="sip-tuntas-label">
                         Pilih hak akses untuk peran ini
                     </legend>
-                    <div class="admin-permission-toolbar"><label for="permission-search">Cari hak akses</label><div class="admin-permission-search"><Search :size="17" aria-hidden="true" /><FormInput id="permission-search" v-model="permissionSearch" type="search" placeholder="Contoh: tambah pegawai, unduh bukti" @keydown.enter.prevent /></div><p aria-live="polite"><strong>{{ action.permissions.length }}</strong> hak akses dipilih dari {{ options?.permissions?.length ?? 0 }} tersedia</p></div>
+                    <div class="admin-permission-toolbar"><label for="permission-search">Cari hak akses</label><div class="admin-permission-search"><Search :size="17" aria-hidden="true" /><FormInput id="permission-search" v-model="permissionSearch" type="search" placeholder="Contoh: kelola tim, unduh bukti" @keydown.enter.prevent /></div><p aria-live="polite"><strong>{{ action.permissions.length }}</strong> hak akses dipilih dari {{ options?.permissions?.length ?? 0 }} tersedia</p></div>
                     <div class="admin-permission-grid">
                     <details
                         v-for="group in filteredPermissionGroups"
@@ -1645,6 +1526,7 @@ function handleRecordAction(key: string, row: Row) {
                             </option>
                         </FormSelect>
                     </FormField>
+                    <p v-if="isVerifierAccess" class="wide text-sm text-muted-foreground">Role Verifikator dapat diberikan sebelum penempatan tim. Akun belum dapat melihat laporan sampai menjadi anggota tim aktif dengan unit penugasan aktif.</p>
                     <FormField
                         id="access-scope"
                         label="Jenis cakupan"
@@ -1655,22 +1537,20 @@ function handleRecordAction(key: string, row: Row) {
                             v-model="action.scope_type"
                             @update:model-value="action.scope_unit_id = ''"
                         >
-                            <option value="global">Global</option>
-                            <option value="audited_eselon1">
+                            <option v-if="!isVerifierAccess" value="global">Global</option>
+                            <option v-if="!isVerifierAccess" value="audited_eselon1">
                                 Unit diperiksa · Eselon I
                             </option>
-                            <option value="audited_eselon2">
+                            <option v-if="!isVerifierAccess" value="audited_eselon2">
                                 Unit diperiksa · Eselon II
                             </option>
-                            <option value="handling_inspectorate">
-                                Inspektorat penanggung jawab
-                            </option>
+                            <option v-if="isVerifierAccess" value="verifier_team">Tim Verifikator</option>
                         </FormSelect>
                     </FormField>
                     <FormField
                         id="access-unit"
                         label="Unit penugasan"
-                        v-if="action.scope_type !== 'global'"
+                        v-if="!['global', 'verifier_team'].includes(action.scope_type)"
                         class="wide"
                         required
                         :error="action.errors.scope_unit_id"
@@ -1872,7 +1752,7 @@ function handleRecordAction(key: string, row: Row) {
                         <section class="account-detail-section">
                             <header><ShieldCheck :size="18" aria-hidden="true" /><h3>Penugasan akses</h3></header>
                             <div class="account-detail-role"><span>Role saat ini</span><strong>{{ roleName(details) }}</strong><p>Menentukan tindakan yang dapat dilakukan oleh akun ini.</p></div>
-                            <div class="account-detail-scope"><Building2 :size="18" aria-hidden="true" /><div><span>Cakupan data</span><strong>{{ scopeName(details) }}</strong><p>{{ details.assignment ? 'Batas data yang dapat diakses berdasarkan penugasan akun.' : 'Tetapkan role dan cakupan agar akun memperoleh akses sesuai kewenangannya.' }}</p></div></div>
+                            <div class="account-detail-scope"><Building2 :size="18" aria-hidden="true" /><div><span>Cakupan data</span><strong>{{ scopeName(details) }}</strong><p>{{ assignmentScopeHint(details) }}</p></div></div>
                         </section>
                     </div>
                 </div>
@@ -2129,31 +2009,6 @@ function handleRecordAction(key: string, row: Row) {
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
 }
-.employee-name-cell {
-    display: flex;
-    min-width: 12rem;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.employee-name-cell strong {
-    color: var(--foreground);
-    font-size: 0.9rem;
-    font-weight: 650;
-}
-
-.employee-name-cell span {
-    color: var(--muted-foreground);
-    font-size: 0.8rem;
-}
-.employee-number-cell {
-    color: var(--foreground);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
 .admin-record-code {
     color: var(--muted-foreground);
     font-size: 0.8125rem;
@@ -2187,13 +2042,6 @@ function handleRecordAction(key: string, row: Row) {
     background: var(--muted);
     color: var(--muted-foreground);
 }
-.employee-directory :deep(.sip-tuntas-table td:nth-child(4)) {
-    text-align: center;
-    vertical-align: middle;
-}
-.employee-directory :deep(.sip-tuntas-table th:nth-child(n + 3)) {
-    text-align: center;
-}
 .directory-status-indicator {
     display: inline-flex;
     width: 2.25rem;
@@ -2214,15 +2062,6 @@ function handleRecordAction(key: string, row: Row) {
     border: 0;
     background: transparent;
     color: inherit;
-}
-.employee-directory :deep(.sip-tuntas-table tbody tr:nth-child(even):not(:has(.sip-tuntas-empty)) td) {
-    background-color: var(--surface-subtle) !important;
-}
-.employee-directory :deep(.sip-tuntas-table tbody tr:nth-child(odd):not(:has(.sip-tuntas-empty)) td) {
-    background-color: var(--card) !important;
-}
-.employee-directory :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
-    background-color: var(--surface-selected) !important;
 }
 .organization-directory :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)) td) {
     background-color: var(--card) !important;
@@ -2634,7 +2473,7 @@ function handleRecordAction(key: string, row: Row) {
     margin-top: 0;
     min-height: 2.75rem;
 }
-:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.employee-filter-reset) {
+:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.admin-filter-reset) {
     width: 2.25rem;
     min-height: 2.25rem;
     height: 2.25rem;
@@ -2642,16 +2481,16 @@ function handleRecordAction(key: string, row: Row) {
     border-radius: 0.6rem;
     box-shadow: none;
 }
-:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.employee-filter-reset svg) {
+:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.admin-filter-reset svg) {
     width: 0.95rem;
     height: 0.95rem;
 }
-:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.employee-filter-reset:hover) {
+:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.admin-filter-reset:hover) {
     border-color: var(--border-accent);
     background: var(--surface-selected);
     color: var(--link);
 }
-:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.employee-filter-reset:focus-visible) {
+:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.admin-filter-reset:focus-visible) {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
 }
@@ -2667,35 +2506,6 @@ function handleRecordAction(key: string, row: Row) {
 }
 .standard-directory .admin-custom-result-range {
     padding-inline: 1.5rem;
-}
-.employee-directory :deep(.sip-tuntas-table) {
-    table-layout: fixed;
-}
-.employee-directory :deep(.sip-tuntas-table th:nth-child(1)),
-.employee-directory :deep(.sip-tuntas-table td:nth-child(1)) {
-    width: 16%;
-}
-.employee-directory :deep(.sip-tuntas-table th:nth-child(2)),
-.employee-directory :deep(.sip-tuntas-table td:nth-child(2)) {
-    width: 38%;
-}
-.employee-directory :deep(.sip-tuntas-table th:nth-child(3)),
-.employee-directory :deep(.sip-tuntas-table td:nth-child(3)) {
-    width: 27%;
-    text-align: center;
-}
-.employee-directory :deep(.sip-tuntas-table th:nth-child(4)),
-.employee-directory :deep(.sip-tuntas-table td:nth-child(4)) {
-    width: 10%;
-    text-align: center;
-}
-.employee-directory :deep(.sip-tuntas-table th:nth-child(5)),
-.employee-directory :deep(.sip-tuntas-table td:nth-child(5)) {
-    width: 9%;
-    text-align: center;
-}
-.employee-directory :deep(.sip-tuntas-table td:nth-child(5)) {
-    vertical-align: middle;
 }
 .system-log-directory :deep(.sip-tuntas-table tbody tr:nth-child(even):not(:has(.sip-tuntas-empty)) td) {
     background-color: var(--surface-subtle) !important;

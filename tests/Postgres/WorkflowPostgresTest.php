@@ -163,7 +163,7 @@ class WorkflowPostgresTest extends TestCase
         $this->assertSame('closed', $report->fresh()->lifecycle_status);
         $this->workflow->changeReport($this->actor, $report->fresh(), ['lock_version' => $report->fresh()->lock_version, 'reason' => 'Bukti finding A perlu ditinjau ulang', 'affected_finding_ids' => [$a->id]], true);
         $this->assertSame('open', $report->fresh()->lifecycle_status);
-        $this->assertNull($a->fresh()->current_finalization_id);
+        $this->assertSame($a->current_finalization_id, $a->fresh()->current_finalization_id, 'Reopen keeps the selected finding’s prior decision as history until a new submission supersedes it.');
         $this->assertTrue($this->workflow->isComplete($b->fresh()));
         $this->assertSame(2, DB::table('report_lifecycle_events')->where('audit_report_id', $report->id)->count());
     }

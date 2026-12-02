@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property string $public_id
  * @property int $lock_version
+ * @property int $audited_unit_id
  */
 class AuditReport extends Model
 {

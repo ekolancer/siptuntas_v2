@@ -87,6 +87,8 @@ Pakai path absolut PHP bila cron memakai PATH berbeda. `routes/console.php` menj
 
 Sebelum upgrade: rencanakan maintenance, backup database, berkas privat, `.env` dan `APP_KEY`; pastikan restore dapat dilakukan; baca diff serta semua migration pending. Migration penghapusan modul lama dapat menghapus tabel/data terkait. **Jangan lanjutkan bila database target salah atau data yang diperlukan belum dipulihkan/diarsipkan.** Source rollback tidak membatalkan perubahan schema atau mengembalikan data.
 
+Perbaikan Tim Verifikator menambahkan migration snapshot kewenangan review `2026_12_02_000004_add_review_authority_snapshots`. Periksa target koneksi dan migration pending dengan `php artisan migrate:status`; jalankan upgrade melalui langkah di bawah. Migration ini menambah kolom nullable dan tidak menghapus data review yang telah ada. Setelah migration, review lama menampilkan keterangan bahwa konteks tim historis tidak tersedia; jangan mengisinya berdasarkan keanggotaan saat ini.
+
 ```bash
 cd /var/www/siptuntas
 php artisan down

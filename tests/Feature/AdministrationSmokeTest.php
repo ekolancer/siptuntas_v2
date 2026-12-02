@@ -9,12 +9,9 @@ use App\Services\GlobalPalette;
 use App\Services\SettingsService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Writer\XLSX\Writer;
 use Tests\TestCase;
 
 class AdministrationSmokeTest extends TestCase
@@ -30,8 +27,7 @@ class AdministrationSmokeTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
         $this->unit = DB::table('organizational_units')->insertGetId(['code' => 'FIXTURE', 'name' => 'Unit fixture', 'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => true]);
-        $employee = DB::table('employees')->insertGetId(['organizational_unit_id' => $this->unit, 'name' => 'Fixture manager', 'is_active' => true]);
-        $this->manager = User::factory()->create(['employee_id' => $employee]);
+        $this->manager = User::factory()->create();
         $role = DB::table('roles')->insertGetId(['code' => 'fixture-all', 'name' => 'Custom manager', 'is_active' => true]);
         foreach (DB::table('permissions')->pluck('id') as $permission) {
             DB::table('role_permissions')->insert(['role_id' => $role, 'permission_id' => $permission]);
@@ -40,67 +36,16 @@ class AdministrationSmokeTest extends TestCase
         $this->actingAs($this->manager)->withSession(['auth.password_confirmed_at' => time()]);
     }
 
-    public function test_employee_import_previews_then_creates_unassigned_employees_idempotently(): void
+    public function test_employee_module_routes_are_removed(): void
     {
-        $file = tempnam(sys_get_temp_dir(), 'employees-');
-        $writer = new Writer;
-        $writer->openToFile($file);
-        foreach ([
-            ['NO', 'NAMA LENGKAP', 'NIP', 'NAMA JABATAN', 'UNIT KERJA'],
-            ['1', 'Pegawai baru', '001234567890123456', 'Analis', 'Diabaikan'],
-            ['2', 'Nomor kosong', '-', '', '', 'Diabaikan'],
-            ['3', 'Duplikat A', '001234567890123457', '', '', ''],
-            ['4', 'Duplikat B', '001234567890123457', '', '', ''],
-        ] as $values) {
-            $writer->addRow(Row::fromValues($values));
-        }
-        $writer->close();
-
-        try {
-            $url = route('admin.employees.import');
-            $upload = fn () => new UploadedFile($file, 'pegawai.xlsx', null, null, true);
-            $preview = $this->post($url, ['file' => $upload()], ['Accept' => 'application/json'])
-                ->assertOk()->assertJsonPath('new', 1)->assertJsonPath('invalid', 1)->assertJsonPath('duplicate', 2);
-            $this->assertDatabaseMissing('employees', ['employee_number' => '001234567890123456']);
-            $this->post($url, ['file' => $upload(), 'digest' => str_repeat('0', 64)], ['Accept' => 'application/json'])
-                ->assertUnprocessable();
-
-            $payload = ['file' => $upload(), 'digest' => $preview->json('digest')];
-            $this->post($url, $payload, ['Accept' => 'application/json'])->assertOk()->assertJsonPath('created', 1);
-            $this->assertDatabaseHas('employees', [
-                'employee_number' => '001234567890123456', 'name' => 'Pegawai baru', 'position' => 'Analis',
-                'organizational_unit_id' => null, 'is_active' => false,
-            ]);
-            $employee = DB::table('employees')->where('employee_number', '001234567890123456')->first();
-            $this->put('/administrasi/employees/'.$employee->id, [
-                'name' => 'Nama dikelola manual', 'employee_number' => $employee->employee_number,
-                'organizational_unit_id' => $this->unit, 'is_active' => true,
-            ])->assertSessionHasNoErrors()->assertRedirect();
-
-            $this->post($url, $payload, ['Accept' => 'application/json'])
-                ->assertOk()->assertJsonPath('created', 0)->assertJsonPath('existing', 1);
-            $this->assertDatabaseHas('employees', [
-                'id' => $employee->id, 'name' => 'Nama dikelola manual', 'organizational_unit_id' => $this->unit, 'is_active' => true,
-            ]);
-
-            DB::table('user_access_assignments')->where('user_id', $this->manager->id)->update([
-                'scope_type' => 'handling_inspectorate', 'scope_unit_id' => $this->unit,
-            ]);
-            $this->post($url, $payload, ['Accept' => 'application/json'])->assertForbidden();
-        } finally {
-            unlink($file);
-        }
+        $this->get('/administrasi/employees')->assertNotFound();
+        $this->post('/administrasi/employees/import', [])->assertNotFound();
     }
 
-    public function test_employee_create_permission_does_not_allow_workbook_import(): void
+    public function test_account_administration_does_not_need_employee_records(): void
     {
-        $permission = DB::table('permissions')->where('code', 'employees.import')->value('id');
-        DB::table('role_permissions')->where('permission_id', $permission)->delete();
-
-        $this->get('/administrasi/employees')->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('permissions.create', true)
-            ->where('permissions.importEmployees', false));
-        $this->postJson(route('admin.employees.import'), [])->assertForbidden();
+        $this->get('/administrasi/users')->assertOk();
+        $this->assertDatabaseMissing('permissions', ['module' => 'employees']);
     }
 
     public function test_administrative_crud_and_role_mapping_use_matching_routes(): void
@@ -182,11 +127,9 @@ class AdministrationSmokeTest extends TestCase
         $this->put('/pengaturan/aplikasi', ['settings' => ['site.name' => 'No reason required']])->assertSessionHasNoErrors();
     }
 
-    public function test_employee_backed_account_assignment_and_private_fields(): void
+    public function test_account_creation_and_assignment_do_not_require_employee_records(): void
     {
-        $this->post('/administrasi/employees', ['name' => 'Pegawai fixture', 'organizational_unit_id' => $this->unit, 'is_active' => true])->assertRedirect();
-        $employee = DB::table('employees')->where('name', 'Pegawai fixture')->value('id');
-        $this->post('/administrasi/users', ['employee_id' => $employee, 'name' => 'Akun fixture', 'username' => 'fixture-user', 'email' => 'fixture@example.test', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertRedirect();
+        $this->post('/administrasi/users', ['name' => 'Akun fixture', 'username' => 'fixture-user', 'email' => 'fixture@example.test', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertRedirect()->assertSessionHasNoErrors();
         $user = DB::table('users')->where('username', 'fixture-user')->value('id');
         $role = DB::table('roles')->where('code', 'pic')->value('id');
         $this->post('/administrasi/pengguna/'.$user.'/akses', ['role_id' => $role, 'scope_type' => 'global', 'reason' => 'Penugasan fixture pertama'])->assertRedirect();
@@ -194,6 +137,39 @@ class AdministrationSmokeTest extends TestCase
         $this->assertSame(1, DB::table('user_access_assignments')->where('user_id', $user)->whereNull('revoked_at')->count());
         $this->get('/administrasi/users')->assertInertia(fn (AssertableInertia $page) => $page->component('Admin/Index')->missing('records.data.0.password'));
         $this->assertStringNotContainsString('Synthetic-password-42', json_encode(DB::table('audit_logs')->get()));
+    }
+
+    public function test_new_verifier_can_receive_role_before_team_without_early_report_access(): void
+    {
+        $this->post('/administrasi/users', ['name' => 'Verifikator baru', 'username' => 'new-verifier', 'email' => 'new-verifier@example.test', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $user = User::where('username', 'new-verifier')->firstOrFail();
+        $role = DB::table('roles')->where('code', 'auditor')->value('id');
+        $this->assertNotNull($role);
+        $this->post('/administrasi/pengguna/'.$user->id.'/akses', ['role_id' => $role, 'scope_type' => 'verifier_team', 'scope_unit_id' => ''])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertNull(app(AccessService::class)->assignment($user->fresh()));
+        $this->post('/logout');
+        $this->post('/login', ['email' => $user->email, 'password' => 'Synthetic-password-42'])->assertRedirect('/dasbor');
+        $this->assertAuthenticatedAs($user);
+        $this->get('/dasbor')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard')->where('accessPending', true));
+        $this->get('/laporan')->assertForbidden();
+        $this->actingAs($this->manager)->withSession(['auth_version' => $this->manager->auth_version])->get('/administrasi/users')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('records.data', fn ($rows) => collect($rows)->contains(fn ($row) => (int) $row['id'] === $user->id && $row['assignment']['role_name'] === 'Verifikator' && $row['assignment']['has_active_scope'] === false)));
+        $reportId = DB::table('audit_reports')->insertGetId(['public_id' => (string) \Illuminate\Support\Str::uuid(), 'source' => 'APIP', 'report_date' => '2026-12-01', 'audit_year' => 2026, 'title' => 'Laporan onboarding verifier', 'normalized_title' => 'laporan onboarding verifier', 'audited_unit_id' => $this->unit, 'lifecycle_status' => 'open']);
+        $this->actingAs($user->fresh())->withSession(['auth_version' => $user->fresh()->auth_version])->get('/laporan')->assertForbidden();
+
+        $this->actingAs($this->manager)->withSession(['auth_version' => $this->manager->auth_version, 'auth.password_confirmed_at' => time()])
+            ->post('/administrasi/verifier-teams', ['code' => 'ONBOARDING', 'name' => 'Tim Onboarding', 'is_active' => true, 'members' => [$user->id], 'units' => [$this->unit]])
+            ->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success', 'Tim verifikator disimpan.');
+        $this->assertDatabaseHas('verifier_team_members', ['verifier_team_id' => DB::table('verifier_teams')->where('code', 'ONBOARDING')->value('id'), 'user_id' => $user->id]);
+        $assignment = DB::table('user_access_assignments')->where('user_id', $user->id)->whereNull('revoked_at')->first();
+        $this->assertNotNull(app(AccessService::class)->assignment($user->fresh()), json_encode($assignment));
+        $this->actingAs($this->manager)->withSession(['auth_version' => $this->manager->auth_version])->get('/administrasi/users')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('records.data', fn ($rows) => collect($rows)->contains(fn ($row) => (int) $row['id'] === $user->id && $row['assignment']['has_active_scope'] === true)));
+        $this->actingAs($user->fresh())->withSession(['auth_version' => $user->fresh()->auth_version])->get('/laporan')
+            ->assertOk()->assertSee('Laporan onboarding verifier');
+        $this->assertDatabaseHas('audit_reports', ['id' => $reportId, 'title' => 'Laporan onboarding verifier']);
     }
 
     public function test_admin_global_assignment_requires_confirmation_and_is_visible_after_saving(): void

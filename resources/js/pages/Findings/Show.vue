@@ -64,6 +64,11 @@ function historicalStatus(id: number) {
 function finalStatus(id: number) {
     return final(id)?.final_status ?? historicalStatus(id);
 }
+function reviewAuthority(event: Record<string, unknown>) {
+    const value = event.authority_snapshot;
+    if (!value || typeof value !== 'object') return null;
+    return value as { reviewer?: { name?: string; username?: string }; scope_type?: string; report_unit?: { name?: string; code?: string } | null; teams?: { code: string; name: string; assigned_unit?: { name?: string; code?: string } }[] };
+}
 function submitAssignment() {
     assignment.lock_version = props.finding.lock_version;
     assignment.post(`/temuan/${props.finding.public_id}/reassign`, {
@@ -396,6 +401,17 @@ const sectionNames: Record<string, string> = {
                             </span>
                             <ChevronDown class="fd-event-chevron" :size="16" aria-hidden="true" />
                         </summary>
+                        <section v-if="kind === 'reviews'" class="fd-event-authority" aria-label="Konteks kewenangan review">
+                            <template v-if="reviewAuthority(event)">
+                            <strong>Jejak kewenangan saat review</strong>
+                            <p>Verifikator: {{ reviewAuthority(event)?.reviewer?.name ?? 'Tidak tersedia' }}{{ reviewAuthority(event)?.reviewer?.username ? ' (@' + reviewAuthority(event)?.reviewer?.username + ')' : '' }}</p>
+                            <p>Unit laporan: {{ reviewAuthority(event)?.report_unit?.name ?? 'Tidak tersedia' }}{{ reviewAuthority(event)?.report_unit?.code ? ' · ' + reviewAuthority(event)?.report_unit?.code : '' }}</p>
+                            <ul v-if="reviewAuthority(event)?.teams?.length"><li v-for="team in reviewAuthority(event)?.teams" :key="team.code">{{ team.name }} ({{ team.code }}) · penugasan {{ team.assigned_unit?.name ?? 'unit tidak tersedia' }}</li></ul>
+                            <p v-else-if="reviewAuthority(event)?.scope_type === 'verifier_team'">Tim penugasan pada saat review tidak tercatat.</p>
+                            <p v-else>Cakupan: {{ reviewAuthority(event)?.scope_type ?? 'Tidak tersedia' }}</p>
+                            </template>
+                            <p v-else>Konteks kewenangan tidak tersedia. Review ini tercatat sebelum snapshot kewenangan diterapkan.</p>
+                        </section>
                         <pre class="fd-json">{{ JSON.stringify(event, null, 2) }}</pre>
                     </details>
                 </div>
@@ -587,6 +603,10 @@ const sectionNames: Record<string, string> = {
 .fd-event-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .fd-event-chevron { flex: none; color: var(--muted-foreground); }
 .fd-event[open] .fd-event-chevron { transform: rotate(180deg); }
+.fd-event-authority { margin: 0 1rem 0.75rem; padding: 0.75rem 0.875rem; border: 1px solid var(--border-subtle); border-radius: 0.625rem; background: var(--surface-subtle); color: var(--muted-foreground); font-size: 0.8125rem; line-height: 1.55; }
+.fd-event-authority strong { color: var(--foreground); }
+.fd-event-authority p { margin: 0.25rem 0 0; }
+.fd-event-authority ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 .fd-json { max-height: 18rem; margin: 0; padding: 0.875rem 1rem; overflow: auto; border-top: 1px solid var(--border-subtle); background: var(--muted); font-size: 0.75rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---------- Dialog pengalihan (tidak berubah) ---------- */

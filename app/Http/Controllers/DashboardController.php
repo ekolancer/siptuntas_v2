@@ -38,7 +38,7 @@ class DashboardController extends Controller
             ->when($filters['source'] ?? null, fn ($q, $source) => $q->where('ar.source', $source))
             ->when($filters['unit'] ?? null, function ($q, $unit) use ($scope) {
                 if ($scope !== 'audited_eselon2') {
-                    $unitIds = DB::table('organizational_units')->select('id')->where('id', $unit)
+                    $unitIds = DB::table('organizational_units')->select('organizational_units.id')->where('organizational_units.id', $unit)
                         ->orWhere(fn ($children) => $children->where('parent_id', $unit)->where('organization_level', 'eselon2'));
                     $q->whereIn('findings.audited_unit_id', $unitIds);
                 } else {
@@ -48,7 +48,7 @@ class DashboardController extends Controller
         $optionBase = $access->findings($request->user())->whereNull('findings.archived_at')
             ->join('audit_reports as ar', 'ar.id', '=', 'findings.audit_report_id')->whereNull('ar.archived_at');
         $optionBase->when($scope === 'audited_eselon1', fn ($q) => $q->whereIn('findings.audited_unit_id', DB::table('organizational_units')
-            ->select('id')->where('id', $assignment->scope_unit_id)->orWhere('parent_id', $assignment->scope_unit_id)));
+            ->select('organizational_units.id')->where('organizational_units.id', $assignment->scope_unit_id)->orWhere('organizational_units.parent_id', $assignment->scope_unit_id)));
         $options = (clone $optionBase)->join('organizational_units as ou', 'ou.id', '=', 'findings.audited_unit_id')
             ->select('ar.audit_year', 'ar.source', 'ou.id as unit_id')->distinct()->get();
         $empty = fn () => ['findings' => 0, 'recommendations' => 0, 'amount' => '0.00',

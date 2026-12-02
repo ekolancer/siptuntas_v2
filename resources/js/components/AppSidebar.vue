@@ -94,17 +94,12 @@ const entries = [
         permission: 'organizational_units.view',
     },
     {
-        title: 'Pegawai',
-        href: '/administrasi/employees',
-        icon: Users,
-        permission: 'employees.view',
-    },
-    {
         title: 'Akun Pengguna',
         href: '/administrasi/users',
         icon: Users,
         permission: 'users.view',
     },
+    { title: 'Tim Verifikator', href: '/administrasi/verifier-teams', icon: Users, permission: 'verifier_teams.view' },
     {
         title: 'Role dan Permission',
         href: '/administrasi/roles',
@@ -139,13 +134,12 @@ const navigationGroups = [
         paths: ['/laporan?source=APIP', '/laporan?source=BPK', '/laporan?source=BPKP'],
     },
     {
-        id: 'people',
-        label: 'Organisasi & SDM',
-        description: 'Unit dan Pegawai',
+        id: 'organization',
+        label: 'Organisasi',
+        description: 'Unit kerja',
         icon: BriefcaseBusiness,
         paths: [
             '/administrasi/organizations',
-            '/administrasi/employees',
         ],
     },
     {

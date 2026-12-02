@@ -119,6 +119,45 @@ class WorkflowSmokeTest extends TestCase
         $this->assertDatabaseHas('report_lifecycle_events', ['audit_report_id' => $report->id, 'action' => 'reopened']);
     }
 
+    public function test_review_authority_snapshot_survives_team_rename_and_deletion(): void
+    {
+        $report = $this->createReport();
+        $finding = $report->findings()->firstOrFail();
+        $roleId = (int) DB::table('user_access_assignments')->where('user_id', $this->actor->id)->value('role_id');
+        DB::table('roles')->where('id', $roleId)->update(['code' => 'auditor', 'name' => 'Verifikator']);
+        DB::table('user_access_assignments')->where('user_id', $this->actor->id)->update(['scope_type' => 'verifier_team', 'scope_unit_id' => null]);
+        $team = DB::table('verifier_teams')->insertGetId(['code' => 'SNAPSHOT-TEAM', 'name' => 'Tim Saat Review', 'is_active' => true]);
+        DB::table('verifier_team_members')->insert(['verifier_team_id' => $team, 'user_id' => $this->actor->id]);
+        DB::table('verifier_team_units')->insert(['verifier_team_id' => $team, 'organizational_unit_id' => $this->unit]);
+
+        $finding = $this->submit($finding);
+        $finding = $this->review($finding);
+        $reviewId = (int) $finding->current_review_id;
+        $snapshot = json_decode((string) DB::table('review_batches')->where('id', $reviewId)->value('authority_snapshot'), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame($this->actor->name, $snapshot['reviewer']['name']);
+        $this->assertSame('Unit A', $snapshot['report_unit']['name']);
+        $this->assertSame('Tim Saat Review', $snapshot['teams'][0]['name']);
+        $this->get('/temuan/'.$finding->id)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('history.reviews.0.authority_snapshot.teams.0.name', 'Tim Saat Review'));
+
+        DB::table('verifier_teams')->where('id', $team)->update(['code' => 'RENAMED-TEAM', 'name' => 'Nama Tim Baru']);
+        $this->get('/temuan/'.$finding->id)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('history.reviews.0.authority_snapshot.teams.0.name', 'Tim Saat Review'));
+        DB::table('verifier_teams')->where('id', $team)->delete();
+        $persisted = json_decode((string) DB::table('review_batches')->where('id', $reviewId)->value('authority_snapshot'), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('SNAPSHOT-TEAM', $persisted['teams'][0]['code']);
+        $this->assertSame('Tim Saat Review', $persisted['teams'][0]['name']);
+        $manager = User::factory()->create(['is_active' => true]);
+        $managerRole = DB::table('roles')->insertGetId(['code' => 'snapshot-reader', 'name' => 'Snapshot reader', 'is_active' => true, 'lock_version' => 0]);
+        foreach (['findings.view', 'reports.view', 'reviews.view'] as $code) {
+            $permission = DB::table('permissions')->where('code', $code)->value('id');
+            DB::table('role_permissions')->insert(['role_id' => $managerRole, 'permission_id' => $permission]);
+        }
+        DB::table('user_access_assignments')->insert(['user_id' => $manager->id, 'role_id' => $managerRole, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Snapshot verification reader']);
+        $this->actingAs($manager)->withSession(['auth_version' => $manager->auth_version])->get('/temuan/'.$finding->id)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('history.reviews.0.authority_snapshot.teams.0.name', 'Tim Saat Review'));
+    }
+
     public function test_nonfinancial_recommendation_completes_without_amount(): void
     {
         $finding = $this->createReport(1, false)->findings()->firstOrFail();

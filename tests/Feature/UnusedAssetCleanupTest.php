@@ -19,8 +19,8 @@ class UnusedAssetCleanupTest extends TestCase
         $asset = fn (string $key) => DB::table('file_assets')->insertGetId(['public_id' => (string) Str::uuid(), 'storage_disk' => 'local', 'storage_key' => $key, 'original_name' => $key, 'mime_type' => 'text/plain', 'size_bytes' => 6, 'checksum' => hash('sha256', 'shared'), 'scan_status' => 'validated', 'access_class' => 'private']);
         $referenced = $asset('shared.txt');
         $unused = $asset('unused.txt');
-        $unit = DB::table('organizational_units')->insertGetId(['code' => 'ASSET', 'name' => 'Unit', 'organization_level' => 'eselon2', 'classification' => 'general']);
-        DB::table('employees')->insert(['name' => 'Employee', 'organizational_unit_id' => $unit, 'photo_asset_id' => $referenced]);
+        $report = DB::table('audit_reports')->insertGetId(['public_id' => (string) Str::uuid(), 'source' => 'APIP', 'report_date' => '2026-12-01', 'title' => 'Asset fixture', 'normalized_title' => 'asset fixture']);
+        DB::table('completion_statements')->insert(['public_id' => (string) Str::uuid(), 'audit_report_id' => $report, 'file_asset_id' => $referenced, 'completion_fingerprint' => str_repeat('a', 64), 'uploaded_at' => now()]);
         app(UnusedAssetCleanup::class)->schedule([$referenced, $unused]);
         $this->assertDatabaseMissing('file_assets', ['id' => $unused]);
         $this->assertDatabaseHas('file_assets', ['id' => $referenced]);

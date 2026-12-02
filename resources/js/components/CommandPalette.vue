@@ -57,19 +57,13 @@ const destinations = [
         permission: 'organizational_units.view',
     },
     {
-        title: 'Pegawai',
-        href: '/administrasi/employees',
-        group: 'Data master',
-        icon: Users,
-        permission: 'employees.view',
-    },
-    {
         title: 'Akun pengguna',
         href: '/administrasi/users',
         group: 'Administrasi sistem',
         icon: Users,
         permission: 'users.view',
     },
+    { title: 'Tim Verifikator', href: '/administrasi/verifier-teams', group: 'Administrasi sistem', icon: FileText, permission: 'verifier_teams.view' },
     {
         title: 'Role dan permission',
         href: '/administrasi/roles',

@@ -102,6 +102,7 @@ class PermanentDeletionTest extends TestCase
         $finding = $report->findings()->firstOrFail();
         $other = DB::table('organizational_units')->insertGetId(['code' => 'OUTSIDE', 'name' => 'Outside', 'organization_level' => 'eselon2', 'classification' => 'general']);
         DB::table('findings')->where('audit_report_id', $report->id)->where('id', '!=', $finding->id)->update(['audited_unit_id' => $other]);
+        DB::table('audit_reports')->where('id', $report->id)->update(['audited_unit_id' => $other]);
         DB::table('user_access_assignments')->where('user_id', $this->actor->id)->update(['scope_type' => 'audited_eselon2', 'scope_unit_id' => $this->unit]);
         $payload = ['reason' => 'Delete fixture data', 'confirmation' => 'HAPUS', 'lock_version' => $report->lock_version];
         $this->delete('/laporan/'.$report->id, $payload)->assertNotFound();
@@ -132,17 +133,14 @@ class PermanentDeletionTest extends TestCase
         $this->assertDatabaseHas('historical_import_batches', ['id' => $batch]);
     }
 
-    public function test_unused_accounts_roles_and_employees_can_be_deleted(): void
+    public function test_unused_accounts_and_roles_can_be_deleted(): void
     {
         $payload = ['reason' => 'Delete unused fixture', 'confirmation' => 'HAPUS'];
         $user = User::factory()->create();
         $role = DB::table('roles')->insertGetId(['code' => 'unused-delete', 'name' => 'Unused role', 'is_active' => true]);
-        $employee = DB::table('employees')->insertGetId(['name' => 'Unused employee', 'organizational_unit_id' => $this->unit]);
         $this->delete('/administrasi/users/'.$user->id, $payload)->assertSessionHasNoErrors();
         $this->delete('/administrasi/roles/'.$role, $payload)->assertSessionHasNoErrors();
-        $this->delete('/administrasi/employees/'.$employee, $payload)->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertDatabaseMissing('roles', ['id' => $role]);
-        $this->assertDatabaseMissing('employees', ['id' => $employee]);
     }
 }

@@ -71,15 +71,9 @@ class ReportController extends Controller
         $year = $request->has('year') ? ($filter['year'] ?? null) : now()->year;
         $dateOrder = $filter['date_order'] ?? 'desc';
         $visible = $this->access->findings($request->user());
-        $reports = AuditReport::query()->whereNull('archived_at')
-            ->where(function ($q) use ($visible, $request) {
-                $q->whereIn('id', (clone $visible)->select('audit_report_id'));
-                if ($this->access->assignment($request->user())?->scope_type === 'global') {
-                    $q->orWhereDoesntHave('findings');
-                }
-            })
+        $reports = $this->access->reports($request->user())->whereNull('archived_at')
             ->when($filter['source'] ?? null, fn ($q, $source) => $q->where('source', $source))
-            ->when($filter['unit'] ?? null, fn ($q, $unit) => $q->whereHas('findings', fn ($findings) => $findings->whereNull('archived_at')->where('audited_unit_id', $unit)))
+            ->when($filter['unit'] ?? null, fn ($q, $unit) => $q->where('audited_unit_id', $unit))
             ->when($filter['status'] ?? null, fn ($q, $status) => $q->where('lifecycle_status', $status))
             ->when($filter['q'] ?? null, fn ($q, $term) => $q->where(function ($q) use ($term) {
                 $q->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($term).'%'])->orWhereRaw('LOWER(report_number) LIKE ?', ['%'.mb_strtolower($term).'%']);
@@ -146,7 +140,7 @@ class ReportController extends Controller
         $this->access->authorize($request->user(), 'reports.view');
         $visible = $this->access->findings($request->user())->where('audit_report_id', $report->id)->with('recommendations')->get();
         $covers = $this->access->coversReport($request->user(), $report->id);
-        abort_unless($visible->isNotEmpty() || ($covers && $this->access->assignment($request->user())?->scope_type === 'global'), 404);
+        abort_unless($covers, 404);
         $report->setRelation('findings', $visible);
         $payload = $report->toArray();
         $historicalBatch = DB::table('historical_import_recommendations as hir')

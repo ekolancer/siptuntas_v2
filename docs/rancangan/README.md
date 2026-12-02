@@ -6,11 +6,12 @@
 >
 > **Pemilik:** [TBD: penanggung jawab dokumentasi]
 >
-> **Terakhir diperbarui:** 23 November 2026
+> **Terakhir diperbarui:** 2 Desember 2026
 >
 > **Dokumen terkait:** [Portal dokumentasi](../README.md), [README proyek](../../README.md)
 
-- [Rencana akun mandiri dan tim verifikator](12-rencana-tim-verifikator.md): penghapusan pegawai, penugasan eselon I/II, isolasi laporan, migrasi, dan pengujian; belum diterapkan.
+- [Rencana perbaikan Tim Verifikator](13-rencana-perbaikan-tim-verifikator.md): implementasi F1–F6 dan bukti validasi; smoke test browser masih menunggu sesi aplikasi.
+- [Rencana akun mandiri dan tim verifikator](12-rencana-tim-verifikator.md): keputusan desain dan status implementasi aktual.
 
 - [Workflow mandiri per saran](11-workflow-per-saran.md): aturan terbaru, 1–200 saran aktif per temuan, proses mandiri, koreksi terarah, dan progres Parsial/Tuntas.
 

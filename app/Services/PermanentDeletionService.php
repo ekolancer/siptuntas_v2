@@ -24,9 +24,7 @@ class PermanentDeletionService
         return AuditReport::query()
             ->when($scope['source'] ?? null, fn ($q, $source) => $q->where('source', $source))
             ->when($scope['year'] ?? null, fn ($q, $year) => $q->where('audit_year', $year))
-            ->when($scope['unit'] ?? null, fn ($q, $unit) => $q
-                ->whereHas('findings', fn ($f) => $f->where('audited_unit_id', $unit))
-                ->whereDoesntHave('findings', fn ($f) => $f->where('audited_unit_id', '!=', $unit)->orWhereNull('audited_unit_id')))
+            ->when($scope['unit'] ?? null, fn ($q, $unit) => $q->where('audited_unit_id', $unit))
             ->when($scope['ids'] ?? [], fn ($q, $ids) => $q->whereIn('id', $ids))
             ->orderBy('id');
     }
@@ -67,6 +65,7 @@ class PermanentDeletionService
                 throw ValidationException::withMessages(['scope' => 'Target scope or data changed since preview. Run again.']);
             }
             foreach ($reports as $report) {
+                $this->assertReportUnitConsistency($report->id);
                 $this->report($actor, $report->id, $versions[$report->id], $reason);
             }
         });
@@ -78,6 +77,7 @@ class PermanentDeletionService
             $report = AuditReport::query()->lockForUpdate()->findOrFail($id);
             $this->access->authorize($actor, 'reports.delete');
             abort_unless($this->access->coversReport($actor, $id), 404);
+            $this->assertReportUnitConsistency($id);
             $this->version($report->lock_version, $version);
             if ($report->lifecycle_status === 'closed') {
                 throw ValidationException::withMessages(['reason' => 'Laporan masih ditutup. Buka kembali laporan sebelum menghapus laporan.']);
@@ -121,6 +121,17 @@ class PermanentDeletionService
     {
         if ($current !== $expected) {
             throw ValidationException::withMessages(['reason' => 'Data berubah sejak halaman dibuka. Muat ulang dan periksa kembali sebelum menghapus.']);
+        }
+    }
+
+    public function assertReportUnitConsistency(int $reportId): void
+    {
+        $report = DB::table('audit_reports')->where('id', $reportId)->first(['audited_unit_id']);
+        $findings = DB::table('findings')->where('audit_report_id', $reportId);
+        if (! $report || ! $report->audited_unit_id || ! $findings->exists()
+            || $findings->where('audited_unit_id', '!=', $report->audited_unit_id)->exists()
+            || DB::table('findings')->where('audit_report_id', $reportId)->whereNull('audited_unit_id')->exists()) {
+            throw ValidationException::withMessages(['reason' => 'Unit kerja laporan dan temuannya tidak konsisten. Rekonsiliasi data sebelum menghapus laporan.']);
         }
     }
 

@@ -110,6 +110,9 @@ class FindingController extends Controller
         }
         $batch = DB::table($table)->where('id', $id)->first();
         if ($batch) {
+            if ($table === 'review_batches' && isset($batch->authority_snapshot) && is_string($batch->authority_snapshot)) {
+                $batch->authority_snapshot = json_decode($batch->authority_snapshot, true);
+            }
             $batch->items = DB::table($itemTable)->where($foreign, $id)->get();
             if ($table === 'evidence_submissions') {
                 $batch->attachments = DB::table('submission_attachments')->where('submission_id', $id)->get()->map(function ($attachment) {

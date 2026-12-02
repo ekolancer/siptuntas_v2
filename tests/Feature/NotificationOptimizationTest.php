@@ -243,7 +243,7 @@ class NotificationOptimizationTest extends TestCase
         DB::table('organizational_units')->where('id', $inactiveUnit)->update(['is_active' => false]);
         $this->recipient('audited_eselon2', $inactiveUnit);
         $this->assign($global, 'global', null, $inactiveRole);
-        $expected = collect([$global, $parent, $pic, $handler, $actor])->pluck('id')->sort()->values()->all();
+        $expected = collect([$global, $parent, $pic, $actor])->pluck('id')->sort()->values()->all();
         $access = app(AccessService::class);
         $reference = User::all()->filter(fn ($user) => $access->permissionAllowed($user, 'evidence.submit') && $access->findings($user)->whereKey($this->finding->id)->exists())->pluck('id')->sort()->values()->all();
         $this->assertSame($expected, $reference);

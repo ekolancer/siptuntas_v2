@@ -73,6 +73,13 @@ class SipTuntasBulkDeleteReports extends Command
         $scope = ['source' => $source, 'year' => $year, 'unit' => $unit, 'ids' => $ids];
         $reports = $deletion->scopedReports($scope)->get();
         foreach ($reports as $report) {
+            try {
+                $deletion->assertReportUnitConsistency($report->id);
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                $this->error($exception->errors()['reason'][0] ?? 'Report unit assignment is inconsistent. Nothing deleted.');
+
+                return self::FAILURE;
+            }
             if (! $access->coversReport($actor, $report->id)) {
                 $this->error('Actor does not cover every targeted report. Nothing deleted.');
 

@@ -11,7 +11,6 @@ use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ReportController;
-use App\Http\Controllers\SupportAssetController;
 use App\Http\Middleware\ConfirmSensitiveAction;
 use Illuminate\Support\Facades\Route;
 
@@ -61,7 +60,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/ekspor', [ExportController::class, 'store'])->name('exports.store');
     Route::get('/ekspor/{export}/unduh', [ExportController::class, 'download'])->name('exports.download');
     Route::get('/administrasi/{resource}', [AdministrationController::class, 'index'])->name('admin.index');
-    Route::post('/administrasi/employees/import', [AdministrationController::class, 'importEmployees'])->middleware('throttle:10,1')->name('admin.employees.import');
+    Route::post('/administrasi/verifier-teams', [AdministrationController::class, 'saveVerifierTeam'])->name('admin.verifier-teams.store');
+    Route::put('/administrasi/verifier-teams/{id}', [AdministrationController::class, 'updateVerifierTeam'])->whereNumber('id')->name('admin.verifier-teams.update');
+    Route::delete('/administrasi/verifier-teams/{id}', [AdministrationController::class, 'destroyVerifierTeam'])->whereNumber('id')->name('admin.verifier-teams.destroy');
     Route::post('/administrasi/{resource}', [AdministrationController::class, 'store'])->name('admin.store');
     Route::put('/administrasi/{resource}/{id}', [AdministrationController::class, 'update'])->whereNumber('id')->name('admin.update');
     Route::post('/administrasi/{resource}/{id}/arsipkan', [AdministrationController::class, 'archive'])->whereNumber('id')->name('admin.archive');
@@ -69,7 +70,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/administrasi/pengguna/{user}/akses', [AdministrationController::class, 'assignAccess'])->whereNumber('user')->middleware(ConfirmSensitiveAction::class)->name('admin.assign_access');
     Route::post('/administrasi/pengguna/{id}/atur-ulang-sandi', [AdministrationController::class, 'resetPassword'])->whereNumber('id')->middleware(ConfirmSensitiveAction::class)->name('admin.reset_password');
     Route::post('/administrasi/pengguna/{id}/atur-ulang-totp', [AdministrationController::class, 'resetTotp'])->whereNumber('id')->middleware(ConfirmSensitiveAction::class)->name('admin.reset_totp');
-    Route::get('/berkas/{asset}', [SupportAssetController::class, 'download'])->name('assets.download');
     Route::get('/operasional', [OperationsController::class, 'index'])->name('operations.index');
     Route::get('/operasional/audit', [OperationsController::class, 'audit'])->name('operations.audit');
     Route::get('/operasional/audit/ekspor', [OperationsController::class, 'exportAudit'])->name('operations.audit_export');

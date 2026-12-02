@@ -36,14 +36,13 @@ class BootstrapSipTuntas extends Command
                 $unit = DB::table('organizational_units')->insertGetId(['code' => 'SYSTEM-SETUP', 'name' => 'Administrasi Sistem (konfigurasi awal)',
                     'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
             }
-            $employee = DB::table('employees')->insertGetId(['organizational_unit_id' => $unit, 'name' => $data['name'], 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
-            $user = DB::table('users')->insertGetId(['employee_id' => $employee, 'name' => $data['name'], 'email' => $data['email'], 'email_verified_at' => now(),
+            $user = DB::table('users')->insertGetId(['name' => $data['name'], 'email' => $data['email'], 'email_verified_at' => now(),
                 'username' => $data['username'], 'password' => Hash::make($data['password']), 'is_active' => true, 'auth_version' => 0, 'created_at' => now(), 'updated_at' => now()]);
             DB::table('user_access_assignments')->insert(['user_id' => $user, 'role_id' => $role->id, 'scope_type' => 'global', 'scope_unit_id' => null,
                 'valid_from' => now(), 'reason' => 'Bootstrap pengelola akses pertama', 'created_at' => now(), 'updated_at' => now()]);
-            app(AuditService::class)->record('users.bootstrapped', 'user', $user, ['employee_id' => $employee], 'Bootstrap CLI');
+            app(AuditService::class)->record('users.bootstrapped', 'user', $user, [], 'Bootstrap CLI');
         });
-        $this->info('Akun pengelola dibuat. Verifikasi profil pegawai dan unit organisasi sebelum penggunaan produksi.');
+        $this->info('Akun pengelola dibuat.');
 
         return self::SUCCESS;
     }

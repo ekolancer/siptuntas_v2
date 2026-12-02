@@ -1,6 +1,16 @@
 # Rencana akun mandiri dan tim verifikator
 
-Tanggal: 2 Desember 2026. Status: rencana implementasi, belum diterapkan.
+Tanggal: 2 Desember 2026. Status: implementasi dan validasi backend/frontend selesai; migrasi snapshot review sudah dijalankan pada `siptuntas_dev`. Smoke test browser belum dijalankan.
+
+## Status pelaksanaan
+
+- Modul pegawai dan ketergantungan `users.employee_id` dihapus melalui migrasi baru. Akun kini dikelola mandiri.
+- Manajemen tim verifikator tersedia untuk melihat, membuat, mengubah, menonaktifkan, dan menghapus tim. Penghapusan tim melepas anggota/unit tim dan mencabut cakupan aksesnya; laporan dan riwayat pemeriksaan tetap dipertahankan.
+- Role Verifikator hanya menggunakan scope `verifier_team`; cakupan laporan dihitung dari unit laporan, penugasan aktif tim, dan aturan eselon I/II.
+- Laporan baru/import harus memakai satu unit kerja; penghapusan juga menolak data laporan-temuan yang unitnya tidak konsisten.
+- Migrasi `2026_12_02_000001`–`000003` menyiapkan tim/scope dan izin, sedangkan `2026_12_02_000004` menambahkan snapshot kewenangan review. Migrasi terakhir telah diterapkan pada database `siptuntas_dev`; lingkungan lain harus menjalankan prosedur upgrade pada [panduan deployment](../deployment-dev.md).
+- Akun dapat diberi role Verifikator sebelum menjadi anggota tim. Status tersebut tidak memberikan cakupan laporan efektif; akses baru tersedia setelah keanggotaan dan unit tim aktif.
+- Validasi: `php artisan test --compact` 205 tes (181 lulus, 24 dilewati); suite PostgreSQL khusus 12/12; `npm run types:check`, `npm run build`, dan `git diff --check` lulus. Smoke test browser belum dijalankan karena sesi tidak menyediakan tab aplikasi.
 
 ## Tujuan dan aturan bisnis
 
@@ -17,13 +27,13 @@ Hapus modul pegawai dan ketergantungan akun kepadanya. Identitas akun dikelola l
 - Tanpa tim yang sah, verifikator tidak mendapat akses. Tidak ada fallback ke inspektorat atau akses global untuk role Verifikator.
 - Role lain tetap mengikuti aturan aksesnya; perubahan ini tidak memberikan kewenangan baru kepada Admin, IRTAMA, Sekretariat, atau pengguna unit.
 
-## Temuan kode saat penyusunan
+## Temuan awal yang sudah ditangani
 
-- `AdministrationController` masih mewajibkan `employee_id`, menyediakan impor pegawai, dan menonaktifkan akun terkait ketika pegawai dinonaktifkan.
-- `User` masih memiliki `employee_id` pada daftar atribut yang dapat diisi.
-- `AccessService` mengenal `handling_inspectorate` dan membandingkannya dengan `findings.handling_unit_id`, baik pada query biasa maupun pemilihan penerima secara batch.
-- `AccessService::coversReport()` menghitung cakupan dari temuan dan menolak laporan kosong untuk cakupan non-global. Mekanisme baru harus menggunakan unit laporan sebagai dasar akses.
-- Endpoint impor pegawai masih terdaftar di `routes/web.php`.
+- Ketergantungan akun pada `employee_id`, direktori pegawai, dan endpoint impor telah dihapus melalui migrasi/route yang sesuai.
+- Role Verifikator sekarang dibatasi pada `verifier_team`; scope laporan menggunakan unit laporan dan resolver yang sama bagi akses interaktif serta batch.
+- Snapshot tim/unit kewenangan review telah ditambahkan agar riwayat tidak bergantung pada keanggotaan tim saat ini.
+
+Bagian tahap berikutnya merekam rancangan dan kriteria penerimaan awal; status aktual hasil F1–F6 dicatat pada [rencana perbaikan](13-rencana-perbaikan-tim-verifikator.md).
 
 ## Tahap 1 — Inventarisasi dan pemeriksaan data
 
