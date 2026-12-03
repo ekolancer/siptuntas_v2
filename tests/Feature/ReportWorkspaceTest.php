@@ -100,6 +100,8 @@ class ReportWorkspaceTest extends TestCase
         DB::table('audit_reports')->where('title', 'Laporan 0')->update(['lifecycle_status' => 'closed']);
         $this->get('/laporan?source=APIP')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->has('reports.data', 20)
+            ->where('reports.data.0.findings_count', 2)
+            ->where('reports.data.0.recommendations_count', 2)
             ->where('summary', ['reports' => 21, 'findings' => 42, 'recommendations' => 42, 'open_reports' => 20]));
         $this->get('/laporan?q=Laporan%2021')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->where('summary', ['reports' => 1, 'findings' => 2, 'recommendations' => 2, 'open_reports' => 1]));

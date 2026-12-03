@@ -25,6 +25,7 @@ type Report = {
     report_number?: string;
     lifecycle_status: string;
     findings_count?: number;
+    recommendations_count?: number;
 };
 const props = defineProps<{
     reports: { data: Report[]; links: [] };
@@ -354,6 +355,10 @@ watch(() => props.filters, (filters) => {
                     </button>
                 </div>
             </form>
+            <button class="report-date-sort report-mobile-sort" type="button" @click="dateOrder = dateOrder === 'asc' ? 'desc' : 'asc'">
+                Tahun Audit: {{ dateOrder === 'desc' ? 'terbaru dahulu' : 'terlama dahulu' }}
+                <ArrowDown v-if="dateOrder === 'desc'" :size="14" aria-hidden="true" /><ArrowUp v-else :size="14" aria-hidden="true" />
+            </button>
             <div class="report-register-results">
                 <span
                     >{{ reports.data.length }} dari
@@ -362,9 +367,8 @@ watch(() => props.filters, (filters) => {
             </div>
             <div
                 class="sip-tuntas-table-wrap"
-                tabindex="0"
                 role="region"
-                aria-label="Register laporan, gulir untuk melihat seluruh kolom"
+                aria-label="Register laporan"
             >
                 <table class="sip-tuntas-table">
                     <caption class="sr-only">
@@ -388,6 +392,7 @@ watch(() => props.filters, (filters) => {
                             </th>
                             <th scope="col">Status</th>
                             <th scope="col">Total Temuan</th>
+                            <th scope="col">Total Saran</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -410,13 +415,13 @@ watch(() => props.filters, (filters) => {
                                     }}
                                 </p>
                             </td>
-                            <td>
+                            <td data-label="Sumber">
                                 <span class="report-source">{{
                                     report.source
                                 }}</span>
                             </td>
-                            <td>{{ report.audit_year ?? 'Belum diisi' }}</td>
-                            <td>
+                            <td data-label="Tahun Audit">{{ report.audit_year ?? 'Belum diisi' }}</td>
+                            <td data-label="Status">
                                 <StatusBadge
                                     :status="report.lifecycle_status"
                                     :label="
@@ -426,12 +431,15 @@ watch(() => props.filters, (filters) => {
                                     "
                                 />
                             </td>
-                            <td class="report-register-finding-count">
+                            <td data-label="Total Temuan" class="report-register-finding-count">
                                 {{ report.findings_count ?? 0 }}
+                            </td>
+                            <td data-label="Total Saran" class="report-register-finding-count">
+                                {{ report.recommendations_count ?? 0 }}
                             </td>
                         </tr>
                         <tr v-if="!reports.data.length">
-                            <td colspan="5" class="sip-tuntas-empty">
+                            <td colspan="6" class="sip-tuntas-empty">
                                 Belum ada laporan yang sesuai pencarian dan
                                 cakupan akses Anda.
                             </td>
@@ -589,24 +597,31 @@ watch(() => props.filters, (filters) => {
     border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
 }
+.report-register-list { container-type: inline-size; }
+.report-mobile-sort { display: none; }
 .report-register-list .sip-tuntas-table {
+    width: 100%;
+    min-width: 0;
     table-layout: fixed;
 }
 .report-register-list .sip-tuntas-table :is(th, td):nth-child(1) {
-    width: 48%;
+    width: 44%;
 }
 .report-register-list .sip-tuntas-table :is(th, td):nth-child(2) {
-    width: 12%;
+    width: 9%;
 }
 .report-register-list .sip-tuntas-table :is(th, td):nth-child(3) {
-    width: 15%;
-}
-.report-register-list .sip-tuntas-table :is(th, td):nth-child(4) {
-    width: 13%;
-}
-.report-register-list .sip-tuntas-table :is(th, td):nth-child(5) {
     width: 12%;
 }
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(4) {
+    width: 15%;
+}
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(5) {
+    width: 10%;
+}
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(6) { width: 10%; }
+.report-register-list .sip-tuntas-table :is(th, td) { min-width: 0; white-space: normal; overflow-wrap: anywhere; padding-inline: .625rem; }
+.report-register-list .sip-tuntas-table td:first-child { min-width: 0; }
 .report-register-list .sip-tuntas-table th {
     padding-block: 0.55rem;
     font-weight: 550;
@@ -674,10 +689,6 @@ watch(() => props.filters, (filters) => {
     }
 }
 @media (max-width: 42rem) {
-    .report-register-list .sip-tuntas-table {
-        min-width: 48rem;
-        table-layout: auto;
-    }
     .report-register-summary {
         gap: 0.625rem;
     }
@@ -706,5 +717,19 @@ watch(() => props.filters, (filters) => {
     .report-register-heading .report-register-actions {
         width: 100%;
     }
+}
+
+@container (max-width: 42rem) {
+    .report-mobile-sort { display: inline-flex; margin-bottom: .75rem; }
+    .report-register-list .sip-tuntas-table thead { display: none; }
+    .report-register-list .sip-tuntas-table,
+    .report-register-list .sip-tuntas-table tbody { display: block; }
+    .report-register-list .sip-tuntas-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .875rem; gap: .75rem 1rem; border-bottom: 1px solid var(--border-subtle); }
+    .report-register-list .sip-tuntas-table tbody tr:last-child { border-bottom: 0; }
+    .report-register-list .sip-tuntas-table :is(th, td):nth-child(n) { width: auto; min-width: 0; padding: 0; border: 0; text-align: left; }
+    .report-register-list .sip-tuntas-table td:first-child,
+    .report-register-list .sip-tuntas-table .sip-tuntas-empty { grid-column: 1 / -1; }
+    .report-register-list .sip-tuntas-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .25rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 500; }
+    .report-register-list .report-record-title { min-width: 0; }
 }
 </style>

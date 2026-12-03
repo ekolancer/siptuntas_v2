@@ -90,6 +90,11 @@ class ReportController extends Controller
             'open_reports' => (clone $reports)->where('lifecycle_status', 'open')->count(),
         ];
         $reports = $reports->withCount(['findings' => fn ($q) => $q->whereIn('id', (clone $visible)->select('id'))])
+            ->addSelect(['recommendations_count' => DB::table('recommendations as list_recommendations')
+                ->join('findings as list_findings', 'list_findings.id', '=', 'list_recommendations.finding_id')
+                ->selectRaw('COUNT(*)')->whereColumn('list_findings.audit_report_id', 'audit_reports.id')
+                ->whereNull('list_recommendations.archived_at')
+                ->whereIn('list_findings.id', (clone $visible)->select('id'))])
             ->orderBy('audit_year', $dateOrder)->orderBy('report_date', $dateOrder)->orderBy('id', $dateOrder)->paginate(20)->withQueryString();
 
         return Inertia::render('Reports/Index', [
