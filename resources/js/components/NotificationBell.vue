@@ -4,6 +4,7 @@ import { Bell } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { usePage } from '@inertiajs/vue3';
+import { redirectedToLogin } from '@/lib/apiError';
 
 const page = usePage();
 const readOnly = computed(() => !!page.props.impersonation);
@@ -42,6 +43,17 @@ const groups = computed(() => {
 
 const csrf = () => document.querySelector<HTMLMetaElement>('meta[name=csrf-token]')?.content ?? '';
 
+function requestError(response: Response, operation: 'load' | 'update') {
+    if (response.status === 401 || response.status === 419) return 'Sesi berakhir. Masuk kembali, lalu muat ulang notifikasi.';
+    if (response.status === 403) return operation === 'update'
+        ? 'Notifikasi tidak dapat diubah pada konteks akses saat ini.'
+        : 'Notifikasi tidak dapat dimuat pada konteks akses saat ini.';
+    if (response.status === 404 && operation === 'update') return 'Notifikasi tidak ditemukan atau tidak lagi tersedia. Muat ulang daftar.';
+    if (response.status === 422 && operation === 'update') return 'Perubahan notifikasi ditolak. Muat ulang daftar untuk memeriksa statusnya.';
+    if (response.status === 429) return 'Terlalu banyak permintaan. Tunggu sebentar sebelum mencoba lagi.';
+    return undefined;
+}
+
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 function dayOffset(iso: string) {
@@ -67,12 +79,23 @@ const fullDate = (iso: string) => new Date(iso).toLocaleString('id-ID', { dateSt
 async function refresh() {
     try {
         const response = await fetch('/notifikasi', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
-        if (response.ok) {
+        if (redirectedToLogin(response)) {
+            error.value = 'Sesi berakhir. Masuk kembali, lalu muat ulang notifikasi.';
+            return;
+        }
+        if (!response.ok) {
+            error.value = requestError(response, 'load') ?? 'Notifikasi belum dapat dimuat. Coba lagi.';
+            return;
+        }
+        try {
             const data = await response.json();
+            if (!Array.isArray(data.items) || typeof data.unread !== 'number') throw new Error('Invalid notifications response');
             items.value = data.items;
             unread.value = data.unread;
             error.value = '';
-        } else error.value = 'Notifikasi tidak dapat dimuat. Coba lagi.';
+        } catch {
+            error.value = 'Respons notifikasi tidak dapat dibaca. Coba muat ulang.';
+        }
     } catch {
         error.value = 'Koneksi bermasalah. Notifikasi belum dapat dimuat.';
     } finally {
@@ -89,10 +112,15 @@ async function patch(url: string, failure: string) {
             method: 'PATCH',
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf() },
         });
-        if (response.ok) await refresh();
-        else error.value = failure;
+        if (redirectedToLogin(response)) {
+            error.value = 'Sesi berakhir. Masuk kembali, lalu muat ulang notifikasi untuk memeriksa status perubahan.';
+        } else if (response.ok) {
+            await refresh();
+        } else {
+            error.value = requestError(response, 'update') ?? failure;
+        }
     } catch {
-        error.value = 'Koneksi terputus. Muat ulang notifikasi untuk memeriksa statusnya.';
+        error.value = 'Koneksi terputus. Status perubahan belum dapat dipastikan. Muat ulang notifikasi untuk memeriksa statusnya.';
     } finally {
         busy.value = false;
     }

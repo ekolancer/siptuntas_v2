@@ -10,6 +10,7 @@ use App\Services\AccessService;
 use App\Services\AuditService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -39,6 +40,29 @@ class ExportOptimizationTest extends TestCase
         }
         $this->assignment = DB::table('user_access_assignments')->insertGetId(['user_id' => $this->actor->id, 'role_id' => $this->role, 'scope_type' => 'global', 'valid_from' => now(), 'reason' => 'Export test']);
         $this->actingAs($this->actor);
+    }
+
+    public function test_export_queue_returns_validation_errors_for_invalid_filters(): void
+    {
+        $this->postJson(route('exports.store'), ['source' => 'INVALID', 'q' => str_repeat('x', 201)])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['source', 'q']);
+
+        $this->assertDatabaseCount('export_jobs', 0);
+    }
+
+    public function test_export_queue_returns_only_the_accepted_job_identifiers(): void
+    {
+        Queue::fake();
+        $response = $this->postJson(route('exports.store'), ['source' => 'APIP', 'q' => 'audit'])
+            ->assertAccepted()
+            ->assertJsonStructure(['id', 'public_id']);
+
+        $this->assertDatabaseHas('export_jobs', [
+            'id' => $response->json('id'),
+            'public_id' => $response->json('public_id'),
+            'status' => 'pending',
+        ]);
     }
 
     public function test_export_read_queries_grow_by_chunk_instead_of_by_finding(): void

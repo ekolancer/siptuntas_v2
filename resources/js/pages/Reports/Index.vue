@@ -14,6 +14,7 @@ import type {
     Unit,
 } from '@/components/findings/FindingFields.vue';
 import { useAccess } from '@/composables/useAccess';
+import { apiErrorMessage, redirectedToLogin } from '@/lib/apiError';
 type Report = {
     public_id: string;
     id: number;
@@ -86,7 +87,23 @@ async function pollExport(id: string, signal: AbortSignal) {
             headers: { Accept: 'application/json' },
             signal,
         });
-        if (!response.ok) throw new Error('status');
+        if (redirectedToLogin(response)) {
+            exportError.value = 'Sesi Anda berakhir. Masuk kembali, lalu periksa status ekspor.';
+            stopExport();
+            return;
+        }
+        if (!response.ok) {
+            const fallback = response.status === 401 || response.status === 419
+                ? 'Sesi Anda berakhir. Masuk kembali, lalu periksa status ekspor.'
+                : response.status === 403
+                  ? 'Anda tidak dapat memeriksa ekspor ini. Periksa akses dan daftar ekspor.'
+                  : response.status === 429
+                    ? 'Terlalu banyak pemeriksaan. Tunggu sebentar sebelum mencoba lagi.'
+                    : 'Status ekspor belum dapat diperiksa. Coba periksa ekspor ini kembali.';
+            exportError.value = await apiErrorMessage(response, fallback);
+            stopExport();
+            return;
+        }
         const job = await response.json();
         if (signal.aborted) return;
         if (job.status === 'completed') {
@@ -96,7 +113,7 @@ async function pollExport(id: string, signal: AbortSignal) {
         } else if (job.status === 'failed') {
             activeExportId.value = undefined;
             stopExport();
-            exportError.value = 'Ekspor gagal. Ajukan ekspor baru untuk mencoba kembali.';
+            exportError.value = 'Ekspor gagal diproses. Ajukan ekspor baru untuk mencoba kembali.';
         } else {
             exportTimer = setTimeout(() => void pollExport(id, signal), 1500);
         }
@@ -129,7 +146,23 @@ async function queueExport() {
             body: JSON.stringify({ source: source.value, q: q.value }),
             signal,
         });
-        if (!response.ok) throw new Error('queue');
+        if (redirectedToLogin(response)) {
+            exportError.value = 'Sesi Anda berakhir. Masuk kembali, lalu periksa daftar ekspor sebelum mencoba lagi.';
+            stopExport();
+            return;
+        }
+        if (!response.ok) {
+            const fallback = response.status === 401 || response.status === 419
+                ? 'Sesi Anda berakhir. Masuk kembali, lalu periksa daftar ekspor sebelum mencoba lagi.'
+                : response.status === 403
+                  ? 'Anda tidak memiliki akses untuk mengantrekan ekspor.'
+                  : response.status === 429
+                    ? 'Terlalu banyak permintaan ekspor. Tunggu sebentar sebelum mencoba lagi.'
+                    : 'Ekspor belum dapat diantrekan. Periksa filter dan coba lagi.';
+            exportError.value = await apiErrorMessage(response, fallback, ['source', 'q']);
+            stopExport();
+            return;
+        }
         const job = await response.json();
         if (signal.aborted) return;
         activeExportId.value = job.public_id;
@@ -137,8 +170,7 @@ async function queueExport() {
     } catch {
         if (signal.aborted) return;
         stopExport();
-        exportError.value =
-            'Status permintaan belum dapat dipastikan. Periksa daftar ekspor sebelum mengajukan ulang.';
+        exportError.value = 'Status permintaan belum dapat dipastikan. Periksa daftar ekspor sebelum mengajukan ulang.';
     }
 }
 async function checkExistingExport() {

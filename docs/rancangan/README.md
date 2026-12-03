@@ -10,6 +10,7 @@
 >
 > **Dokumen terkait:** [Portal dokumentasi](../README.md), [README proyek](../../README.md)
 
+- [Rencana optimasi pesan validasi](14-rencana-optimasi-pesan-validasi.md): draft tahapan perbaikan ekspor/notifikasi, kontrak pesan aman, aksesibilitas, dan penerimaan regresi.
 - [Rencana perbaikan Tim Verifikator](13-rencana-perbaikan-tim-verifikator.md): implementasi F1–F6 dan bukti validasi; smoke test browser masih menunggu sesi aplikasi.
 - [Rencana akun mandiri dan tim verifikator](12-rencana-tim-verifikator.md): keputusan desain dan status implementasi aktual.
 

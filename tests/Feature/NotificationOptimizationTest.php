@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -82,6 +83,37 @@ class NotificationOptimizationTest extends TestCase
         $this->assertLessThanOrEqual(6, $counts[0], json_encode($counts));
         $this->assertLessThanOrEqual($counts[0] + 1, $counts[1], json_encode($counts));
         $this->assertLessThanOrEqual(55, $counts[2], json_encode($counts));
+    }
+
+    public function test_notification_endpoints_return_json_and_keep_unrelated_records_private(): void
+    {
+        $actor = $this->recipient('global');
+        $other = User::factory()->create(['is_active' => true]);
+        $id = (string) Str::uuid();
+        DB::table('notifications')->insert([
+            ['id' => $id, 'type' => 'test', 'notifiable_type' => User::class, 'notifiable_id' => $actor->id, 'data' => json_encode(['title' => 'Safe']), 'created_at' => now(), 'updated_at' => now()],
+            ['id' => (string) Str::uuid(), 'type' => 'test', 'notifiable_type' => User::class, 'notifiable_id' => $other->id, 'data' => json_encode(['title' => 'Private']), 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->actingAs($actor)->getJson(route('notifications.index'))
+            ->assertOk()
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $id)
+            ->assertJsonMissing(['title' => 'Private']);
+
+        $this->patchJson(route('notifications.read', $id))->assertOk()->assertJsonPath('unread', 0);
+        $this->patchJson(route('notifications.read_all'))->assertOk()->assertJsonPath('unread', 0);
+    }
+
+    public function test_notification_mutation_does_not_change_another_users_notification(): void
+    {
+        $actor = $this->recipient('global');
+        $other = User::factory()->create(['is_active' => true]);
+        $id = (string) Str::uuid();
+        DB::table('notifications')->insert(['id' => $id, 'type' => 'test', 'notifiable_type' => User::class, 'notifiable_id' => $other->id, 'data' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($actor)->patchJson(route('notifications.read', $id))->assertNotFound();
+        $this->assertDatabaseHas('notifications', ['id' => $id, 'read_at' => null]);
     }
 
     public function test_sla_command_read_queries_grow_by_user_chunk(): void
