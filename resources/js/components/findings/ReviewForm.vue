@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import MoneyInput from '@/components/shared/MoneyInput.vue';
 import FindingSelect from '@/components/findings/FindingSelect.vue';
 import FormTextarea from '@/components/shared/FormTextarea.vue';
@@ -118,13 +119,7 @@ function submit() {
                 {{ form.processing ? 'Mengirim penilaian…' : 'Kirim penilaian ke Admin' }}
             </ActionButton>
         </footer>
-        <div
-            v-if="Object.keys(form.errors).length"
-            role="alert"
-            class="sip-tuntas-notice danger mt-4"
-        >
-            <p v-for="(error, key) in form.errors" :key="key">{{ error }}</p>
-        </div>
+        <ValidationSummary :errors="form.errors" />
     </form>
 </template>
 

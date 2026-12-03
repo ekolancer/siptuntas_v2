@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
 import ActionTooltip from '@/components/shared/ActionTooltip.vue';
 import PermanentDeleteButton from '@/components/shared/PermanentDeleteButton.vue';
@@ -439,9 +440,7 @@ const sectionNames: Record<string, string> = {
                             </div>
                         </div>
                     </fieldset>
-                    <div v-if="Object.keys(assignment.errors).length" class="sip-tuntas-notice danger" role="alert">
-                        <p v-for="(message, key) in assignment.errors" :key="key">{{ message }}</p>
-                    </div>
+                    <ValidationSummary :errors="assignment.errors" />
                     <footer class="finding-correction-actions">
                         <button type="button" class="sip-tuntas-button secondary" :disabled="assignment.processing" @click="assignmentDialog?.close()">Batal</button>
                         <button type="submit" class="sip-tuntas-button" :disabled="assignment.processing">{{ assignment.processing ? 'Mengalihkan…' : 'Alihkan inspektorat' }}</button>

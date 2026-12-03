@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, shallowRef } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { CircleAlert } from '@lucide/vue';
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 const issues = shallowRef<
     { control: Control; label: string; message: string }[]
@@ -29,9 +29,9 @@ function focus(control: Control) {
 function message(control: Control) {
     const state = control.validity;
     if (state.customError) return control.validationMessage;
-    if (state.valueMissing) return 'Isian ini wajib dilengkapi.';
+    if (state.valueMissing) return control.tagName === 'SELECT' ? 'Pilih salah satu pilihan.' : control.type === 'checkbox' ? 'Centang persetujuan ini untuk melanjutkan.' : control.type === 'file' ? 'Pilih berkas yang ingin diunggah.' : 'Lengkapi isian ini.';
     if (state.typeMismatch)
-        return 'Gunakan format yang sesuai dengan jenis isian.';
+        return control.type === 'email' ? 'Masukkan alamat email yang lengkap, misalnya nama@instansi.go.id.' : control.type === 'url' ? 'Masukkan tautan lengkap yang diawali https://.' : 'Sesuaikan format isian dengan petunjuk.';
     if (state.rangeUnderflow || state.rangeOverflow)
         return 'Nilai berada di luar rentang yang diizinkan.';
     if (state.tooShort || state.tooLong)
@@ -56,7 +56,7 @@ function invalid(event: Event) {
         'Isian formulir';
     issues.value = [
         ...issues.value.filter((issue) => issue.control !== control),
-        { control, label, message: message(control) },
+        { control, label: label.replace(/\s*\*|\(wajib\)/gi, '').replace(/\s+/g, ' ').trim(), message: message(control) },
     ];
     if (!focusPending) {
         focusPending = true;
@@ -83,57 +83,10 @@ function update(event: Event) {
         @change.capture="update"
         @submit.capture="issues = []"
     >
-        <div
-            v-if="issues.length"
-            class="workspace-validation-notice"
-            role="alert"
-        >
-            <CircleAlert :size="19" aria-hidden="true" />
-            <div>
-                <strong>Periksa kembali isian Anda</strong>
-                <ul>
-                    <li v-for="(issue, index) in issues" :key="index">
-                        <button type="button" @click="focus(issue.control)">
-                            {{ issue.label }}: {{ issue.message }}
-                        </button>
-                    </li>
-                </ul>
-            </div>
-        </div>
+        <ValidationSummary :issues="issues.map(issue => ({ label: issue.label, message: issue.message, activate: () => focus(issue.control) }))" />
         <slot />
     </div>
 </template>
 <style scoped>
-.workspace-validation {
-    min-width: 0;
-}
-.workspace-validation-notice {
-    display: flex;
-    align-items: start;
-    gap: 0.625rem;
-    padding: 0.75rem 0.875rem;
-    margin-bottom: 1rem;
-    border: 1px solid var(--destructive);
-    border-radius: 10px;
-    background: var(--card);
-}
-.workspace-validation-notice > svg {
-    flex-shrink: 0;
-    color: var(--destructive);
-    margin-top: 0.1rem;
-}
-.workspace-validation-notice strong {
-    font-size: 0.85rem;
-}
-.workspace-validation-notice ul {
-    margin-top: 0.4rem;
-    display: grid;
-    gap: 0.35rem;
-}
-.workspace-validation-notice button {
-    text-align: left;
-    font-size: 0.8rem;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-}
+.workspace-validation { min-width: 0; }
 </style>

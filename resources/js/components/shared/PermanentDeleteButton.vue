@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import ActionTooltip from '@/components/shared/ActionTooltip.vue';
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
@@ -66,15 +67,7 @@ function submit() {
                     <FormInput :id="fieldId + '-confirmation'" v-model="form.confirmation" required pattern="HAPUS" autocomplete="off" spellcheck="false" />
                 </div>
             </fieldset>
-            <div
-                v-if="Object.keys(form.errors).length"
-                role="alert"
-                class="sip-tuntas-notice danger"
-            >
-                <p v-for="(error, key) in form.errors" :key="key">
-                    {{ error }}
-                </p>
-            </div>
+            <ValidationSummary :errors="form.errors" />
             <div class="delete-record-actions">
                 <button
                     type="button"

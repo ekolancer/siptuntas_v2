@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import MoneyInput from '@/components/shared/MoneyInput.vue';
 import FormTextarea from '@/components/shared/FormTextarea.vue';
 import { useForm } from '@inertiajs/vue3';
@@ -179,10 +180,7 @@ function submit() {
         </section>
 
         <!-- Kesalahan & kirim -->
-        <div v-if="Object.keys(form.errors).length" role="alert" class="ev-errors">
-            <strong>Periksa kembali isian Anda</strong>
-            <p v-for="(error, key) in form.errors" :key="key">{{ error }}</p>
-        </div>
+        <ValidationSummary :errors="form.errors" />
 
         <footer class="ev-bar">
             <p class="ev-summary" aria-label="Ringkasan pengiriman">

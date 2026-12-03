@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
 import ActionTooltip from '@/components/shared/ActionTooltip.vue';
 import PermanentDeleteButton from '@/components/shared/PermanentDeleteButton.vue';
@@ -571,9 +572,7 @@ function submitAction() {
                     />
                 </div>
                 </fieldset>
-                <div v-if="Object.keys(lifecycle.errors).length" class="sip-tuntas-notice danger" role="alert">
-                    <p v-for="(message, key) in lifecycle.errors" :key="key">{{ message }}</p>
-                </div>
+                <ValidationSummary :errors="lifecycle.errors" />
                 <footer class="report-entry-actions">
                     <button type="button" class="sip-tuntas-button secondary" :disabled="lifecycle.processing" @click="dialog?.close()">Batal</button>
                     <button type="submit" class="sip-tuntas-button" :disabled="lifecycle.processing || (operation === 'reopen' && !lifecycle.affected_finding_ids.length)">

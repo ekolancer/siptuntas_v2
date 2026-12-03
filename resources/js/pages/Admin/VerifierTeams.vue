@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import { computed, nextTick, ref } from 'vue';
 import { Eye, Building2, Users, Pencil, Trash2, Search, ShieldCheck } from '@lucide/vue';
 import { router } from '@inertiajs/vue3';
@@ -100,7 +101,7 @@ function remove() {
         <div class="team-delete-target"><span>Tim yang akan dihapus</span><strong>{{ deleteTarget?.name }}</strong><small>{{ deleteTarget?.code }}</small></div>
         <div class="team-delete-warning" role="note"><p>Keanggotaan dan penugasan unit akan dihapus. Anggota kehilangan akses laporan yang diberikan melalui tim ini.</p><p>Laporan dan riwayat pemeriksaan tetap tersimpan. Penghapusan tim tidak dapat dibatalkan.</p></div>
         <div class="sip-tuntas-field"><label for="team-delete-confirmation">Ketik HAPUS untuk mengonfirmasi</label><WorkspaceInput id="team-delete-confirmation" v-model="deleteConfirmation" required pattern="HAPUS" autocomplete="off" :spellcheck="false" :disabled="deleting !== null" /></div>
-        <div v-if="Object.keys(deleteErrors).length" role="alert" class="team-delete-warning"><p v-for="(error, key) in deleteErrors" :key="key">{{ error }}</p></div>
+        <ValidationSummary :errors="deleteErrors" />
         <footer class="team-delete-actions"><ActionButton type="button" variant="secondary" :disabled="deleting !== null" @click="deleteDialog?.close()">Batal</ActionButton><ActionButton type="submit" variant="danger" :disabled="deleting !== null || deleteConfirmation !== 'HAPUS'">{{ deleting !== null ? 'Menghapus…' : 'Hapus permanen' }}</ActionButton></footer>
       </form>
     </ModalDialog>

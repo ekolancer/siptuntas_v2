@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import { onUnmounted, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import '../../../css/premium-workspace.css';
@@ -37,17 +38,7 @@ onUnmounted(() => {
             <span aria-hidden="true" />
             <p>Memproses permintaan Anda…</p>
         </div>
-        <div
-            v-if="errors && Object.keys(errors).length"
-            class="sip-tuntas-notice danger"
-            role="alert"
-            tabindex="-1"
-        >
-            <strong>Periksa kembali isian Anda.</strong>
-            <ul>
-                <li v-for="(error, key) in errors" :key="key">{{ error }}</li>
-            </ul>
-        </div>
+        <ValidationSummary :errors="errors" />
         <WorkspaceValidation><slot /></WorkspaceValidation>
     </main>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import FileUpload from '@/components/shared/FileUpload.vue';
 import FormInput from '@/components/shared/WorkspaceInput.vue';
 import FormSelect from '@/components/shared/WorkspaceSelect.vue';
@@ -1334,15 +1335,7 @@ function handleRecordAction(key: string, row: Row) {
                     </FormField>
 
                 </div>
-                <div
-                    v-if="Object.keys(form.errors).length"
-                    class="sip-tuntas-notice danger mt-4"
-                    role="alert"
-                >
-                    <p v-for="(error, key) in form.errors" :key="key">
-                        {{ error }}
-                    </p>
-                </div>
+                <ValidationSummary :errors="form.errors" />
                 <div class="admin-dialog-footer">
                     <p>Perubahan dicatat dalam jejak audit.</p>
                     <div class="sip-tuntas-actions">
@@ -1633,15 +1626,7 @@ function handleRecordAction(key: string, row: Row) {
                     <FormInput v-bind="controlAttrs" v-model="action.confirmation" required pattern="HAPUS" autocomplete="off" />
                 </FormField>
 
-                <div
-                    v-if="Object.keys(action.errors).length"
-                    class="sip-tuntas-notice danger mt-4"
-                    role="alert"
-                >
-                    <p v-for="(error, key) in action.errors" :key="key">
-                        {{ error }}
-                    </p>
-                </div>
+                <ValidationSummary :errors="action.errors" />
                 <div class="admin-dialog-footer">
                     <p>Tinjau kembali sebelum mengonfirmasi.</p>
                     <div class="sip-tuntas-actions">

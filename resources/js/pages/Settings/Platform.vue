@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import FormSelect from '@/components/shared/FormSelect.vue';
 import FormInput from '@/components/shared/FormInput.vue';
 import FormTextarea from '@/components/shared/FormTextarea.vue';
@@ -300,10 +301,7 @@ function resetSection(group: SettingsSection) { group.form.reset(); group.form.c
                         <div><h2>{{ sectionTitle(group) }}</h2><p>{{ detailsFor(group.name)?.description }}</p></div>
                     </header>
                     <form class="config-form" :aria-busy="group.form.processing" @submit.prevent="submitSettings(group)">
-                        <div v-if="group.form.hasErrors" class="sip-tuntas-notice danger" role="alert">
-                            <strong>Periksa isian sebelum menyimpan kembali.</strong>
-                            <ul><li v-for="(error, key) in group.form.errors" :key="key">{{ error }}</li></ul>
-                        </div>
+                        <ValidationSummary :errors="group.form.errors" />
                         <fieldset :disabled="group.form.processing || checkingConfirmation" class="config-fields">
                             <legend class="sr-only">{{ sectionTitle(group) }}</legend>
                             <div v-for="(fieldGroup, groupIndex) in fieldGroups(group)" :key="groupIndex" class="config-field-group">
@@ -452,14 +450,7 @@ function resetSection(group: SettingsSection) { group.form.reset(); group.form.c
                         Kirim email uji
                     </button>
                 </form>
-                <p
-                    v-for="(error, key) in smtpTest.errors"
-                    :key="key"
-                    role="alert"
-                    class="mt-2 text-sm text-destructive"
-                >
-                    {{ error }}
-                </p>
+                <ValidationSummary :errors="smtpTest.errors" />
             </section>
 
                 </section>

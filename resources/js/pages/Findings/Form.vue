@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref, toRaw } from 'vue';
 import type { Unit, RecommendationInput } from '@/components/findings/FindingFields.vue';
@@ -66,9 +67,7 @@ function submit() {
             <dl class="report-context"><dt>Laporan pemeriksaan</dt><dd>{{ report.title }}</dd><template v-if="finding"><dt>Temuan terkait</dt><dd>{{ finding.title }}</dd></template></dl>
         </header>
         <form :aria-busy="form.processing" @submit.prevent="submit">
-            <div v-if="Object.keys(errors).length" id="entry-errors" ref="errorSummary" class="error-summary" role="alert" tabindex="-1">
-                <h2>Data belum dapat disimpan</h2><ul><li v-for="(message, key) in errors" :key="key">{{ message }}</li></ul>
-            </div>
+            <div v-if="Object.keys(errors).length" id="entry-errors" ref="errorSummary" tabindex="-1"><ValidationSummary :errors="errors" /></div>
             <p class="required-note">Kolom bertanda <span aria-hidden="true">*</span> wajib diisi.</p>
             <fieldset class="editor-body" :disabled="form.processing">
                 <legend class="sr-only">{{ title }}</legend>

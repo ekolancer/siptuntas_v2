@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import FormInput from '@/components/shared/FormInput.vue';
 import { money } from '@/composables/useAccess';
 import FormTextarea from '@/components/shared/FormTextarea.vue';
@@ -175,10 +176,7 @@ function submit() {
                 >
             </footer>
             </div>
-            <div v-if="Object.keys(form.errors).length" role="alert" class="fz-errors">
-                <strong>Periksa kembali isian Anda</strong>
-                <p v-for="(error, key) in form.errors" :key="key">{{ error }}</p>
-            </div>
+            <ValidationSummary :errors="form.errors" />
     </form>
 </template>
 
