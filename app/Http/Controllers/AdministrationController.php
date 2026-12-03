@@ -239,6 +239,24 @@ class AdministrationController extends Controller
             $records = $q->paginate(20)->withQueryString();
         }
         $units = in_array($resource, ['organizations', 'users'], true) ? $this->query($request, 'organizations')->where('is_active', true)->orderBy('name')->get(['id', 'name', 'organization_level']) : collect();
+        if ($resource === 'organizations') {
+            $hierarchy = DB::table('organizational_units')->get(['id', 'parent_id'])->keyBy('id');
+            $units->each(function ($unit) use ($hierarchy) {
+                $ancestor = $hierarchy->get($unit->id);
+                $visited = [];
+                $depth = 0;
+                while ($ancestor?->parent_id !== null) {
+                    if (! $ancestor || isset($visited[$ancestor->id])) {
+                        $depth = -1;
+                        break;
+                    }
+                    $visited[$ancestor->id] = true;
+                    $ancestor = $hierarchy->get($ancestor->parent_id);
+                    $depth++;
+                }
+                $unit->tree_depth = $depth;
+            });
+        }
         $options = ['units' => $units, 'roles' => [], 'permissions' => []];
         if (in_array($resource, ['organizations', 'users', 'roles'], true)) {
             $options['roles'] = DB::table('roles')->orderBy('name')->get(['id', 'code', 'name']);
@@ -436,11 +454,11 @@ class AdministrationController extends Controller
     private function fields(string $resource, array $options): array
     {
         $field = fn ($name, $label, $type = 'text', $required = false, $opts = []) => compact('name', 'label', 'type', 'required') + ['options' => $opts];
-        $units = collect($options['units'])->map(fn ($r) => ['value' => $r->id, 'label' => $r->name])->all();
+        $units = collect($options['units'])->map(fn ($r) => ['value' => $r->id, 'label' => $r->name, 'tree_depth' => $r->tree_depth ?? null])->all();
         $active = $field('is_active', 'Aktif', 'checkbox');
 
         return match ($resource) {
-            'organizations' => [$field('code', 'Kode', 'text', true), $field('name', 'Nama unit', 'text', true), $field('parent_id', 'Unit induk', 'select', false, $units), $field('organization_level', 'Tingkat organisasi', 'select', true, [['value' => 'eselon1', 'label' => 'Eselon I'], ['value' => 'eselon2', 'label' => 'Eselon II']]), $field('classification', 'Klasifikasi', 'select', true, [['value' => 'general', 'label' => 'Unit umum'], ['value' => 'inspectorate', 'label' => 'Inspektorat']]), $active],
+            'organizations' => [$field('code', 'Kode', 'text', true), $field('name', 'Nama unit', 'text', true), $field('organization_level', 'Tingkat organisasi', 'select', true, [['value' => 'eselon1', 'label' => 'Eselon I'], ['value' => 'eselon2', 'label' => 'Eselon II']]), $field('classification', 'Klasifikasi', 'select', true, [['value' => 'general', 'label' => 'Unit umum'], ['value' => 'inspectorate', 'label' => 'Inspektorat']]), $field('parent_id', 'Unit induk', 'select', false, $units), $active],
             'users' => [$field('name', 'Nama', 'text', true), $field('username', 'Username', 'text', true), $field('email', 'Email', 'email', true), $field('password', 'Password awal / baru (kosongkan saat tidak diganti)', 'password'), $field('password_confirmation', 'Konfirmasi password', 'password'), $active],
             'roles' => [$field('code', 'Kode role', 'text', true), $field('name', 'Nama role', 'text', true), $field('description', 'Deskripsi', 'textarea'), $active],
             default => abort(404),

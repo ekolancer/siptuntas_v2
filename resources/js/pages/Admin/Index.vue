@@ -20,7 +20,7 @@ import WorkspaceValue from '@/components/shared/WorkspaceValue.vue';
 import { dateTime } from '@/composables/useAccess';
 import { Info, Plus, Download, ShieldCheck, KeyRound, LockKeyhole, ShieldOff, Archive, ChevronDown, Search, UserRound, Mail, Building2, CalendarDays, SquarePen, FileText, RotateCcw } from '@lucide/vue';
 import { Check, CircleX } from '@lucide/vue';
-type Option = { value: string | number; label: string };
+type Option = { value: string | number; label: string; tree_depth?: number | null };
 type Field = {
     name: string;
     label: string;
@@ -315,6 +315,20 @@ const target = ref<Row | null>(null);
 const details = ref<Row | null>(null);
 const detailDialog = ref<InstanceType<typeof ModalDialog>>();
 const form = useForm<Record<string, Value>>({});
+function fieldOptions(field: Field): Option[] {
+    if (!isOrganizationDirectory.value || field.name !== 'parent_id') return field.options ?? [];
+    const depth = form.organization_level === 'eselon1' ? 0 : form.organization_level === 'eselon2' ? 1 : -1;
+    return (field.options ?? []).filter(option => option.tree_depth === depth && Number(option.value) !== editing.value);
+}
+watch(() => form.organization_level, () => {
+    if (!isOrganizationDirectory.value || !form.parent_id) return;
+    const parentField = props.fields.find(field => field.name === 'parent_id');
+    if (parentField && !fieldOptions(parentField).some(option => String(option.value) === String(form.parent_id))) {
+        form.parent_id = '';
+        form.clearErrors('parent_id');
+    }
+});
+
 const confirmation = useForm({ password: '' });
 const confirmationError = ref('');
 const action = useForm({
@@ -670,15 +684,6 @@ function roleName(row: Row) {
             ?.name ?? (roleId ? `Role #${String(roleId)}` : 'Belum ditetapkan')
     );
 }
-function assignmentUnitName(row: Row) {
-    const assignment = row.assignment as Record<string, unknown> | null;
-    if (!assignment) return 'Akses belum ditetapkan';
-    if (assignment.scope_type === 'global') return 'Seluruh unit';
-    if (assignment.scope_type === 'verifier_team') return assignment.has_active_scope ? 'Cakupan tim aktif' : 'Belum memiliki cakupan tim aktif';
-    return typeof assignment.scope_unit_name === 'string'
-        ? assignment.scope_unit_name
-        : 'Unit penugasan belum tersedia';
-}
 function scopeName(row: Row) {
     const assignment = row.assignment as Record<string, unknown> | null;
     if (!assignment) return 'Akses belum ditetapkan';
@@ -691,7 +696,7 @@ function scopeName(row: Row) {
         verifier_team: 'Tim Verifikator',
     };
     if (scope === 'global') return labels.global;
-    if (scope === 'verifier_team') return labels.verifier_team;
+    if (scope === 'verifier_team') return assignment.has_active_scope ? 'Sesuai Tim' : 'Belum ada Tim';
     const unit = props.options?.units?.find(
         (option) => String(option.id) === String(assignment.scope_unit_id),
     );
@@ -1060,7 +1065,7 @@ function handleRecordAction(key: string, row: Row) {
                     <template v-else-if="isUserDirectory">
                         <th scope="col">Pengguna</th>
                         <th scope="col">Email</th>
-                        <th scope="col">Role dan Scope</th>
+                        <th scope="col">Role dan cakupan akses</th>
                         <th scope="col">Status</th>
                         <th scope="col">Aksi</th>
                     </template>
@@ -1145,8 +1150,8 @@ function handleRecordAction(key: string, row: Row) {
                         <td>{{ display(row, 'email') }}</td>
                         <td>
                             <div class="access-table-role">
-                                <strong>{{ roleName(row) }} - {{ row.work_unit_name ?? 'Unit kerja belum tersedia' }}</strong>
-                                <small>{{ assignmentUnitName(row) }}</small>
+                                <strong>{{ roleName(row) }}</strong>
+                                <small>{{ scopeName(row) }}</small>
                             </div>
                         </td>
                         <td>
@@ -1290,6 +1295,7 @@ function handleRecordAction(key: string, row: Row) {
                             v-else-if="field.type === 'select'"
                             v-bind="controlAttrs"
                             :name="field.name"
+                            :disabled="isOrganizationDirectory && field.name === 'parent_id' && !form.organization_level"
                             v-model="form[field.name]"
                             :required="field.required"
                         >
@@ -1297,7 +1303,7 @@ function handleRecordAction(key: string, row: Row) {
                                 Pilih {{ field.label.toLowerCase() }}
                             </option>
                             <option
-                                v-for="option in field.options ?? []"
+                                v-for="option in fieldOptions(field)"
                                 :key="option.value"
                                 :value="option.value"
                             >

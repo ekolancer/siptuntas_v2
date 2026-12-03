@@ -124,10 +124,12 @@ class ReportWorkspaceTest extends TestCase
                 'recommendations' => [['content' => 'Saran', 'kind' => 'nonfinancial']]]],
         ]);
         $this->get('/laporan')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('filters.year', (string) $year)->has('reports.data', 2)
+            ->where('filters.year', '')->has('reports.data', 3)
             ->where('reports.data.0.title', 'Audit 03-20'));
         $this->get('/laporan?date_order=asc')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('reports.data.0.title', 'Audit 01-10'));
+            ->where('reports.data.0.title', 'Audit tahun lalu'));
+        $this->get('/laporan?year='.$year)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('filters.year', (string) $year)->has('reports.data', 2));
         $this->get('/laporan?year=')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->has('reports.data', 3)->where('summary.reports', 3));
         $this->get('/laporan?year='.($year - 1))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page

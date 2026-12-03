@@ -21,6 +21,7 @@ type Report = {
     title: string;
     source: string;
     report_date: string;
+    audit_year: number | null;
     report_number?: string;
     lifecycle_status: string;
     findings_count?: number;
@@ -212,7 +213,7 @@ function resetFilters() {
     q.value = '';
     unit.value = '';
     status.value = '';
-    year.value = String(new Date().getFullYear());
+    year.value = '';
     dateOrder.value = 'desc';
     applyFilters();
 }
@@ -377,10 +378,10 @@ watch(() => props.filters, (filters) => {
                                 <button
                                     type="button"
                                     class="report-date-sort"
-                                    :title="dateOrder === 'asc' ? 'Urutkan tanggal terbaru dahulu' : 'Urutkan tanggal terlama dahulu'"
+                                    :title="dateOrder === 'asc' ? 'Urutkan tahun audit terbaru dahulu' : 'Urutkan tahun audit terlama dahulu'"
                                     @click="dateOrder = dateOrder === 'asc' ? 'desc' : 'asc'"
                                 >
-                                    Tanggal
+                                    Tahun Audit
                                     <ArrowUp v-if="dateOrder === 'asc'" :size="14" aria-hidden="true" />
                                     <ArrowDown v-else :size="14" aria-hidden="true" />
                                 </button>
@@ -414,7 +415,7 @@ watch(() => props.filters, (filters) => {
                                     report.source
                                 }}</span>
                             </td>
-                            <td>{{ report.report_date.slice(0, 10) }}</td>
+                            <td>{{ report.audit_year ?? 'Belum diisi' }}</td>
                             <td>
                                 <StatusBadge
                                     :status="report.lifecycle_status"

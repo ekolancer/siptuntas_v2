@@ -68,7 +68,7 @@ class ReportController extends Controller
             'year' => ['nullable', 'integer', 'between:1900,2200'],
             'date_order' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
-        $year = $request->has('year') ? ($filter['year'] ?? null) : now()->year;
+        $year = $filter['year'] ?? null;
         $dateOrder = $filter['date_order'] ?? 'desc';
         $visible = $this->access->findings($request->user());
         $reports = $this->access->reports($request->user())->whereNull('archived_at')
@@ -90,7 +90,7 @@ class ReportController extends Controller
             'open_reports' => (clone $reports)->where('lifecycle_status', 'open')->count(),
         ];
         $reports = $reports->withCount(['findings' => fn ($q) => $q->whereIn('id', (clone $visible)->select('id'))])
-            ->orderBy('report_date', $dateOrder)->orderBy('id', $dateOrder)->paginate(20)->withQueryString();
+            ->orderBy('audit_year', $dateOrder)->orderBy('report_date', $dateOrder)->orderBy('id', $dateOrder)->paginate(20)->withQueryString();
 
         return Inertia::render('Reports/Index', [
             'reports' => $reports, 'summary' => $summary, 'years' => $years,
