@@ -2,35 +2,32 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\AdministrationController;
 use App\Models\User;
 use App\Services\SettingsService;
+use Database\Seeders\BnpbOrganizationSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class AdministrationTest extends TestCase
 {
+    use RefreshDatabase;
+
     private int $unit;
 
     protected function setUp(): void
     {
         parent::setUp();
-        if (! getenv('SIP_TUNTAS_DB_TESTS')) {
-            $this->markTestSkipped('Set SIP_TUNTAS_DB_TESTS=1 with a dedicated PostgreSQL *_test database to run integration tests.');
-        }
-        $connection = config('database.default');
-        if ($connection !== 'pgsql' || ! str_ends_with((string) config('database.connections.pgsql.database'), '_test')) {
-            $this->fail('Administrative integration tests require a dedicated PostgreSQL database ending in _test.');
-        }
-        $this->artisan('migrate:fresh', ['--force' => true])->assertExitCode(0);
         $this->withoutVite();
         $this->unit = DB::table('organizational_units')->insertGetId(['code' => 'TEST', 'name' => 'Test unit', 'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
     }
 
     private function actor(array $codes, string $roleName = 'Custom access manager'): User
     {
-        $employee = DB::table('employees')->insertGetId(['organizational_unit_id' => $this->unit, 'name' => 'Test employee', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
-        $user = User::factory()->create(['employee_id' => $employee, 'is_active' => true, 'auth_version' => 0]);
+        $user = User::factory()->create(['is_active' => true, 'auth_version' => 0]);
         $role = DB::table('roles')->insertGetId(['code' => 'custom-'.uniqid(), 'name' => $roleName, 'is_active' => true, 'lock_version' => 0, 'created_at' => now(), 'updated_at' => now()]);
         foreach ($codes as $code) {
             $p = DB::table('permissions')->where('code', $code)->value('id') ?? DB::table('permissions')->insertGetId(['code' => $code, 'module' => explode('.', $code)[0], 'description' => $code, 'resource_kind' => 'test', 'created_at' => now(), 'updated_at' => now()]);
@@ -59,13 +56,12 @@ class AdministrationTest extends TestCase
         $this->assertDatabaseMissing('roles', ['code' => 'unauthorized']);
     }
 
-    public function test_create_account_requires_employee_and_hashes_password(): void
+    public function test_create_account_without_employee_hashes_password(): void
     {
         $actor = $this->actor(['users.manage', 'users.view']);
-        $this->actingAs($actor)->post('/administrasi/users', ['name' => 'Account', 'email' => 'account@example.test', 'username' => 'account', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertSessionHasErrors('employee_id');
-        $employee = DB::table('employees')->insertGetId(['organizational_unit_id' => $this->unit, 'name' => 'Account employee', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
-        $this->post('/administrasi/users', ['employee_id' => $employee, 'name' => 'Account', 'email' => 'account@example.test', 'username' => 'account', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertRedirect();
+        $this->actingAs($actor)->post('/administrasi/users', ['name' => 'Account', 'email' => 'account@example.test', 'username' => 'account', 'is_active' => true, 'password' => 'Synthetic-password-42', 'password_confirmation' => 'Synthetic-password-42'])->assertRedirect()->assertSessionHasNoErrors();
         $user = DB::table('users')->where('email', 'account@example.test')->first();
+        $this->assertNotNull($user);
         $this->assertTrue(Hash::check('Synthetic-password-42', $user->password));
         $this->assertStringNotContainsString('Synthetic-password-42', json_encode(DB::table('audit_logs')->get()));
     }
@@ -83,20 +79,21 @@ class AdministrationTest extends TestCase
         app(SettingsService::class)->put('smtp.password', 'fixture-hidden', null, true);
         $this->actingAs($actor)->get('/pengaturan/aplikasi')->assertOk()->assertDontSee('fixture-hidden');
     }
+
     public function test_organization_validation_accepts_seeded_hierarchy_and_protects_root(): void
     {
-        $controller = app(\App\Http\Controllers\AdministrationController::class);
+        $controller = app(AdministrationController::class);
         $validate = new \ReflectionMethod($controller, 'validateOrganization');
         $validate->invoke($controller, null, ['parent_id' => $this->unit, 'organization_level' => 'eselon1', 'is_active' => true]);
         $this->addToAssertionCount(1);
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('Akar organisasi tidak dapat dinonaktifkan.');
         $validate->invoke($controller, $this->unit, ['parent_id' => null, 'organization_level' => 'eselon1', 'is_active' => false]);
     }
 
     public function test_organization_seeder_preserves_existing_changes_on_repeat(): void
     {
-        $seeder = new \Database\Seeders\BnpbOrganizationSeeder;
+        $seeder = new BnpbOrganizationSeeder;
         $seeder->run();
         $count = DB::table('organizational_units')->count();
         DB::table('organizational_units')->where('code', 'IRTAMA')->update(['name' => 'Nama hasil perubahan', 'is_active' => false]);
@@ -108,15 +105,16 @@ class AdministrationTest extends TestCase
     public function test_organization_filter_includes_ancestor_context_in_tree_order(): void
     {
         $actor = $this->actor(['organizational_units.view']);
-        (new \Database\Seeders\BnpbOrganizationSeeder)->run();
+        (new BnpbOrganizationSeeder)->run();
         $this->actingAs($actor)->get('/administrasi/organizations?search=INSPEKTORAT%20III')
             ->assertOk()->assertInertia(fn ($page) => $page
-                ->component('Admin/Index')->has('records.data', 3)
-                ->where('records.data.0.code', 'BNPB')
-                ->where('records.data.1.code', 'IRTAMA')
-                ->where('records.data.2.code', 'IR-III')
-                ->where('records.data.2.tree_depth', 2));
+            ->component('Admin/Index')->has('records.data', 3)
+            ->where('records.data.0.code', 'BNPB')
+            ->where('records.data.1.code', 'IRTAMA')
+            ->where('records.data.2.code', 'IR-III')
+            ->where('records.data.2.tree_depth', 2));
     }
+
     public function test_organization_lifecycle_preserves_children_and_allows_unused_leaf_deletion(): void
     {
         $actor = $this->actor(['organizational_units.view', 'organizational_units.manage', 'organizational_units.delete']);
@@ -133,16 +131,19 @@ class AdministrationTest extends TestCase
         $this->postJson('/administrasi/organizations/'.$parent.'/arsipkan')->assertRedirect();
         $this->assertDatabaseHas('organizational_units', ['id' => $parent, 'is_active' => false]);
     }
-    public function test_active_employee_blocks_unit_deactivation_through_both_paths(): void
+
+    public function test_verifier_team_assignment_blocks_unit_deactivation_through_both_paths(): void
     {
         $actor = $this->actor(['organizational_units.view', 'organizational_units.manage']);
         $unit = DB::table('organizational_units')->insertGetId(['code' => 'STAFFED', 'name' => 'Staffed unit', 'parent_id' => $this->unit, 'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => true]);
-        DB::table('employees')->insert(['name' => 'Assigned employee', 'organizational_unit_id' => $unit, 'is_active' => true]);
+        $team = DB::table('verifier_teams')->insertGetId(['code' => 'ASSIGNED', 'name' => 'Assigned team', 'is_active' => true]);
+        DB::table('verifier_team_units')->insert(['verifier_team_id' => $team, 'organizational_unit_id' => $unit]);
         $this->actingAs($actor);
         $this->postJson('/administrasi/organizations/'.$unit.'/arsipkan')->assertUnprocessable();
         $this->putJson('/administrasi/organizations/'.$unit, ['code' => 'STAFFED', 'name' => 'Staffed unit', 'parent_id' => $this->unit, 'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => false])->assertUnprocessable();
         $this->assertDatabaseHas('organizational_units', ['id' => $unit, 'is_active' => true]);
     }
+
     public function test_tree_pagination_keeps_large_branches_whole(): void
     {
         $actor = $this->actor(['organizational_units.view']);
@@ -154,8 +155,8 @@ class AdministrationTest extends TestCase
         }
         $this->actingAs($actor)->get('/administrasi/organizations')
             ->assertOk()->assertInertia(fn ($page) => $page->component('Admin/Index')
-                ->where('records.total', 27)->where('records.last_page', 2)
-                ->has('records.data', 13)->where('records.from', 1)->where('records.to', 13));
+            ->where('records.total', 27)->where('records.last_page', 2)
+            ->has('records.data', 13)->where('records.from', 1)->where('records.to', 13));
         $this->get('/administrasi/organizations?page=2')->assertOk()
             ->assertInertia(fn ($page) => $page->component('Admin/Index')
                 ->has('records.data', 14)->where('records.from', 14)->where('records.to', 27));
@@ -168,6 +169,7 @@ class AdministrationTest extends TestCase
         $this->actingAs($actor)->putJson('/administrasi/organizations/'.$this->unit, ['code' => 'TEST', 'name' => 'Updated legacy root', 'parent_id' => null, 'organization_level' => 'eselon1', 'classification' => 'general', 'is_active' => true])->assertRedirect();
         $this->assertDatabaseHas('organizational_units', ['id' => $this->unit, 'name' => 'Updated legacy root']);
     }
+
     public function test_active_scope_assignment_blocks_deactivation_and_preserves_history(): void
     {
         $actor = $this->actor(['organizational_units.view', 'organizational_units.manage', 'organizational_units.delete']);

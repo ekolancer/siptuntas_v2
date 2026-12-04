@@ -39,7 +39,11 @@ watch(
 const matching = computed(() =>
     props.items.filter((item) => !active.value || item.group === active.value),
 );
-const shown = computed(() => [...matching.value].sort((a, b) => (a.days_remaining ?? 60) - (b.days_remaining ?? 60)).slice(0, 10));
+const shown = computed(() =>
+    [...matching.value]
+        .sort((a, b) => (a.days_remaining ?? 60) - (b.days_remaining ?? 60))
+        .slice(0, 10),
+);
 const queueTotal = computed(() =>
     active.value
         ? (props.queues[active.value] ?? 0)
@@ -84,7 +88,9 @@ const ring = computed(() =>
     <div class="pic-overview">
         <div class="pic-widgets">
             <section class="pic-panel">
-                <h2 class="dashboard-widget-title">Antrean Tindak Lanjut PIC</h2>
+                <h2 class="dashboard-widget-title">
+                    Antrean Tindak Lanjut PIC
+                </h2>
                 <ul class="pic-queues">
                     <li v-for="(label, stage) in stages" :key="stage">
                         <button
@@ -102,7 +108,9 @@ const ring = computed(() =>
                 </ul>
             </section>
             <section class="pic-panel">
-                <h2 class="dashboard-widget-title">Distribusi Saran Per Status</h2>
+                <h2 class="dashboard-widget-title">
+                    Distribusi Saran Per Status
+                </h2>
                 <div class="pic-status">
                     <div
                         v-dashboard-motion:ring="ring"
@@ -144,7 +152,9 @@ const ring = computed(() =>
             </section>
         </div>
         <section class="pic-panel">
-            <h2 class="dashboard-widget-title">Daftar Saran Untuk Tindak Lanjut</h2>
+            <h2 class="dashboard-widget-title">
+                Daftar Saran Untuk Tindak Lanjut
+            </h2>
             <p
                 v-if="active || queueTotal > shown.length"
                 class="pic-result"
@@ -166,9 +176,15 @@ const ring = computed(() =>
                     <thead>
                         <tr>
                             <th scope="col">Nomor laporan</th>
-                            <th scope="col" class="pic-table-centered">Sumber</th>
-                            <th scope="col" class="pic-table-centered">Tahap</th>
-                            <th scope="col" class="pic-table-centered">Tenggat Waktu</th>
+                            <th scope="col" class="pic-table-centered">
+                                Sumber
+                            </th>
+                            <th scope="col" class="pic-table-centered">
+                                Tahap
+                            </th>
+                            <th scope="col" class="pic-table-centered">
+                                Tenggat Waktu
+                            </th>
                             <th scope="col" class="pic-table-centered">Aksi</th>
                         </tr>
                     </thead>
@@ -177,11 +193,25 @@ const ring = computed(() =>
                             <th scope="row">
                                 {{ item.report_number || 'Belum bernomor' }}
                             </th>
-                            <td class="pic-table-centered">{{ item.source }}</td>
-                            <td class="pic-table-centered">{{ stageLabels[item.stage] ?? item.stage }}</td>
                             <td class="pic-table-centered">
-                                <span class="pic-sla-status" :data-status="item.sla_status ?? 'normal'">
-                                    {{ item.sla_status ?? '—' }} · {{ (item.days_overdue ?? 0) > 0 ? `Terlambat ${item.days_overdue} hari` : item.days_remaining === 0 ? 'Tenggat hari ini' : `Sisa ${item.days_remaining ?? 60} hari` }}
+                                {{ item.source }}
+                            </td>
+                            <td class="pic-table-centered">
+                                {{ stageLabels[item.stage] ?? item.stage }}
+                            </td>
+                            <td class="pic-table-centered">
+                                <span
+                                    class="pic-sla-status"
+                                    :data-status="item.sla_status ?? 'normal'"
+                                >
+                                    {{ item.sla_status ?? '—' }} ·
+                                    {{
+                                        (item.days_overdue ?? 0) > 0
+                                            ? `Terlambat ${item.days_overdue} hari`
+                                            : item.days_remaining === 0
+                                              ? 'Tenggat hari ini'
+                                              : `Sisa ${item.days_remaining ?? 60} hari`
+                                    }}
                                 </span>
                             </td>
                             <td class="pic-table-centered">
@@ -190,9 +220,11 @@ const ring = computed(() =>
                                         :href="`/temuan/${item.finding_id}`"
                                         class="pic-open-action"
                                         :aria-label="`Buka laporan ${item.report_number || 'tanpa nomor'}`"
-                                        ><span>Buka laporan</span><ChevronRight :size="14" aria-hidden="true" /></Link
-                                    ></ActionButton
-                                >
+                                        ><span>Buka laporan</span
+                                        ><ChevronRight
+                                            :size="14"
+                                            aria-hidden="true" /></Link
+                                ></ActionButton>
                             </td>
                         </tr>
                         <tr v-if="!shown.length">
@@ -244,7 +276,9 @@ h2 {
     border-radius: 0.5rem;
     text-align: start;
     cursor: pointer;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
 }
 .pic-queues button svg {
     transition: rotate 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -351,7 +385,9 @@ h2 {
     font-size: 0.75rem;
     font-weight: 600;
     box-shadow: 0 1px 3px color-mix(in srgb, var(--primary) 16%, transparent);
-    transition: background-color 150ms ease, box-shadow 150ms ease;
+    transition:
+        background-color 150ms ease,
+        box-shadow 150ms ease;
 }
 .pic-table :deep(.sip-tuntas-button:hover) {
     box-shadow: 0 2px 6px color-mix(in srgb, var(--primary) 22%, transparent);

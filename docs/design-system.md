@@ -1,11 +1,11 @@
 # Komponen antarmuka SIP-TUNTAS
 
-| Metadata | Nilai |
-|---|---|
-| Diperbarui | 2026-11-30 |
-| Status | Referensi struktur dan implementasi komponen yang tersedia |
-| Pemilik | TBD |
-| Terkait | [Token warna](./color-tokens.md), [Panduan custom layout](./panduan-custom-layout.md), [Dashboard](./dashboard-design.md) |
+| Metadata   | Nilai                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Diperbarui | 2026-11-30                                                                                                                |
+| Status     | Referensi struktur dan implementasi komponen yang tersedia                                                                |
+| Pemilik    | TBD                                                                                                                       |
+| Terkait    | [Token warna](./color-tokens.md), [Panduan custom layout](./panduan-custom-layout.md), [Dashboard](./dashboard-design.md) |
 
 Komponen frontend dikelompokkan menurut pemilik fitur di `resources/js/components/`:
 `shared/` untuk kontrol lintas fitur, `administration/`, `findings/`, `reports/`,

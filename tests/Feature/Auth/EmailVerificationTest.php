@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Features;
@@ -14,115 +15,61 @@ class EmailVerificationTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_email_verification_screen_is_disabled(): void
     {
-        parent::setUp();
-
-        $this->skipUnlessFortifyHas(Features::emailVerification());
+        $this->assertFalse(Features::enabled(Features::emailVerification()));
+        $this->actingAs(User::factory()->unverified()->create())->get('/email/verify')->assertNotFound();
     }
 
-    public function test_email_verification_screen_can_be_rendered()
+    public function test_unverified_users_are_not_forced_into_disabled_email_verification(): void
     {
-        $user = User::factory()->unverified()->create();
-
-        $response = $this->actingAs($user)->get(route('verification.notice'));
-
-        $response->assertOk();
+        $this->actingAs(User::factory()->unverified()->create())->get(route('appearance.edit'))->assertOk();
     }
 
-    public function test_unverified_users_are_redirected_to_the_email_verification_prompt(): void
+    public function test_valid_signed_link_cannot_verify_email_when_feature_is_disabled(): void
     {
         $user = User::factory()->unverified()->create();
-
-        $response = $this->actingAs($user)->get(route('appearance.edit'));
-
-        $response->assertRedirect(route('verification.notice'));
-    }
-
-    public function test_email_can_be_verified()
-    {
-        $user = User::factory()->unverified()->create();
-
-        Event::fake();
-
-        $verificationUrl = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes(60),
-            ['id' => $user->id, 'hash' => sha1($user->email)],
-        );
-
-        $response = $this->actingAs($user)->get($verificationUrl);
-
-        Event::assertDispatched(Verified::class);
-
-        $this->assertTrue($user->fresh()->hasVerifiedEmail());
-        $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
-    }
-
-    public function test_email_is_not_verified_with_invalid_hash()
-    {
-        $user = User::factory()->unverified()->create();
-
-        Event::fake();
-
-        $verificationUrl = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes(60),
-            ['id' => $user->id, 'hash' => sha1('wrong-email')],
-        );
-
-        $this->actingAs($user)->get($verificationUrl);
-
-        Event::assertNotDispatched(Verified::class);
+        $this->assertVerificationBlocked($user, $user->id, sha1($user->email));
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }
 
-    public function test_email_is_not_verified_with_invalid_user_id(): void
+    public function test_invalid_hash_cannot_verify_email(): void
     {
         $user = User::factory()->unverified()->create();
-
-        Event::fake();
-
-        $verificationUrl = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes(60),
-            ['id' => 123, 'hash' => sha1($user->email)],
-        );
-
-        $this->actingAs($user)->get($verificationUrl);
-
-        Event::assertNotDispatched(Verified::class);
+        $this->assertVerificationBlocked($user, $user->id, sha1('wrong-email'));
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }
 
-    public function test_verified_user_is_redirected_to_dashboard_from_verification_prompt(): void
+    public function test_another_user_id_cannot_verify_email(): void
     {
-        $user = User::factory()->create();
-
-        Event::fake();
-
-        $response = $this->actingAs($user)->get(route('verification.notice'));
-
-        Event::assertNotDispatched(Verified::class);
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $user = User::factory()->unverified()->create();
+        $other = User::factory()->unverified()->create();
+        $this->assertVerificationBlocked($user, $other->id, sha1($other->email));
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+        $this->assertFalse($other->fresh()->hasVerifiedEmail());
     }
 
-    public function test_already_verified_user_visiting_verification_link_is_redirected_without_firing_event_again(): void
+    public function test_verified_user_cannot_access_disabled_verification_prompt(): void
+    {
+        Event::fake([Verified::class]);
+        $this->actingAs(User::factory()->create())->get('/email/verify')->assertNotFound();
+        Event::assertNotDispatched(Verified::class);
+    }
+
+    public function test_verification_link_for_verified_user_does_not_fire_event_again(): void
     {
         $user = User::factory()->create();
-
-        Event::fake();
-
-        $verificationUrl = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes(60),
-            ['id' => $user->id, 'hash' => sha1($user->email)],
-        );
-
-        $this->actingAs($user)->get($verificationUrl)
-            ->assertRedirect(route('dashboard', absolute: false).'?verified=1');
-
-        Event::assertNotDispatched(Verified::class);
+        $this->assertVerificationBlocked($user, $user->id, sha1($user->email));
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    }
+
+    private function assertVerificationBlocked(User $user, int $id, string $hash): void
+    {
+        Event::fake([Verified::class]);
+        $url = URL::to('/email/verify/'.$id.'/'.$hash).'?expires='.now()->addMinutes(60)->timestamp;
+        $url .= '&signature='.hash_hmac('sha256', $url, config('app.key'));
+        $this->assertTrue(URL::hasValidSignature(Request::create($url)));
+        $this->actingAs($user)->get($url)->assertNotFound();
+        Event::assertNotDispatched(Verified::class);
     }
 }

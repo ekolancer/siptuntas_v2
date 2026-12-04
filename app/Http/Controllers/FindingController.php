@@ -71,6 +71,7 @@ class FindingController extends Controller
         return $this->correctionPage($request, $finding, 'recommendation-correct', $recommendation);
     }
 
+    /** @return array<string, mixed> */
     private function recommendationData(Request $request, bool $creating = false): array
     {
         if ($creating) {

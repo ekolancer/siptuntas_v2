@@ -69,19 +69,19 @@ Admin tidak menginput status atau nominal keputusan kedua. Persetujuan Admin men
 
 ## 2. Status dan input wajib
 
-| Elemen | Aturan existing |
-| --- | --- |
-| Kardinalitas | Setiap temuan wajib memiliki 1 sampai 200 saran aktif; saran dapat berupa keuangan maupun nonkeuangan. |
-| Status resmi saran | BTL, BSS, atau SS. SS/BSS berasal dari penilaian Verifikator yang disetujui Admin, bukan sekadar pengajuan bukti atau usulan penilaian. |
-| Penyelesaian temuan | Tuntas hanya jika seluruh saran aktif SS yang berlaku. Selain itu belum tuntas. |
-| Progres temuan | Belum ada saran SS, Parsial jika sebagian saran SS, dan Tuntas jika seluruhnya SS pada detail temuan. Persentase menghitung jumlah saran SS, bukan nominal atau bobot substansi. |
-| Agregat internal temuan | `business_status` tetap SS jika semua saran SS; BSS jika ada BSS atau sebagian SS; selain itu BTL. Ini ringkasan teknis, bukan penilaian setiap saran. BSS tidak sama dengan Parsial. |
-| Tahap proses per saran | Menunggu bukti PIC, Menunggu Verifikator, Menunggu validasi Admin, Perbaikan PIC, Perbaikan Verifikator, atau Selesai. Terpisah dari status resmi. |
-| Usulan dan deskripsi verifikasi | Verifikator wajib memilih SS/BSS serta mengisi dasar penilaian untuk setiap saran target. |
-| Nilai keuangan | Nilai pengajuan dan penilaian wajib diisi untuk saran keuangan; nominal dilarang pada nonkeuangan. Nilai penilaian SS sama dengan acuan saran; BSS antara nol dan acuan. |
-| Nilai temuan | Acuan temuan berasal dari jumlah acuan saran keuangan aktif. Nilai diakui mengikuti persetujuan yang masih berlaku, bukan nilai pengajuan. Sisa nol tidak otomatis berarti SS. |
-| Arahan perbaikan | Wajib ketika BSS; terpisah dari teks saran pemeriksaan asli. |
-| Pengembalian | Tujuan, alasan, saran terdampak, pelaksana, dan waktu dicatat. |
+| Elemen                          | Aturan existing                                                                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kardinalitas                    | Setiap temuan wajib memiliki 1 sampai 200 saran aktif; saran dapat berupa keuangan maupun nonkeuangan.                                                                                |
+| Status resmi saran              | BTL, BSS, atau SS. SS/BSS berasal dari penilaian Verifikator yang disetujui Admin, bukan sekadar pengajuan bukti atau usulan penilaian.                                               |
+| Penyelesaian temuan             | Tuntas hanya jika seluruh saran aktif SS yang berlaku. Selain itu belum tuntas.                                                                                                       |
+| Progres temuan                  | Belum ada saran SS, Parsial jika sebagian saran SS, dan Tuntas jika seluruhnya SS pada detail temuan. Persentase menghitung jumlah saran SS, bukan nominal atau bobot substansi.      |
+| Agregat internal temuan         | `business_status` tetap SS jika semua saran SS; BSS jika ada BSS atau sebagian SS; selain itu BTL. Ini ringkasan teknis, bukan penilaian setiap saran. BSS tidak sama dengan Parsial. |
+| Tahap proses per saran          | Menunggu bukti PIC, Menunggu Verifikator, Menunggu validasi Admin, Perbaikan PIC, Perbaikan Verifikator, atau Selesai. Terpisah dari status resmi.                                    |
+| Usulan dan deskripsi verifikasi | Verifikator wajib memilih SS/BSS serta mengisi dasar penilaian untuk setiap saran target.                                                                                             |
+| Nilai keuangan                  | Nilai pengajuan dan penilaian wajib diisi untuk saran keuangan; nominal dilarang pada nonkeuangan. Nilai penilaian SS sama dengan acuan saran; BSS antara nol dan acuan.              |
+| Nilai temuan                    | Acuan temuan berasal dari jumlah acuan saran keuangan aktif. Nilai diakui mengikuti persetujuan yang masih berlaku, bukan nilai pengajuan. Sisa nol tidak otomatis berarti SS.        |
+| Arahan perbaikan                | Wajib ketika BSS; terpisah dari teks saran pemeriksaan asli.                                                                                                                          |
+| Pengembalian                    | Tujuan, alasan, saran terdampak, pelaksana, dan waktu dicatat.                                                                                                                        |
 
 **BTL** berarti belum ditindaklanjuti sebagai status awal. Dalam aplikasi, BTL juga digunakan ketika penilaian resmi tidak lagi berlaku, sehingga tidak selalu berarti belum pernah ada pengajuan. **BSS** berarti belum sesuai dan **SS** berarti sesuai. Nilai sisa nol tidak otomatis berarti SS.
 
@@ -159,13 +159,13 @@ Dokumen ini tidak menyatakan migration telah diterapkan pada suatu database. Sta
 
 Dasar pemeriksaan implementasi:
 
-| Sumber | Aturan yang ditelusuri |
-| --- | --- |
-| [FindingWorkflow](../../app/Services/FindingWorkflow.php) | Batas 1 sampai 200 saran, transisi per saran, agregat temuan, koreksi, pembukaan dan penutupan laporan. |
-| [EvidenceController](../../app/Http/Controllers/EvidenceController.php) | Validasi pengajuan, saran target, dan bukti. |
-| [FindingController](../../app/Http/Controllers/FindingController.php) | Tindakan koreksi, verifikasi, validasi, dan pengembalian. |
-| [ReportController](../../app/Http/Controllers/ReportController.php) | Tindakan laporan dan penyajian data. |
-| [CompletionStatementService](../../app/Services/CompletionStatementService.php) | Surat terikat pada keadaan penyelesaian; validasi berkas dan pembatalan surat. |
-| [RecommendationWorkflow](../../resources/js/components/findings/RecommendationWorkflow.vue) | Formulir, tahap proses, dan riwayat ditampilkan per saran. |
-| [Detail temuan](../../resources/js/pages/Findings/Show.vue) | Progres berdasarkan jumlah saran SS. |
+| Sumber                                                                                                                                                                                                                                           | Aturan yang ditelusuri                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| [FindingWorkflow](../../app/Services/FindingWorkflow.php)                                                                                                                                                                                        | Batas 1 sampai 200 saran, transisi per saran, agregat temuan, koreksi, pembukaan dan penutupan laporan.                          |
+| [EvidenceController](../../app/Http/Controllers/EvidenceController.php)                                                                                                                                                                          | Validasi pengajuan, saran target, dan bukti.                                                                                     |
+| [FindingController](../../app/Http/Controllers/FindingController.php)                                                                                                                                                                            | Tindakan koreksi, verifikasi, validasi, dan pengembalian.                                                                        |
+| [ReportController](../../app/Http/Controllers/ReportController.php)                                                                                                                                                                              | Tindakan laporan dan penyajian data.                                                                                             |
+| [CompletionStatementService](../../app/Services/CompletionStatementService.php)                                                                                                                                                                  | Surat terikat pada keadaan penyelesaian; validasi berkas dan pembatalan surat.                                                   |
+| [RecommendationWorkflow](../../resources/js/components/findings/RecommendationWorkflow.vue)                                                                                                                                                      | Formulir, tahap proses, dan riwayat ditampilkan per saran.                                                                       |
+| [Detail temuan](../../resources/js/pages/Findings/Show.vue)                                                                                                                                                                                      | Progres berdasarkan jumlah saran SS.                                                                                             |
 | [RecommendationLifecycleTest](../../tests/Feature/RecommendationLifecycleTest.php), [RecommendationCapacityTest](../../tests/Feature/RecommendationCapacityTest.php), [CompletionStatementTest](../../tests/Feature/CompletionStatementTest.php) | Pengujian terkait kemandirian proses, kapasitas saran, dan syarat surat/penutupan; keberadaan tes bukan klaim hasil eksekusinya. |

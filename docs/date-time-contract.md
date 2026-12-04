@@ -2,12 +2,12 @@
 
 Zona bisnis SIP-TUNTAS adalah `Asia/Jakarta` (WIB), terlepas dari zona perangkat pengguna.
 
-| Data | Kontrak |
-|---|---|
+| Data               | Kontrak                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Timestamp kejadian | Respons halaman/API memakai ISO 8601 UTC dengan `Z`. UI memakai formatter WIB bersama dan menampilkan label WIB. |
-| Tanggal kalender | `YYYY-MM-DD`, tanpa konversi zona waktu. Termasuk tanggal laporan, tanggal surat, hasil eksternal, dan cutoff. |
-| Tahun audit | Angka tahun, bukan timestamp. |
-| SLA | Dihitung backend dengan hari kalender WIB. Frontend tidak menghitung ulang kategori atau sisa hari. |
+| Tanggal kalender   | `YYYY-MM-DD`, tanpa konversi zona waktu. Termasuk tanggal laporan, tanggal surat, hasil eksternal, dan cutoff.   |
+| Tahun audit        | Angka tahun, bukan timestamp.                                                                                    |
+| SLA                | Dihitung backend dengan hari kalender WIB. Frontend tidak menghitung ulang kategori atau sisa hari.              |
 
 ## Penyimpanan dan kompatibilitas
 

@@ -10,7 +10,10 @@ const effects = {
         duration: 380,
     },
     ring: {
-        frames: [{ opacity: 0.65, scale: '0.96' }, { opacity: 1, scale: '1' }],
+        frames: [
+            { opacity: 0.65, scale: '0.96' },
+            { opacity: 1, scale: '1' },
+        ],
         duration: 320,
     },
     refresh: {
@@ -25,7 +28,9 @@ const animations = new WeakMap<HTMLElement, Animation>();
 function play(element: HTMLElement, effect: Effect) {
     animations.get(element)?.cancel();
 
-    const { matches: reducedMotion } = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const { matches: reducedMotion } = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+    );
     if (reducedMotion && effect !== 'refresh') return;
 
     const { frames, duration } = effects[effect];
@@ -40,7 +45,12 @@ function play(element: HTMLElement, effect: Effect) {
     };
 }
 
-export const vDashboardMotion: ObjectDirective<HTMLElement, unknown, never, Effect> = {
+export const vDashboardMotion: ObjectDirective<
+    HTMLElement,
+    unknown,
+    never,
+    Effect
+> = {
     mounted(element, { arg = 'refresh' }) {
         if (arg !== 'refresh') play(element, arg);
     },

@@ -8,14 +8,14 @@ Smoke test melalui browser belum dijalankan karena tidak tersedia tab SIP-TUNTAS
 
 ## Status temuan
 
-| Temuan | Status | Hasil |
-|---|---|---|
-| F1 — Siklus penetapan role dan tim | Selesai | Role Verifikator dapat diberikan sebelum keanggotaan tim. Akun tanpa tim tetap tidak dapat membaca laporan. |
-| F2 — Perbedaan resolver akses tunggal dan batch | Selesai | Scope auditor non-tim ditolak konsisten; daftar, aksi, dan penerima batch memakai cakupan tim. |
-| F3 — Error komponen frontend | Selesai | Icon Tim Verifikator dan variant tombol sesuai komponen; typecheck lulus. |
-| F4 — Query scope batch berulang | Selesai | Cakupan akun dimuat dan dipakai ulang per batch. Tes 10 dan 100 pengguna memastikan query tidak berkembang pada setiap pasangan pengguna-temuan. |
-| F5 — Reservasi unit hanya pada halaman aktif | Selesai | Reservasi dikirim untuk semua tim, termasuk tim nonaktif; backend menolak konflik unit dan induk-anak. |
-| F6 — Konteks kewenangan review tidak historis | Selesai | Snapshot kewenangan disimpan bersama review dan tetap tampil setelah tim diubah/dihapus. |
+| Temuan                                          | Status  | Hasil                                                                                                                                            |
+| ----------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| F1 — Siklus penetapan role dan tim              | Selesai | Role Verifikator dapat diberikan sebelum keanggotaan tim. Akun tanpa tim tetap tidak dapat membaca laporan.                                      |
+| F2 — Perbedaan resolver akses tunggal dan batch | Selesai | Scope auditor non-tim ditolak konsisten; daftar, aksi, dan penerima batch memakai cakupan tim.                                                   |
+| F3 — Error komponen frontend                    | Selesai | Icon Tim Verifikator dan variant tombol sesuai komponen; typecheck lulus.                                                                        |
+| F4 — Query scope batch berulang                 | Selesai | Cakupan akun dimuat dan dipakai ulang per batch. Tes 10 dan 100 pengguna memastikan query tidak berkembang pada setiap pasangan pengguna-temuan. |
+| F5 — Reservasi unit hanya pada halaman aktif    | Selesai | Reservasi dikirim untuk semua tim, termasuk tim nonaktif; backend menolak konflik unit dan induk-anak.                                           |
+| F6 — Konteks kewenangan review tidak historis   | Selesai | Snapshot kewenangan disimpan bersama review dan tetap tampil setelah tim diubah/dihapus.                                                         |
 
 ## Validasi yang dijalankan
 
@@ -38,7 +38,6 @@ Smoke test melalui browser belum dijalankan karena tidak tersedia tab SIP-TUNTAS
 
 Jalankan smoke test browser pada lingkungan dev dengan akun uji yang dapat dibersihkan: buat akun mandiri, beri role Verifikator, login sebelum masuk tim, tambahkan akun ke tim dan unit, verifikasi laporan dalam cakupan, lalu uji URL laporan tim lain. Implementasi F1–F6 tidak memerlukan perubahan kode tambahan berdasarkan hasil uji yang telah dijalankan.
 
-
 # Review ulang F1–F6 — 2 Desember 2026
 
 Branch `main`, commit `dc99be4` beserta working tree. Review terarah; kode aplikasi tidak diubah.
@@ -55,14 +54,14 @@ Branch `main`, commit `dc99be4` beserta working tree. Review terarah; kode aplik
 
 ## Status incremental
 
-| Temuan awal | Status review ulang |
-|---|---|
-| F1 | Resolved pada kode dan pengujian HTTP; browser belum diverifikasi |
-| F2 | Partially Resolved: larangan auditor legacy tersedia; R1 menunjukkan resolver belum identik |
-| F3 | Resolved berdasarkan perubahan icon/variant; typecheck tidak diulang pada review ini |
-| F4 | Resolved untuk query batch; pengukuran 1.000 penerima belum ada |
-| F5 | Resolved pada reservasi global dan penolakan konflik backend |
-| F6 | Resolved pada penyimpanan dan tampilan snapshot review |
+| Temuan awal | Status review ulang                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| F1          | Resolved pada kode dan pengujian HTTP; browser belum diverifikasi                           |
+| F2          | Partially Resolved: larangan auditor legacy tersedia; R1 menunjukkan resolver belum identik |
+| F3          | Resolved berdasarkan perubahan icon/variant; typecheck tidak diulang pada review ini        |
+| F4          | Resolved untuk query batch; pengukuran 1.000 penerima belum ada                             |
+| F5          | Resolved pada reservasi global dan penolakan konflik backend                                |
+| F6          | Resolved pada penyimpanan dan tampilan snapshot review                                      |
 
 ## Validasi review ini
 
@@ -75,7 +74,6 @@ Branch `main`, commit `dc99be4` beserta working tree. Review terarah; kode aplik
 3. Lengkapi pemeriksaan browser akun baru, pencabutan akses dan unit nonaktif; ukur batch 1.000 penerima sesuai rencana.
 
 Status akhir: belum layak menyatakan seluruh F1–F6 tertutup. Ditemukan 1 High dan 1 Medium; tidak ditemukan bukti baru kebocoran lintas tim yang tidak berkaitan pada lingkup yang diperiksa.
-
 
 ## Penyelesaian R1/P1 dan R2/P2 — 2 Desember 2026
 

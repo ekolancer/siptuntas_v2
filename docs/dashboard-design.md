@@ -1,11 +1,11 @@
 # Dashboard: struktur dan keputusan visual
 
-| Metadata | Nilai |
-|---|---|
-| Diperbarui | 2026-11-23 |
-| Status | Referensi turunan source; catatan historis dipertahankan, bukan hasil verifikasi hari ini |
-| Pemilik | TBD |
-| Terkait | [Rekapitulasi](./dashboard-rekapitulasi.md), [Verifikasi historis](./dashboard-ui-verification.md), [Token warna](./color-tokens.md) |
+| Metadata   | Nilai                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Diperbarui | 2026-11-23                                                                                                                           |
+| Status     | Referensi turunan source; catatan historis dipertahankan, bukan hasil verifikasi hari ini                                            |
+| Pemilik    | TBD                                                                                                                                  |
+| Terkait    | [Rekapitulasi](./dashboard-rekapitulasi.md), [Verifikasi historis](./dashboard-ui-verification.md), [Token warna](./color-tokens.md) |
 
 Mode **Operate** · **ENERGY 2 / RHYTHM 2 / MOTION 2** adalah catatan desain historis, bukan kontrak tema aktif.
 

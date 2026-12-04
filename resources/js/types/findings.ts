@@ -82,5 +82,10 @@ export type Finding = {
     content_version: number;
     lock_version: number;
     recommendations: Recommendation[];
-    report: { id: number; public_id: string; title: string; lifecycle_status: string };
+    report: {
+        id: number;
+        public_id: string;
+        title: string;
+        lifecycle_status: string;
+    };
 };

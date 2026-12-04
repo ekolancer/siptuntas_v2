@@ -9,12 +9,12 @@
 
 Satu laporan dapat berisi banyak temuan. Tiap temuan memiliki **1–200 saran aktif**. Setiap saran menjalani bukti, verifikasi, pengembalian, dan persetujuan secara terpisah.
 
-| Tingkat | Status / kondisi | Ketentuan |
-|---|---|---|
-| Saran | BTL, BSS, SS | Status bisnis mengikuti finalisasi yang masih berlaku pada versi saran. |
-| Temuan | Belum tuntas / tuntas | Tuntas hanya bila semua saran aktif SS berlaku. |
-| Progres | Belum ada SS / parsial / seluruhnya SS | Parsial adalah sebagian saran SS; BSS bukan status progres. |
-| Laporan | Terbuka / ditutup | Close memerlukan semua temuan lengkap. Workflow baru juga memerlukan Pernyataan Tuntas berlaku; laporan yang sepenuhnya lengkap historis dari import dikecualikan dari assertion surat di `changeReport()`. |
+| Tingkat | Status / kondisi                       | Ketentuan                                                                                                                                                                                                   |
+| ------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Saran   | BTL, BSS, SS                           | Status bisnis mengikuti finalisasi yang masih berlaku pada versi saran.                                                                                                                                     |
+| Temuan  | Belum tuntas / tuntas                  | Tuntas hanya bila semua saran aktif SS berlaku.                                                                                                                                                             |
+| Progres | Belum ada SS / parsial / seluruhnya SS | Parsial adalah sebagian saran SS; BSS bukan status progres.                                                                                                                                                 |
+| Laporan | Terbuka / ditutup                      | Close memerlukan semua temuan lengkap. Workflow baru juga memerlukan Pernyataan Tuntas berlaku; laporan yang sepenuhnya lengkap historis dari import dikecualikan dari assertion surat di `changeReport()`. |
 
 Persentase, jika disajikan, menghitung jumlah saran SS. Nominal total merangkum nilai acuan saran keuangan aktif; saran nonkeuangan tidak memiliki nominal.
 

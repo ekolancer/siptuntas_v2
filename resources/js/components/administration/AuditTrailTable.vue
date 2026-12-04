@@ -26,19 +26,19 @@ function inspect(row: AuditRecord) {
 }
 function resourceName(row: AuditRecord) {
     const changes = parseAudit(row.sanitized_changes);
-    const details = changes && typeof changes === 'object'
-        ? changes as Record<string, unknown>
-        : {};
+    const details =
+        changes && typeof changes === 'object'
+            ? (changes as Record<string, unknown>)
+            : {};
     if (row.resource_type === 'route') {
         const path = auditRoutePath(details.path);
         if (path) return path;
-        const route =
-            row.route_name ??
-            details.route;
+        const route = row.route_name ?? details.route;
         return auditRoute(route);
     }
     return row.resource_type
-        ? auditModules[String(row.resource_type)] ?? readableKey(row.resource_type)
+        ? (auditModules[String(row.resource_type)] ??
+              readableKey(row.resource_type))
         : '—';
 }
 type AuditChange = {
@@ -55,12 +55,20 @@ function changeEntries(row: AuditRecord): AuditChange[] {
     const changes = parseAudit(row.sanitized_changes);
     if (!isRecord(changes)) return [];
     const ignored = new Set([
-        'route', 'path', 'status', 'response_status', 'reason', 'created_at', 'updated_at',
+        'route',
+        'path',
+        'status',
+        'response_status',
+        'reason',
+        'created_at',
+        'updated_at',
     ]);
     if ('before' in changes || 'after' in changes) {
         const before = isRecord(changes.before) ? changes.before : {};
         const after = isRecord(changes.after) ? changes.after : {};
-        const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+        const keys = [
+            ...new Set([...Object.keys(before), ...Object.keys(after)]),
+        ];
         if (keys.length) {
             return keys.map((key) => ({
                 key,
@@ -71,46 +79,69 @@ function changeEntries(row: AuditRecord): AuditChange[] {
             }));
         }
         if (isRecord(changes.before) && isRecord(changes.after)) return [];
-        return [{
-            key: 'Perubahan',
-            before: changes.before,
-            after: changes.after,
-            hasBefore: 'before' in changes,
-            hasAfter: 'after' in changes,
-        }];
+        return [
+            {
+                key: 'Perubahan',
+                before: changes.before,
+                after: changes.after,
+                hasBefore: 'before' in changes,
+                hasAfter: 'after' in changes,
+            },
+        ];
     }
 
     return Object.entries(changes)
         .filter(([key]) => !ignored.has(key))
         .flatMap(([key, value]) => {
             if (isRecord(value) && ('before' in value || 'after' in value)) {
-                return [{
-                    key,
-                    before: value.before,
-                    after: value.after,
-                    hasBefore: 'before' in value,
-                    hasAfter: 'after' in value,
-                }];
+                return [
+                    {
+                        key,
+                        before: value.before,
+                        after: value.after,
+                        hasBefore: 'before' in value,
+                        hasAfter: 'after' in value,
+                    },
+                ];
             }
             if (isRecord(value) && value.changed === true) {
-                return [{
-                    key,
-                    before: 'Tidak ditampilkan',
-                    after: 'Diperbarui; nilai disamarkan',
-                    hasBefore: true,
-                    hasAfter: true,
-                }];
+                return [
+                    {
+                        key,
+                        before: 'Tidak ditampilkan',
+                        after: 'Diperbarui; nilai disamarkan',
+                        hasBefore: true,
+                        hasAfter: true,
+                    },
+                ];
             }
             if (String(row.action ?? '').endsWith('.deleted')) {
-                return [{ key, before: value, after: 'Dihapus', hasBefore: true, hasAfter: true }];
+                return [
+                    {
+                        key,
+                        before: value,
+                        after: 'Dihapus',
+                        hasBefore: true,
+                        hasAfter: true,
+                    },
+                ];
             }
-            return [{ key, before: undefined, after: value, hasBefore: false, hasAfter: true }];
+            return [
+                {
+                    key,
+                    before: undefined,
+                    after: value,
+                    hasBefore: false,
+                    hasAfter: true,
+                },
+            ];
         });
 }
 function clientInfo(row: AuditRecord) {
     const context = parseAudit(row.client_context);
     const details = isRecord(context) ? context : {};
-    const agent = typeof details.user_agent === 'string' ? details.user_agent : '';
+    const agent =
+        typeof details.user_agent === 'string' ? details.user_agent : '';
     const browser = agent.includes('Edg/')
         ? 'Microsoft Edge'
         : agent.includes('OPR/')
@@ -137,7 +168,10 @@ function clientInfo(row: AuditRecord) {
                 : '';
     const device = [browser, platform].filter(Boolean).join(' · ') || agent;
     return {
-        ip: typeof details.ip === 'string' && details.ip ? details.ip : 'Tidak tercatat',
+        ip:
+            typeof details.ip === 'string' && details.ip
+                ? details.ip
+                : 'Tidak tercatat',
         device: device || 'Tidak tercatat',
     };
 }
@@ -195,7 +229,9 @@ function clientInfo(row: AuditRecord) {
                             </div>
                         </td>
                         <td>
-                            <strong class="audit-action">{{ auditAction(row) }}</strong>
+                            <strong class="audit-action">{{
+                                auditAction(row)
+                            }}</strong>
                         </td>
                         <td>
                             <span class="audit-object">{{
@@ -212,13 +248,11 @@ function clientInfo(row: AuditRecord) {
                                 ><Check
                                     v-if="row.result === 'succeeded'"
                                     :size="16"
-                                    aria-hidden="true"
-                                /><CircleX
+                                    aria-hidden="true" /><CircleX
                                     v-else
                                     :size="16"
                                     aria-hidden="true"
-                                /></span
-                            >
+                            /></span>
                         </td>
                         <td>
                             <div class="audit-action-group">
@@ -280,23 +314,59 @@ function clientInfo(row: AuditRecord) {
                     </dd>
                 </div>
             </dl>
-            <section v-if="changeEntries(selected).length" class="audit-detail-section">
+            <section
+                v-if="changeEntries(selected).length"
+                class="audit-detail-section"
+            >
                 <h3>Perubahan data</h3>
-                <div class="audit-change-scroll" role="region" aria-label="Perbandingan sebelum dan sesudah">
+                <div
+                    class="audit-change-scroll"
+                    role="region"
+                    aria-label="Perbandingan sebelum dan sesudah"
+                >
                     <table class="audit-change-table">
                         <thead>
-                            <tr><th scope="col">Data</th><th scope="col">Sebelum</th><th scope="col">Sesudah</th></tr>
+                            <tr>
+                                <th scope="col">Data</th>
+                                <th scope="col">Sebelum</th>
+                                <th scope="col">Sesudah</th>
+                            </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="change in changeEntries(selected)" :key="change.key">
-                                <th scope="row">{{ readableKey(change.key) }}</th>
+                            <tr
+                                v-for="change in changeEntries(selected)"
+                                :key="change.key"
+                            >
+                                <th scope="row">
+                                    {{ readableKey(change.key) }}
+                                </th>
                                 <td data-label="Sebelum">
-                                    <AuditValue v-if="change.hasBefore" :value="change.before" :field="change.key" />
-                                    <span v-else class="audit-unrecorded">{{ String(selected.action).endsWith('.created') ? 'Belum ada nilai' : 'Tidak tersedia di catatan ini' }}</span>
+                                    <AuditValue
+                                        v-if="change.hasBefore"
+                                        :value="change.before"
+                                        :field="change.key"
+                                    />
+                                    <span v-else class="audit-unrecorded">{{
+                                        String(selected.action).endsWith(
+                                            '.created',
+                                        )
+                                            ? 'Belum ada nilai'
+                                            : 'Tidak tersedia di catatan ini'
+                                    }}</span>
                                 </td>
                                 <td data-label="Sesudah">
-                                    <AuditValue v-if="change.hasAfter" :value="change.after" :field="change.key" />
-                                    <span v-else class="audit-unrecorded">{{ String(selected.action).endsWith('.created') ? 'Belum ada nilai' : 'Tidak tersedia di catatan ini' }}</span>
+                                    <AuditValue
+                                        v-if="change.hasAfter"
+                                        :value="change.after"
+                                        :field="change.key"
+                                    />
+                                    <span v-else class="audit-unrecorded">{{
+                                        String(selected.action).endsWith(
+                                            '.created',
+                                        )
+                                            ? 'Belum ada nilai'
+                                            : 'Tidak tersedia di catatan ini'
+                                    }}</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -308,8 +378,14 @@ function clientInfo(row: AuditRecord) {
                 <p class="audit-full-reason">{{ selected.reason }}</p>
             </section>
             <dl class="audit-client-facts">
-                <div><dt>Alamat IP</dt><dd>{{ clientInfo(selected).ip }}</dd></div>
-                <div><dt>Perangkat</dt><dd>{{ clientInfo(selected).device }}</dd></div>
+                <div>
+                    <dt>Alamat IP</dt>
+                    <dd>{{ clientInfo(selected).ip }}</dd>
+                </div>
+                <div>
+                    <dt>Perangkat</dt>
+                    <dd>{{ clientInfo(selected).device }}</dd>
+                </div>
             </dl>
         </div>
     </WorkspaceDialog>
@@ -354,14 +430,21 @@ function clientInfo(row: AuditRecord) {
 .audit-table tbody tr:hover:not(:has(.audit-empty)) td {
     background: var(--surface-selected);
 }
-.audit-table :is(th, td):first-child { padding-inline-start: 1.5rem; }
-.audit-table :is(th, td):last-child { padding-inline-end: 1.5rem; text-align: right; }
+.audit-table :is(th, td):first-child {
+    padding-inline-start: 1.5rem;
+}
+.audit-table :is(th, td):last-child {
+    padding-inline-end: 1.5rem;
+    text-align: right;
+}
 .audit-table thead th:nth-child(n + 3),
 .audit-table tbody td:nth-child(n + 3) {
     text-align: center;
     vertical-align: middle;
 }
-.audit-table thead th:nth-child(2) { text-align: left; }
+.audit-table thead th:nth-child(2) {
+    text-align: left;
+}
 .audit-table td:nth-child(3) {
     min-width: 220px;
     max-width: 340px;
@@ -459,7 +542,10 @@ function clientInfo(row: AuditRecord) {
     border-radius: 0.55rem;
     background: transparent;
     color: var(--muted-foreground);
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    transition:
+        background-color 140ms ease,
+        border-color 140ms ease,
+        color 140ms ease;
 }
 .audit-detail-button:hover {
     background: var(--surface-selected);
@@ -616,12 +702,25 @@ function clientInfo(row: AuditRecord) {
 .audit-trail-dialog {
     width: min(76rem, calc(100vw - 2rem)) !important;
 }
-.audit-change-table thead th:first-child { width: 20%; }
-.audit-change-table :is(th, td) { overflow-wrap: anywhere; }
-.audit-event-heading > div { min-width: 0; overflow-wrap: anywhere; }
-.audit-result { flex-shrink: 0; }
-.audit-detail :deep(.audit-value-list) { gap: 0.4rem; }
-.audit-detail :deep(.audit-value-list > li) { max-width: 100%; }
+.audit-change-table thead th:first-child {
+    width: 20%;
+}
+.audit-change-table :is(th, td) {
+    overflow-wrap: anywhere;
+}
+.audit-event-heading > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.audit-result {
+    flex-shrink: 0;
+}
+.audit-detail :deep(.audit-value-list) {
+    gap: 0.4rem;
+}
+.audit-detail :deep(.audit-value-list > li) {
+    max-width: 100%;
+}
 .audit-trail-dialog :deep(.workspace-dialog-icon) {
     background: var(--brand-accent);
     color: var(--brand-accent-foreground);
@@ -636,16 +735,36 @@ function clientInfo(row: AuditRecord) {
     margin-bottom: 0.2rem;
 }
 @media (max-width: 767px) {
-    .audit-trail-dialog { width: calc(100vw - 1rem) !important; }
-    .audit-event-heading { flex-wrap: wrap; }
+    .audit-trail-dialog {
+        width: calc(100vw - 1rem) !important;
+    }
+    .audit-event-heading {
+        flex-wrap: wrap;
+    }
     .audit-change-table,
     .audit-change-table tbody,
     .audit-change-table tr,
-    .audit-change-table :is(th, td) { display: block; width: 100%; }
-    .audit-change-table thead { display: none; }
-    .audit-change-table tbody th { width: 100%; background: var(--surface-selected); }
-    .audit-change-table td::before { content: attr(data-label); display: block; margin-bottom: 0.5rem; color: var(--muted-foreground); font-weight: 650; }
-    .audit-change-table tbody tr + tr { border-top: 1px solid var(--border); }
+    .audit-change-table :is(th, td) {
+        display: block;
+        width: 100%;
+    }
+    .audit-change-table thead {
+        display: none;
+    }
+    .audit-change-table tbody th {
+        width: 100%;
+        background: var(--surface-selected);
+    }
+    .audit-change-table td::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 0.5rem;
+        color: var(--muted-foreground);
+        font-weight: 650;
+    }
+    .audit-change-table tbody tr + tr {
+        border-top: 1px solid var(--border);
+    }
     .audit-event-facts,
     .audit-client-facts {
         grid-template-columns: minmax(0, 1fr);

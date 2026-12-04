@@ -1,7 +1,10 @@
 export function formatMoneyInput(value: string | null | undefined): string {
     if (!value) return '';
     const [whole, fraction] = value.split('.');
-    return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (fraction === undefined ? '' : `,${fraction}`);
+    return (
+        whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') +
+        (fraction === undefined ? '' : `,${fraction}`)
+    );
 }
 
 export function parseMoneyInput(value: string, pasted = false): string | null {

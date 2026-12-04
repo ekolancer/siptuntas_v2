@@ -1,11 +1,11 @@
 # Redesign ruang kerja laporan
 
-| Metadata | Nilai |
-|---|---|
-| Diperbarui | 2026-11-23 |
-| Status | Source-derived reference; historical implementation notes retained, browser checks not run today |
-| Pemilik | TBD |
-| Terkait | [Custom layout](./panduan-custom-layout.md), [Design system](./design-system.md), [Dashboard](./dashboard-design.md) |
+| Metadata   | Nilai                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- |
+| Diperbarui | 2026-11-23                                                                                                           |
+| Status     | Source-derived reference; historical implementation notes retained, browser checks not run today                     |
+| Pemilik    | TBD                                                                                                                  |
+| Terkait    | [Custom layout](./panduan-custom-layout.md), [Design system](./design-system.md), [Dashboard](./dashboard-design.md) |
 
 Catatan implementasi historis bertanggal 2 November 2026. Route dan hierarki entitas pada bagian berikut telah disesuaikan dengan source saat ini; rincian historis lain bukan bukti hasil verifikasi baru.
 
@@ -91,7 +91,6 @@ tidak dianggap sebagai kelulusan regresi backend.
   verifikasi/validasi yang diuji berhasil. Batas verifikasi end-to-end dan
   kegagalan suite backend dicatat secara terpisah di atas.
 
-
 ## Penyesuaian register laporan
 
 Baris konteks di atas separator dan garis separator pada daftar laporan
@@ -115,7 +114,6 @@ worker memproses ekspor dan browser menerima `sip-tuntas-laporan.csv`; isi unduh
 diperiksa berisi header serta satu temuan sintetis. Pemeriksaan ini menggantikan
 batas verifikasi ekspor pada catatan implementasi awal di atas.
 
-
 ## Detail satu kolom dan timeline
 
 Detail laporan dan detail temuan kini menggunakan satu kolom penuh, menggantikan
@@ -128,7 +126,6 @@ Implementasi komponen FindingTimeline terdahulu tidak memiliki pemakai aktif dan
 sudah dihapus; dokumentasi perilaku komponen tersebut bukan kontrak UI saat ini.
 Data rinci riwayat tetap tersedia pada bagian Riwayat halaman temuan.
 
-
 Verifikasi detail satu kolom: type check, build, lint terfokus, dan diff check
 lulus. Browser uji menampilkan seluruh 15 peristiwa saat diperluas, delapan saat
 diringkas; filter Bukti menampilkan dua pengajuan. Rincian kartu dapat dibuka
@@ -136,7 +133,6 @@ melalui Enter. Lebar dokumen sama dengan viewport pada 375 dan 1440 piksel;
 timeline berubah dari satu menjadi empat kolom kartu. Detail laporan pada ponsel
 menampilkan Surat Pernyataan Tuntas sebagai kartu pertama dan tidak memiliki
 panel samping. Tidak ada perubahan backend atau submit form pada revisi ini.
-
 
 ## Bagan ringkas dengan nama akun
 
@@ -153,7 +149,6 @@ menghasilkan null dan ditampilkan sebagai Akun tidak tersedia. Tes terfokus nama
 pelaku dan referensi akun kosong lulus dengan 18 assertions; type check, lint,
 formatting, dan build juga lulus.
 
-
 ## Penyempurnaan tiga kartu detail laporan
 
 Identitas pemeriksaan memakai heading dan status yang terpisah dari baris
@@ -168,7 +163,6 @@ halaman detail temuan. Nilai, permission, dan submit form tidak berubah.
 Type check, lint, formatting, dan build lulus. Browser diperiksa pada ponsel dan
 desktop tanpa overflow halaman; buka/tutup formulir tambah temuan tetap bekerja.
 
-
 ## Penyempurnaan kartu detail temuan
 
 Kartu identitas memakai heading dan status rekomendasi di atas, dua bidang
@@ -182,7 +176,6 @@ style scoped Findings/Show.vue; timeline, permission, dan submit tidak berubah.
 Type check, lint, format, build, dan diff check lulus. Browser diperiksa pada
 375 dan 1440 piksel tanpa overflow dokumen. Perpindahan ke Bukti dan pengajuan
 serta kembali ke Saran dan penilaian berhasil.
-
 
 ## Penyelarasan register laporan
 

@@ -12,25 +12,25 @@ Ini catatan implementasi, bukan kebijakan akses yang disahkan. Bukti utama `Acce
 
 `AccessService::assignment` menerima assignment hanya bila user aktif, ada tepat satu assignment yang belum dicabut dengan `valid_from <= now()`, role aktif, dan scope valid. Assignment kedua yang masih terbuka membuat resolver tidak menerima assignment. Sumber scope harus aktif. Scope yang dikenali:
 
-| `scope_type` | Syarat dan resolver finding |
-|---|---|
-| `global` | `scope_unit_id` harus null; semua finding, tetap perlu permission. |
-| `verifier_team` | Hanya role `auditor` (label Verifikator); `scope_unit_id` harus null. Memerlukan akun dan role aktif, anggota tim aktif, tim aktif, serta unit penugasan aktif. Cakupan dicocokkan dengan `audit_reports.audited_unit_id`: penugasan Eselon I mencakup anak Eselon II, Eselon II hanya unit eksplisit. Tanpa cakupan tim yang sah, akses ditolak. |
-| `audited_eselon1` | Unit Eselon I; finding unit audit sama atau anak Eselon II. |
-| `audited_eselon2` | Unit audit sama dengan unit scope Eselon II. |
-| `handling_inspectorate` | Unit Eselon II berklasifikasi `inspectorate`; `handling_unit_id` harus sama. |
+| `scope_type`            | Syarat dan resolver finding                                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `global`                | `scope_unit_id` harus null; semua finding, tetap perlu permission.                                                                                                                                                                                                                                                                                |
+| `verifier_team`         | Hanya role `auditor` (label Verifikator); `scope_unit_id` harus null. Memerlukan akun dan role aktif, anggota tim aktif, tim aktif, serta unit penugasan aktif. Cakupan dicocokkan dengan `audit_reports.audited_unit_id`: penugasan Eselon I mencakup anak Eselon II, Eselon II hanya unit eksplisit. Tanpa cakupan tim yang sah, akses ditolak. |
+| `audited_eselon1`       | Unit Eselon I; finding unit audit sama atau anak Eselon II.                                                                                                                                                                                                                                                                                       |
+| `audited_eselon2`       | Unit audit sama dengan unit scope Eselon II.                                                                                                                                                                                                                                                                                                      |
+| `handling_inspectorate` | Unit Eselon II berklasifikasi `inspectorate`; `handling_unit_id` harus sama.                                                                                                                                                                                                                                                                      |
 
 Permission berasal dari join role-permission. `authorize` menguji permission, beberapa dependency baca (lihat daftar berikut), serta scope finding bila objek finding diberikan. Di dalam transaksi, service mengunci user, assignment terbuka, role. `findings()` gagal tertutup ketika assignment atau `findings.view` tidak valid. `coversReport()` mensyaratkan semua temuan pada laporan tercakup (scope global diterima langsung).
 
 Role Verifikator dengan `global`, `audited_eselon1`, `audited_eselon2`, atau `handling_inspectorate` dianggap tidak valid, termasuk assignment legacy. Scope `verifier_team` ditolak untuk role lain. Akun boleh diberi role Verifikator sebelum ditambahkan ke tim, tetapi belum mendapatkan laporan. Daftar tim mengizinkan akun aktif dengan role Verifikator aktif; akses efektif baru ada jika anggota, tim, assignment unit, dan unit organisasi aktif. Resolver batch menerapkan aturan yang sama dengan resolver interaktif. Ketika review disimpan, transaksi mengunci baris kewenangan terkait dan menyimpan konteks tim/unit yang mengesahkan pada `review_batches.authority_snapshot`.
 
-| Aksi | Permission prasyarat yang terlihat |
-|---|---|
-| `findings.finalize` | `findings.view`, `evidence.view`, `reviews.view`, `finalizations.view` |
-| `evidence.review` | `findings.view`, `evidence.view`, `reviews.view` |
-| `evidence.submit`, `evidence.download` | `findings.view`, `evidence.view` |
-| `reports.statement_upload`, `reports.statement_view`, `reports.close`, `reports.reopen` | `reports.view`, `findings.view` |
-| Aksi lain | Permission aksi; objek finding tetap diverifikasi scope bila diberikan. |
+| Aksi                                                                                    | Permission prasyarat yang terlihat                                      |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `findings.finalize`                                                                     | `findings.view`, `evidence.view`, `reviews.view`, `finalizations.view`  |
+| `evidence.review`                                                                       | `findings.view`, `evidence.view`, `reviews.view`                        |
+| `evidence.submit`, `evidence.download`                                                  | `findings.view`, `evidence.view`                                        |
+| `reports.statement_upload`, `reports.statement_view`, `reports.close`, `reports.reopen` | `reports.view`, `findings.view`                                         |
+| Aksi lain                                                                               | Permission aksi; objek finding tetap diverifikasi scope bila diberikan. |
 
 Daftar kode terdaftar dapat berbeda dari aksi route yang benar-benar tersedia. Katalog yang dibaca meliputi `users.*`, `roles.*`, `access_assignments.manage`, `verifier_teams.*`, `organizational_units.*`, `reports.*`, `findings.*`, `evidence.*`, `reviews.view`, `finalizations.view`, `dashboards.view`, `audit_logs.*`, `system_logs.*`, `monitoring.*`, `impersonation.start`, `log_retention.manage`, `security_policy.manage`, `settings.site.*`, `settings.theme.*`, `settings.smtp.*`. Modul pegawai telah dihapus; beberapa permission lama yang tersisa pada konfigurasi tidak berarti fiturnya masih aktif. Kode persis serta permission grant role awal mengacu pada `config/sip-tuntas/permissions.json` dan migration permission.
 

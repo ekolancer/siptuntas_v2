@@ -23,17 +23,17 @@ Ruang lingkup teramati: administrasi pegawai/pengguna/role/permission/assignment
 
 ## 3. Kemampuan yang dibuktikan
 
-| ID | Kemampuan implementasi | Bukti utama |
-|---|---|---|
-| CAP-01 | Pengguna terautentikasi mengakses dashboard, daftar/detail laporan dan temuan melalui route web; operasi berada dalam middleware `auth`. | `routes/web.php`; `DashboardController`, `ReportController`, `FindingController` |
-| CAP-02 | Administrasi mencakup pegawai (termasuk impor), akun, role/permission, assignment akses, unit organisasi; tersedia pengaturan aplikasi/SMTP dan aksi terproteksi konfirmasi sensitif/password. | `routes/web.php`; `AdministrationController`; `OperationsController`; `permissions.json` |
-| CAP-03 | Laporan APIP/BPK/BPKP mempunyai identitas publik dan identitas bisnis unik berdasarkan `source`, `report_date`, `normalized_title`; laporan memuat temuan. | Migration utama, migration public ID, `AuditReport`, `FindingWorkflow` |
-| CAP-04 | Temuan dapat memiliki banyak saran. Validasi service menerima 1–200 saran pada operasi pencatatan/koreksi; `kind` financial/nonfinancial menentukan penggunaan nominal. | `FindingWorkflow::validateRecommendations` / `writeRecommendations`; migration 2026-11-21 menghapus indeks satu-saran |
-| CAP-05 | Setiap saran memiliki `business_status`, `workflow_stage`, serta current submission/review/finalization. Submission/review/final item terikat recommendation ID dan version. | Migration `2026_11_21_000002...`; `FindingWorkflow` |
-| CAP-06 | PIC mengirim/merevisi bukti; auditor/verifikator mereview; terdapat return-to-verifier; finalisasi menghasilkan SS/BSS dan perhitungan status pada saran serta agregasi finding. | Route `/temuan/...`; `FindingWorkflow::submitEvidence`, `review`, `returnToVerifier`, `finalize` |
-| CAP-07 | Laporan dapat ditutup/dibuka kembali melalui route aksi tersendiri; syarat dan mutasi dijalankan service `changeReport`. | `routes/web.php`; `FindingWorkflow::changeReport`; tabel lifecycle |
-| CAP-08 | Bukti/berkas, pernyataan penyelesaian, impor historis, ekspor, notifikasi, audit, log operasional, monitoring, impersonasi dan konfigurasi mempunyai route/schema atau service terkait. | `routes/web.php`; migration; controller/service |
-| CAP-09 | Permission bersifat kode konfigurasi; assignment aktif, status akun/role, waktu mulai, validasi scope, permission serta prasyarat permission baca diperiksa server. Scope audited Eselon I/II atau handling inspectorate memfilter finding. | `AccessService`; `permissions.json` |
+| ID     | Kemampuan implementasi                                                                                                                                                                                                                      | Bukti utama                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| CAP-01 | Pengguna terautentikasi mengakses dashboard, daftar/detail laporan dan temuan melalui route web; operasi berada dalam middleware `auth`.                                                                                                    | `routes/web.php`; `DashboardController`, `ReportController`, `FindingController`                                      |
+| CAP-02 | Administrasi mencakup pegawai (termasuk impor), akun, role/permission, assignment akses, unit organisasi; tersedia pengaturan aplikasi/SMTP dan aksi terproteksi konfirmasi sensitif/password.                                              | `routes/web.php`; `AdministrationController`; `OperationsController`; `permissions.json`                              |
+| CAP-03 | Laporan APIP/BPK/BPKP mempunyai identitas publik dan identitas bisnis unik berdasarkan `source`, `report_date`, `normalized_title`; laporan memuat temuan.                                                                                  | Migration utama, migration public ID, `AuditReport`, `FindingWorkflow`                                                |
+| CAP-04 | Temuan dapat memiliki banyak saran. Validasi service menerima 1–200 saran pada operasi pencatatan/koreksi; `kind` financial/nonfinancial menentukan penggunaan nominal.                                                                     | `FindingWorkflow::validateRecommendations` / `writeRecommendations`; migration 2026-11-21 menghapus indeks satu-saran |
+| CAP-05 | Setiap saran memiliki `business_status`, `workflow_stage`, serta current submission/review/finalization. Submission/review/final item terikat recommendation ID dan version.                                                                | Migration `2026_11_21_000002...`; `FindingWorkflow`                                                                   |
+| CAP-06 | PIC mengirim/merevisi bukti; auditor/verifikator mereview; terdapat return-to-verifier; finalisasi menghasilkan SS/BSS dan perhitungan status pada saran serta agregasi finding.                                                            | Route `/temuan/...`; `FindingWorkflow::submitEvidence`, `review`, `returnToVerifier`, `finalize`                      |
+| CAP-07 | Laporan dapat ditutup/dibuka kembali melalui route aksi tersendiri; syarat dan mutasi dijalankan service `changeReport`.                                                                                                                    | `routes/web.php`; `FindingWorkflow::changeReport`; tabel lifecycle                                                    |
+| CAP-08 | Bukti/berkas, pernyataan penyelesaian, impor historis, ekspor, notifikasi, audit, log operasional, monitoring, impersonasi dan konfigurasi mempunyai route/schema atau service terkait.                                                     | `routes/web.php`; migration; controller/service                                                                       |
+| CAP-09 | Permission bersifat kode konfigurasi; assignment aktif, status akun/role, waktu mulai, validasi scope, permission serta prasyarat permission baca diperiksa server. Scope audited Eselon I/II atau handling inspectorate memfilter finding. | `AccessService`; `permissions.json`                                                                                   |
 
 Kemampuan tidak menyatakan kinerja, kepatuhan, kelengkapan audit untuk setiap jalur, atau hasil pengujian produksi.
 
@@ -73,13 +73,13 @@ Migration `2026_11_21_000001_allow_multiple_active_recommendations.php` menghapu
 
 ## 7. Non-functional dan hal yang belum dibuktikan
 
-| Area | Bukti/limit |
-|---|---|
-| Database | Migration utama menyebut decimal `(24,2)`, timestamp timezone-aware, constraint PostgreSQL kondisional dan FK. Jenis DB saat runtime/deployment TBD. |
-| Akses | Ada pemeriksaan server AccessService, tetapi audit keamanan independen dan pembuktian seluruh jalur belum dilakukan. |
-| Operasional | Tabel job/cache/log dan route log/monitoring terlihat; tidak membuktikan ketersediaan, alerting, backup, RPO/RTO atau retensi. |
-| UX/performance | Tidak ada target terukur yang dapat dipastikan dari bukti yang dibaca. |
-| Eksternal | Email/SMTP dapat dikonfigurasi/diuji pada route; layanan eksternal, pengiriman sukses dan integrasi lain belum diverifikasi. |
+| Area           | Bukti/limit                                                                                                                                          |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database       | Migration utama menyebut decimal `(24,2)`, timestamp timezone-aware, constraint PostgreSQL kondisional dan FK. Jenis DB saat runtime/deployment TBD. |
+| Akses          | Ada pemeriksaan server AccessService, tetapi audit keamanan independen dan pembuktian seluruh jalur belum dilakukan.                                 |
+| Operasional    | Tabel job/cache/log dan route log/monitoring terlihat; tidak membuktikan ketersediaan, alerting, backup, RPO/RTO atau retensi.                       |
+| UX/performance | Tidak ada target terukur yang dapat dipastikan dari bukti yang dibaca.                                                                               |
+| Eksternal      | Email/SMTP dapat dikonfigurasi/diuji pada route; layanan eksternal, pengiriman sukses dan integrasi lain belum diverifikasi.                         |
 
 Semua target dan keputusan bisnis yang tidak dibuktikan source: **TBD — konfirmasi dengan tim**.
 

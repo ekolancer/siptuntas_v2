@@ -37,21 +37,34 @@ function submit() {
 }
 </script>
 <template>
-    <ActionTooltip label="Hapus permanen" :enabled="iconOnly"><button
-        type="button"
-        class="sip-tuntas-button danger"
-        :class="{ 'report-action-icon': iconOnly }"
-        :aria-label="iconOnly ? 'Hapus permanen' : undefined"
-        aria-haspopup="dialog"
-        @click="open"
+    <ActionTooltip label="Hapus permanen" :enabled="iconOnly"
+        ><button
+            type="button"
+            class="sip-tuntas-button danger"
+            :class="{ 'report-action-icon': iconOnly }"
+            :aria-label="iconOnly ? 'Hapus permanen' : undefined"
+            aria-haspopup="dialog"
+            @click="open"
+        >
+            <Trash2 v-if="iconOnly" :size="18" aria-hidden="true" />
+            <template v-else>Hapus permanen</template>
+        </button></ActionTooltip
     >
-        <Trash2 v-if="iconOnly" :size="18" aria-hidden="true" />
-        <template v-else>Hapus permanen</template>
-    </button></ActionTooltip>
-    <WorkspaceDialog ref="dialog" :title="'Hapus ' + (resourceLabel ?? 'Data')" compact>
+    <WorkspaceDialog
+        ref="dialog"
+        :title="'Hapus ' + (resourceLabel ?? 'Data')"
+        compact
+    >
         <template #icon><Trash2 :size="20" aria-hidden="true" /></template>
-        <form class="delete-record-form" :aria-busy="form.processing" @submit.prevent="submit">
-            <div class="delete-record-target"><span class="sip-tuntas-muted">Data yang akan dihapus</span><strong>{{ title }}</strong></div>
+        <form
+            class="delete-record-form"
+            :aria-busy="form.processing"
+            @submit.prevent="submit"
+        >
+            <div class="delete-record-target">
+                <span class="sip-tuntas-muted">Data yang akan dihapus</span
+                ><strong>{{ title }}</strong>
+            </div>
             <p role="note" class="sip-tuntas-notice danger">
                 {{ impact }} Tindakan ini tidak dapat dibatalkan. Audit
                 aktivitas tetap disimpan.
@@ -60,11 +73,26 @@ function submit() {
                 <legend class="sr-only">Konfirmasi penghapusan permanen</legend>
                 <div class="sip-tuntas-field">
                     <label :for="fieldId + '-reason'">Alasan penghapusan</label>
-                    <FormTextarea :id="fieldId + '-reason'" v-model="form.reason" required minlength="5" maxlength="2000" />
+                    <FormTextarea
+                        :id="fieldId + '-reason'"
+                        v-model="form.reason"
+                        required
+                        minlength="5"
+                        maxlength="2000"
+                    />
                 </div>
                 <div class="sip-tuntas-field">
-                    <label :for="fieldId + '-confirmation'">Ketik HAPUS untuk mengonfirmasi</label>
-                    <FormInput :id="fieldId + '-confirmation'" v-model="form.confirmation" required pattern="HAPUS" autocomplete="off" spellcheck="false" />
+                    <label :for="fieldId + '-confirmation'"
+                        >Ketik HAPUS untuk mengonfirmasi</label
+                    >
+                    <FormInput
+                        :id="fieldId + '-confirmation'"
+                        v-model="form.confirmation"
+                        required
+                        pattern="HAPUS"
+                        autocomplete="off"
+                        spellcheck="false"
+                    />
                 </div>
             </fieldset>
             <ValidationSummary :errors="form.errors" />
@@ -90,7 +118,23 @@ function submit() {
 </template>
 
 <style scoped>
-.delete-record-form, .delete-record-fields { display: grid; gap: 1rem; min-width: 0; }
-.delete-record-target { display: grid; gap: 0.25rem; overflow-wrap: anywhere; }
-.delete-record-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; padding-top: 0.875rem; border-top: 1px solid var(--border); }
+.delete-record-form,
+.delete-record-fields {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+.delete-record-target {
+    display: grid;
+    gap: 0.25rem;
+    overflow-wrap: anywhere;
+}
+.delete-record-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--border);
+}
 </style>

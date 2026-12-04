@@ -22,9 +22,24 @@ const reminderPreview = ref<InstanceType<typeof SlaReminderDialog>>();
 const sampleReminder = {
     critical_label: 'Kritis · sisa batas waktu penyelesaian < 10 hari',
     rows: [
-        { eselon1: 'Deputi Bidang Logistik dan Peralatan', eselon2: 'Direktorat Optimasi Jaringan Logistik dan Peralatan', critical: 3, overdue: 2 },
-        { eselon1: 'Direktorat Jenderal A', eselon2: 'Direktorat B', critical: 2, overdue: 1 },
-        { eselon1: 'Direktorat Jenderal B', eselon2: 'Direktorat C', critical: 1, overdue: 0 },
+        {
+            eselon1: 'Deputi Bidang Logistik dan Peralatan',
+            eselon2: 'Direktorat Optimasi Jaringan Logistik dan Peralatan',
+            critical: 3,
+            overdue: 2,
+        },
+        {
+            eselon1: 'Direktorat Jenderal A',
+            eselon2: 'Direktorat B',
+            critical: 2,
+            overdue: 1,
+        },
+        {
+            eselon1: 'Direktorat Jenderal B',
+            eselon2: 'Direktorat C',
+            critical: 1,
+            overdue: 0,
+        },
     ],
     totals: { critical: 6, overdue: 3 },
 };
@@ -36,7 +51,9 @@ const sampleReminder = {
     >
         <div class="flex items-center gap-2">
             <SidebarTrigger class="-ml-1" />
-            <p class="workspace-topbar-description hidden min-w-0 truncate text-sm text-muted-foreground lg:block">
+            <p
+                class="workspace-topbar-description hidden min-w-0 truncate text-sm text-muted-foreground lg:block"
+            >
                 {{ page.props.siteDescription }}
             </p>
             <template v-if="breadcrumbs && breadcrumbs.length > 0">
@@ -57,12 +74,20 @@ const sampleReminder = {
                 <Radio class="size-5" aria-hidden="true" />
             </Button>
             <Button variant="ghost" size="icon" as-child>
-                <Link href="/dasbor/rekapitulasi" aria-label="Dashboard Rekapitulasi" title="Dashboard Rekapitulasi">
+                <Link
+                    href="/dasbor/rekapitulasi"
+                    aria-label="Dashboard Rekapitulasi"
+                    title="Dashboard Rekapitulasi"
+                >
                     <ChartNoAxesCombined class="size-5" aria-hidden="true" />
                 </Link>
             </Button>
             <NotificationBell />
-            <SlaReminderDialog ref="reminderPreview" :summary="sampleReminder" preview />
+            <SlaReminderDialog
+                ref="reminderPreview"
+                :summary="sampleReminder"
+                preview
+            />
         </div>
     </header>
 </template>

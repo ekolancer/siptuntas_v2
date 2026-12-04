@@ -230,7 +230,9 @@ class VerifierTeamIsolationTest extends TestCase
         }
 
         $queryCount = 0;
-        DB::listen(function () use (&$queryCount): void { $queryCount++; });
+        DB::listen(function () use (&$queryCount): void {
+            $queryCount++;
+        });
         $access = app(AccessService::class);
         $firstTen = $access->visibleFindingIdsForUsers($users->take(10), $findingIds, 'evidence.review');
         $tenUserQueries = $queryCount;
@@ -249,6 +251,7 @@ class VerifierTeamIsolationTest extends TestCase
     {
         $id = DB::table('audit_reports')->insertGetId(['public_id' => (string) Str::uuid(), 'source' => 'APIP', 'report_date' => '2026-12-01', 'audit_year' => 2026, 'title' => $title, 'normalized_title' => strtolower($title), 'audited_unit_id' => $unit, 'lifecycle_status' => 'open']);
         DB::table('findings')->insert(['public_id' => (string) Str::uuid(), 'audit_report_id' => $id, 'audited_unit_id' => $unit, 'handling_unit_id' => $unit, 'title' => 'Finding '.$title, 'business_status' => 'BTL']);
+
         return [(string) DB::table('audit_reports')->where('id', $id)->value('public_id'), (string) DB::table('findings')->where('audit_report_id', $id)->value('public_id')];
     }
 }

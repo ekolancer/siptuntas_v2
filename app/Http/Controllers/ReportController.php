@@ -162,12 +162,12 @@ class ReportController extends Controller
         $payload['findings'] = $visible->map(function (Finding $finding) {
             return $finding->toArray() + ['historically_complete' => $this->workflow->isHistoricallyComplete($finding)];
         })->all();
-        $payload['lifecycle_events'] = $covers ? DB::table('report_lifecycle_events as events')
+        $payload['lifecycle_events'] = DB::table('report_lifecycle_events as events')
             ->leftJoin('users as actors', 'actors.id', '=', 'events.actor_id')
             ->where('events.audit_report_id', $report->id)
             ->orderByDesc('events.id')
-            ->get(['events.*', 'actors.name as actor_name']) : [];
-        $payload['sla_days'] = $covers ? app(ReportSla::class)->days($report) : null;
+            ->get(['events.*', 'actors.name as actor_name']);
+        $payload['sla_days'] = app(ReportSla::class)->days($report);
 
         $financialSummary = ['recognized' => '0.00', 'remaining' => '0.00', 'unfinalized' => 0,
             'needs_followup' => $visible->where('business_status', '!=', 'SS')->count(), 'total_findings' => $visible->count()];
@@ -204,10 +204,10 @@ class ReportController extends Controller
             $financialSummary = null;
         }
 
-        $allComplete = $covers && $visible->isNotEmpty() && $visible->every(fn (Finding $f) => $this->workflow->isComplete($f));
+        $allComplete = $visible->isNotEmpty() && $visible->every(fn (Finding $f) => $this->workflow->isComplete($f));
         $historicalClosure = $allComplete && $visible->every(fn (Finding $f) => $this->workflow->isHistoricallyComplete($f));
-        $statement = $covers ? $this->statements->current($report) : null;
-        $statementHistory = $covers && $this->access->permissionAllowed($request->user(), 'reports.statement_view')
+        $statement = $this->statements->current($report);
+        $statementHistory = $this->access->permissionAllowed($request->user(), 'reports.statement_view')
             ? DB::table('completion_statements as s')->join('file_assets as a', 'a.id', '=', 's.file_asset_id')->where('s.audit_report_id', $report->id)->orderByDesc('s.id')->get(['s.id', 's.public_id', 's.uploaded_at', 's.uploaded_by', 's.invalidated_at', 'a.original_name'])->map(function ($item) use ($statement) {
                 $item->is_current = $statement && $statement->id === $item->id;
 
@@ -216,7 +216,7 @@ class ReportController extends Controller
 
         return Inertia::render('Reports/Show', DateTime::payload([
             'report' => $payload, 'financialSummary' => $financialSummary, 'covers_report' => $covers,
-            'eligible' => $covers ? ($report->lifecycle_status === 'open' && $allComplete && ($historicalClosure || $statement !== null)) : null,
+            'eligible' => $report->lifecycle_status === 'open' && $allComplete && ($historicalClosure || $statement !== null),
             'all_complete' => $allComplete, 'historical_closure' => $historicalClosure, 'statement_current' => $statement !== null, 'statements' => $statementHistory,
             'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get(),
         ]));

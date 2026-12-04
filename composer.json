@@ -64,7 +64,7 @@
             "Composer\\Config::disableProcessTimeout",
             "npm run check",
             "npm run types:check",
-            "npm run test:dates",
+            "npm run test:frontend",
             "@test"
         ],
         "types:check": [
@@ -74,8 +74,9 @@
             "@php artisan config:clear --ansi",
             "@lint:check",
             "@types:check",
-            "@php artisan test"
+            "@php artisan test --fail-on-skipped"
         ],
+        "test:postgres": "@php vendor/bin/phpunit --configuration=phpunit.postgres.xml --fail-on-skipped --fail-on-warning --fail-on-risky",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

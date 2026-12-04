@@ -2,12 +2,21 @@
 import { Head, usePage } from '@inertiajs/vue3';
 const page = usePage();
 
-defineProps<{ status: number; title: string; description: string; reference: string | null }>();
+defineProps<{
+    status: number;
+    title: string;
+    description: string;
+    reference: string | null;
+}>();
 </script>
 
 <template>
     <Head :title="title">
-        <link head-key="http-error-style" rel="stylesheet" href="/http-error.css" />
+        <link
+            head-key="http-error-style"
+            rel="stylesheet"
+            href="/http-error.css"
+        />
     </Head>
     <main class="sip-error" lang="id" aria-labelledby="error-title">
         <div class="sip-error__frame">
@@ -23,8 +32,15 @@ defineProps<{ status: number; title: string; description: string; reference: str
                         Kode referensi <code>{{ reference }}</code>
                     </p>
                 </div>
-                <a class="sip-error__action" :href="status === 419 ? '/login' : '/'">
-                    {{ status === 419 ? 'Masuk kembali' : 'Kembali ke halaman utama' }}
+                <a
+                    class="sip-error__action"
+                    :href="status === 419 ? '/login' : '/'"
+                >
+                    {{
+                        status === 419
+                            ? 'Masuk kembali'
+                            : 'Kembali ke halaman utama'
+                    }}
                     <span aria-hidden="true">↗</span>
                 </a>
             </div>

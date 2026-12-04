@@ -1,26 +1,10 @@
 {
     "permissions": {
         "verifier_teams": ["view", "manage", "delete"],
-        "users": [
-            "view",
-            "manage",
-            "reset_password",
-            "reset_totp",
-            "delete"
-        ],
-        "roles": [
-            "view",
-            "manage",
-            "delete"
-        ],
-        "access_assignments": [
-            "manage"
-        ],
-        "organizational_units": [
-            "view",
-            "manage",
-            "delete"
-        ],
+        "users": ["view", "manage", "reset_password", "reset_totp", "delete"],
+        "roles": ["view", "manage", "delete"],
+        "access_assignments": ["manage"],
+        "organizational_units": ["view", "manage", "delete"],
         "reports": [
             "view",
             "create",
@@ -45,52 +29,19 @@
             "finalize",
             "delete"
         ],
-        "evidence": [
-            "view",
-            "submit",
-            "review",
-            "download"
-        ],
-        "reviews": [
-            "view"
-        ],
-        "finalizations": [
-            "view"
-        ],
-        "dashboards": [
-            "view"
-        ],
-        "audit_logs": [
-            "view",
-            "export"
-        ],
-        "system_logs": [
-            "view",
-            "export"
-        ],
-        "monitoring": [
-            "view",
-            "manage"
-        ],
-        "impersonation": [
-            "start"
-        ],
-        "log_retention": [
-            "manage"
-        ],
-        "security_policy": [
-            "manage"
-        ],
-        "settings.site": [
-            "manage"
-        ],
-        "settings.theme": [
-            "manage"
-        ],
-        "settings.smtp": [
-            "manage",
-            "test"
-        ]
+        "evidence": ["view", "submit", "review", "download"],
+        "reviews": ["view"],
+        "finalizations": ["view"],
+        "dashboards": ["view"],
+        "audit_logs": ["view", "export"],
+        "system_logs": ["view", "export"],
+        "monitoring": ["view", "manage"],
+        "impersonation": ["start"],
+        "log_retention": ["manage"],
+        "security_policy": ["manage"],
+        "settings.site": ["manage"],
+        "settings.theme": ["manage"],
+        "settings.smtp": ["manage", "test"]
     },
     "roles": {
         "sysadmin": [

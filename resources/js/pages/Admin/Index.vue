@@ -19,9 +19,31 @@ import AdminRowActions from '@/components/administration/AdminRowActions.vue';
 import Pagination from '@/components/shared/Pagination.vue';
 import WorkspaceValue from '@/components/shared/WorkspaceValue.vue';
 import { dateTime } from '@/composables/useAccess';
-import { Info, Plus, Download, ShieldCheck, KeyRound, LockKeyhole, ShieldOff, Archive, ChevronDown, Search, UserRound, Mail, Building2, CalendarDays, SquarePen, FileText, RotateCcw } from '@lucide/vue';
+import {
+    Info,
+    Plus,
+    Download,
+    ShieldCheck,
+    KeyRound,
+    LockKeyhole,
+    ShieldOff,
+    Archive,
+    ChevronDown,
+    Search,
+    UserRound,
+    Mail,
+    Building2,
+    CalendarDays,
+    SquarePen,
+    FileText,
+    RotateCcw,
+} from '@lucide/vue';
 import { Check, CircleX } from '@lucide/vue';
-type Option = { value: string | number; label: string; tree_depth?: number | null };
+type Option = {
+    value: string | number;
+    label: string;
+    tree_depth?: number | null;
+};
 type Field = {
     name: string;
     label: string;
@@ -50,7 +72,12 @@ const props = defineProps<{
     };
     options?: {
         roles?: { id: number; code: string; name: string }[];
-        permissions?: { id: number; code: string; module?: string; description?: string }[];
+        permissions?: {
+            id: number;
+            code: string;
+            module?: string;
+            description?: string;
+        }[];
         units?: { id: number; name: string; organization_level: string }[];
         organizationParents?: { id: number; name: string }[];
     };
@@ -70,7 +97,9 @@ const props = defineProps<{
     downloadCSV?: string;
 }>();
 const resourceNames: Record<string, string> = {
-    organizations: 'unit organisasi', users: 'akun pengguna', roles: 'role',
+    organizations: 'unit organisasi',
+    users: 'akun pengguna',
+    roles: 'role',
 };
 const resourceName = computed(() => resourceNames[props.resource] ?? 'data');
 const search = ref(props.filters?.search ?? '');
@@ -79,7 +108,9 @@ const isOrganizationDirectory = computed(
 );
 const isUserDirectory = computed(() => props.resource === 'users');
 const isRoleDirectory = computed(() => props.resource === 'roles');
-const isAuditActivityDirectory = computed(() => props.resource === 'audit_logs');
+const isAuditActivityDirectory = computed(
+    () => props.resource === 'audit_logs',
+);
 const accountRoleFilter = ref(props.filters?.role_id ?? '');
 const accountScopeFilter = ref(props.filters?.scope_unit_id ?? '');
 const statusFilter = ref(props.filters?.status ?? '');
@@ -93,38 +124,53 @@ function applyFilters() {
     if (filterTimer) clearTimeout(filterTimer);
     const debounceTextInput =
         search.value.trim() !== (props.filters?.search ?? '') ||
-        Object.entries(auditFilters.value).some(([key, value]) =>
-            !['from', 'to', 'result', 'module'].includes(key) &&
-            value !== (props.filters?.[key] ?? ''),
+        Object.entries(auditFilters.value).some(
+            ([key, value]) =>
+                !['from', 'to', 'result', 'module'].includes(key) &&
+                value !== (props.filters?.[key] ?? ''),
         );
-    filterTimer = setTimeout(() => {
-        const values = {
-            search: search.value.trim(),
-            ...directoryFilters.value,
-            ...(['audit_logs', 'system_logs'].includes(props.resource)
-                ? auditFilters.value
-                : {}),
-        };
-        const current: Record<string, string> = {
-            search: props.filters?.search ?? '',
-            role_id: props.filters?.role_id ?? '',
-            scope_unit_id: props.filters?.scope_unit_id ?? '',
-            status: props.filters?.status ?? '',
-            permission_module: props.filters?.permission_module ?? '',
-            ...props.filters,
-        };
-        const serializedValues = JSON.stringify(values);
-        if (isApplyingFilters.value && serializedValues === lastAppliedFilters) return;
-        if (Object.entries(values).every(([key, value]) => (value ?? '') === (current[key] ?? ''))) return;
-        isApplyingFilters.value = true;
-        lastAppliedFilters = serializedValues;
-        router.get(props.baseUrl, values, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onFinish: () => { isApplyingFilters.value = false; },
-        });
-    }, debounceTextInput ? 350 : 0);
+    const values = {
+        search: search.value.trim(),
+        ...directoryFilters.value,
+        ...(['audit_logs', 'system_logs'].includes(props.resource)
+            ? auditFilters.value
+            : {}),
+    };
+    filterTimer = setTimeout(
+        () => {
+            const current: Record<string, string> = {
+                search: props.filters?.search ?? '',
+                role_id: props.filters?.role_id ?? '',
+                scope_unit_id: props.filters?.scope_unit_id ?? '',
+                status: props.filters?.status ?? '',
+                permission_module: props.filters?.permission_module ?? '',
+                ...props.filters,
+            };
+            const serializedValues = JSON.stringify(values);
+            if (
+                isApplyingFilters.value &&
+                serializedValues === lastAppliedFilters
+            )
+                return;
+            if (
+                Object.entries(values).every(
+                    ([key, value]) => (value ?? '') === (current[key] ?? ''),
+                )
+            )
+                return;
+            isApplyingFilters.value = true;
+            lastAppliedFilters = serializedValues;
+            router.get(props.baseUrl, values, {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onFinish: () => {
+                    isApplyingFilters.value = false;
+                },
+            });
+        },
+        debounceTextInput ? 350 : 0,
+    );
 }
 function resetDirectoryFilters() {
     search.value = '';
@@ -155,14 +201,6 @@ watch(
     },
 );
 watchPostEffect(() => {
-    search.value;
-    accountRoleFilter.value;
-    accountScopeFilter.value;
-    statusFilter.value;
-    organizationParentFilter.value;
-    organizationLevelFilter.value;
-    permissionModuleFilter.value;
-    auditFilters.value;
     if (!isApplyingFilters.value) applyFilters();
 });
 const directoryLabels: Record<string, string> = {
@@ -171,21 +209,39 @@ const directoryLabels: Record<string, string> = {
     audit_logs: 'aktivitas',
     system_logs: 'entri log',
 };
-const usesDirectoryTable = computed(() => Boolean(directoryLabels[props.resource]));
+const usesDirectoryTable = computed(() =>
+    Boolean(directoryLabels[props.resource]),
+);
 const permissionCategories: Record<string, string> = {
-    reports: 'Laporan audit', findings: 'Temuan dan tindak lanjut', evidence: 'Bukti dan pemeriksaan', reviews: 'Bukti dan pemeriksaan', finalizations: 'Bukti dan pemeriksaan',
-    organizational_units: 'Organisasi', users: 'Akun dan kewenangan', roles: 'Akun dan kewenangan', access_assignments: 'Akun dan kewenangan', impersonation: 'Akun dan kewenangan',
-    dashboards: 'Ringkasan dan pengawasan', audit_logs: 'Ringkasan dan pengawasan', system_logs: 'Ringkasan dan pengawasan', monitoring: 'Ringkasan dan pengawasan',
-    settings: 'Pengaturan aplikasi', security_policy: 'Pengaturan aplikasi', log_retention: 'Pengaturan aplikasi',
+    reports: 'Laporan audit',
+    findings: 'Temuan dan tindak lanjut',
+    evidence: 'Bukti dan pemeriksaan',
+    reviews: 'Bukti dan pemeriksaan',
+    finalizations: 'Bukti dan pemeriksaan',
+    organizational_units: 'Organisasi',
+    users: 'Akun dan kewenangan',
+    roles: 'Akun dan kewenangan',
+    access_assignments: 'Akun dan kewenangan',
+    impersonation: 'Akun dan kewenangan',
+    dashboards: 'Ringkasan dan pengawasan',
+    audit_logs: 'Ringkasan dan pengawasan',
+    system_logs: 'Ringkasan dan pengawasan',
+    monitoring: 'Ringkasan dan pengawasan',
+    settings: 'Pengaturan aplikasi',
+    security_policy: 'Pengaturan aplikasi',
+    log_retention: 'Pengaturan aplikasi',
 };
 function permissionCategory(permission: Permission) {
-    return permissionCategories[permission.code.split('.')[0]] ?? 'Kewenangan lainnya';
+    return (
+        permissionCategories[permission.code.split('.')[0]] ??
+        'Kewenangan lainnya'
+    );
 }
 function togglePermissionGroup(permissions: Permission[]) {
-    const ids = permissions.map(permission => permission.id);
-    const allSelected = ids.every(id => action.permissions.includes(id));
+    const ids = permissions.map((permission) => permission.id);
+    const allSelected = ids.every((id) => action.permissions.includes(id));
     action.permissions = allSelected
-        ? action.permissions.filter(id => !ids.includes(id))
+        ? action.permissions.filter((id) => !ids.includes(id))
         : [...new Set([...action.permissions, ...ids])];
 }
 const permissionGroups = computed(() => {
@@ -202,21 +258,76 @@ const permissionGroups = computed(() => {
     }));
 });
 const permissionModuleLabels: Record<string, string> = {
-    access_assignments: 'Penugasan akses', audit_logs: 'Audit aktivitas', dashboards: 'Dashboard', evidence: 'Bukti tindak lanjut', finalizations: 'Finalisasi', findings: 'Temuan', log_retention: 'Retensi log', monitoring: 'Monitoring', organizational_units: 'Organisasi', reports: 'Laporan', reviews: 'Penilaian', roles: 'Role', security_policy: 'Kebijakan keamanan', settings: 'Pengaturan', system_logs: 'Log operasional', users: 'Akun pengguna',
+    access_assignments: 'Penugasan akses',
+    audit_logs: 'Audit aktivitas',
+    dashboards: 'Dashboard',
+    evidence: 'Bukti tindak lanjut',
+    finalizations: 'Finalisasi',
+    findings: 'Temuan',
+    log_retention: 'Retensi log',
+    monitoring: 'Monitoring',
+    organizational_units: 'Organisasi',
+    reports: 'Laporan',
+    reviews: 'Penilaian',
+    roles: 'Role',
+    security_policy: 'Kebijakan keamanan',
+    settings: 'Pengaturan',
+    system_logs: 'Log operasional',
+    users: 'Akun pengguna',
 };
 function permissionLabel(permission: Permission) {
     const parts = permission.code.split('.');
     const verb = parts.pop() ?? '';
     const subject = parts.join('.');
-    const verbs: Record<string, string> = { start: 'Lihat aplikasi sebagai pengguna lain', historical_import: 'Impor laporan audit terdahulu', delete: 'Hapus permanen', manage: 'Kelola', view: 'Lihat', export: 'Ekspor', import: 'Impor', create: 'Tambah', update: 'Ubah', archive: 'Arsipkan', download: 'Unduh', submit: 'Ajukan', review: 'Nilai', correct: 'Koreksi', finalize: 'Finalisasi', reassign: 'Alihkan penanggung jawab', close: 'Tutup', reopen: 'Buka kembali', publish: 'Terbitkan', reset_password: 'Atur ulang password', reset_totp: 'Atur ulang verifikasi dua langkah', statement_upload: 'Unggah surat pernyataan', statement_view: 'Lihat surat pernyataan', test: 'Uji koneksi' };
+    const verbs: Record<string, string> = {
+        start: 'Lihat aplikasi sebagai pengguna lain',
+        historical_import: 'Impor laporan audit terdahulu',
+        delete: 'Hapus permanen',
+        manage: 'Kelola',
+        view: 'Lihat',
+        export: 'Ekspor',
+        import: 'Impor',
+        create: 'Tambah',
+        update: 'Ubah',
+        archive: 'Arsipkan',
+        download: 'Unduh',
+        submit: 'Ajukan',
+        review: 'Nilai',
+        correct: 'Koreksi',
+        finalize: 'Finalisasi',
+        reassign: 'Alihkan penanggung jawab',
+        close: 'Tutup',
+        reopen: 'Buka kembali',
+        publish: 'Terbitkan',
+        reset_password: 'Atur ulang password',
+        reset_totp: 'Atur ulang verifikasi dua langkah',
+        statement_upload: 'Unggah surat pernyataan',
+        statement_view: 'Lihat surat pernyataan',
+        test: 'Uji koneksi',
+    };
     if (verb === 'start' || verb === 'historical_import') return verbs[verb];
-    const subjects: Record<string, string> = { 'settings.site': 'identitas situs', 'settings.smtp': 'pengiriman email', 'settings.theme': 'tema aplikasi' };
+    const subjects: Record<string, string> = {
+        'settings.site': 'identitas situs',
+        'settings.smtp': 'pengiriman email',
+        'settings.theme': 'tema aplikasi',
+    };
     return `${verbs[verb] ?? verb.replaceAll('_', ' ')} ${subjects[subject] ?? (permissionModuleLabels[subject] ?? subject.replaceAll('_', ' ')).toLocaleLowerCase('id-ID')}`;
 }
 const permissionSearch = ref('');
 const filteredPermissionGroups = computed(() => {
     const query = permissionSearch.value.trim().toLocaleLowerCase('id-ID');
-    return permissionGroups.value.map(group => ({ ...group, permissions: group.permissions.filter(permission => !query || `${group.name} ${permissionLabel(permission)} ${permission.code} ${permission.description ?? ''}`.toLocaleLowerCase('id-ID').includes(query)) })).filter(group => group.permissions.length);
+    return permissionGroups.value
+        .map((group) => ({
+            ...group,
+            permissions: group.permissions.filter(
+                (permission) =>
+                    !query ||
+                    `${group.name} ${permissionLabel(permission)} ${permission.code} ${permission.description ?? ''}`
+                        .toLocaleLowerCase('id-ID')
+                        .includes(query),
+            ),
+        }))
+        .filter((group) => group.permissions.length);
 });
 const permissionModules = computed(() =>
     [
@@ -245,7 +356,7 @@ const directoryFilters = computed(() =>
                   parent_id: organizationParentFilter.value,
                   organization_level: organizationLevelFilter.value,
               }
-          : {},
+            : {},
 );
 const userEmptyText = computed(() =>
     search.value.trim() ||
@@ -317,18 +428,38 @@ const details = ref<Row | null>(null);
 const detailDialog = ref<InstanceType<typeof ModalDialog>>();
 const form = useForm<Record<string, Value>>({});
 function fieldOptions(field: Field): Option[] {
-    if (!isOrganizationDirectory.value || field.name !== 'parent_id') return field.options ?? [];
-    const depth = form.organization_level === 'eselon1' ? 0 : form.organization_level === 'eselon2' ? 1 : -1;
-    return (field.options ?? []).filter(option => option.tree_depth === depth && Number(option.value) !== editing.value);
+    if (!isOrganizationDirectory.value || field.name !== 'parent_id')
+        return field.options ?? [];
+    const depth =
+        form.organization_level === 'eselon1'
+            ? 0
+            : form.organization_level === 'eselon2'
+              ? 1
+              : -1;
+    return (field.options ?? []).filter(
+        (option) =>
+            option.tree_depth === depth &&
+            Number(option.value) !== editing.value,
+    );
 }
-watch(() => form.organization_level, () => {
-    if (!isOrganizationDirectory.value || !form.parent_id) return;
-    const parentField = props.fields.find(field => field.name === 'parent_id');
-    if (parentField && !fieldOptions(parentField).some(option => String(option.value) === String(form.parent_id))) {
-        form.parent_id = '';
-        form.clearErrors('parent_id');
-    }
-});
+watch(
+    () => form.organization_level,
+    () => {
+        if (!isOrganizationDirectory.value || !form.parent_id) return;
+        const parentField = props.fields.find(
+            (field) => field.name === 'parent_id',
+        );
+        if (
+            parentField &&
+            !fieldOptions(parentField).some(
+                (option) => String(option.value) === String(form.parent_id),
+            )
+        ) {
+            form.parent_id = '';
+            form.clearErrors('parent_id');
+        }
+    },
+);
 
 const confirmation = useForm({ password: '' });
 const confirmationError = ref('');
@@ -345,16 +476,30 @@ const action = useForm({
 });
 const assignmentUnits = computed(() =>
     (props.options?.units ?? []).filter((unit) => {
-        if (action.scope_type === 'audited_eselon1') return unit.organization_level === 'eselon1';
-        if (action.scope_type === 'audited_eselon2') return unit.organization_level === 'eselon2';
+        if (action.scope_type === 'audited_eselon1')
+            return unit.organization_level === 'eselon1';
+        if (action.scope_type === 'audited_eselon2')
+            return unit.organization_level === 'eselon2';
         return false;
     }),
 );
-const selectedAccessRole = computed(() => (props.options?.roles ?? []).find((role) => String(role.id) === String(action.role_id)));
-const isVerifierAccess = computed(() => selectedAccessRole.value?.code === 'auditor' || selectedAccessRole.value?.name?.toLowerCase() === 'verifikator');
+const selectedAccessRole = computed(() =>
+    (props.options?.roles ?? []).find(
+        (role) => String(role.id) === String(action.role_id),
+    ),
+);
+const isVerifierAccess = computed(
+    () =>
+        selectedAccessRole.value?.code === 'auditor' ||
+        selectedAccessRole.value?.name?.toLowerCase() === 'verifikator',
+);
 watch(isVerifierAccess, (isVerifier) => {
     if (activeAction.value !== 'access') return;
-    action.scope_type = isVerifier ? 'verifier_team' : action.scope_type === 'verifier_team' ? 'global' : action.scope_type;
+    action.scope_type = isVerifier
+        ? 'verifier_team'
+        : action.scope_type === 'verifier_team'
+          ? 'global'
+          : action.scope_type;
     action.scope_unit_id = '';
 });
 const labels: Record<string, string> = {
@@ -458,13 +603,17 @@ function organizationParent(row: Row) {
     return `Unit #${String(row.parent_id)}`;
 }
 const collapsedOrganizationIds = ref<number[]>([]);
-watch(() => props.filters, () => {
-    collapsedOrganizationIds.value = [];
-}, { deep: true });
+watch(
+    () => props.filters,
+    () => {
+        collapsedOrganizationIds.value = [];
+    },
+    { deep: true },
+);
 const organizationRows = computed(() => {
     if (!isOrganizationDirectory.value) return props.records.data;
-    const byId = new Map(props.records.data.map(row => [row.id, row]));
-    return props.records.data.filter(row => {
+    const byId = new Map(props.records.data.map((row) => [row.id, row]));
+    return props.records.data.filter((row) => {
         const visited = new Set<number>();
         let parentId = Number(row.parent_id);
         while (parentId && !visited.has(parentId)) {
@@ -477,15 +626,20 @@ const organizationRows = computed(() => {
 });
 function toggleOrganization(id: number) {
     collapsedOrganizationIds.value = collapsedOrganizationIds.value.includes(id)
-        ? collapsedOrganizationIds.value.filter(value => value !== id)
+        ? collapsedOrganizationIds.value.filter((value) => value !== id)
         : [...collapsedOrganizationIds.value, id];
 }
 function isPrimaryUnit(row: Row) {
-    return row.parent_id === null || row.parent_id === undefined || row.parent_id === '';
+    return (
+        row.parent_id === null ||
+        row.parent_id === undefined ||
+        row.parent_id === ''
+    );
 }
 function systemLogLevelClass(row: Row) {
     const level = String(row.level ?? '').toUpperCase();
-    if (['ERROR', 'CRITICAL', 'ALERT', 'EMERGENCY'].includes(level)) return 'is-critical';
+    if (['ERROR', 'CRITICAL', 'ALERT', 'EMERGENCY'].includes(level))
+        return 'is-critical';
     if (level === 'WARNING') return 'is-warning';
     if (level === 'DEBUG') return 'is-debug';
     return 'is-informational';
@@ -505,16 +659,23 @@ function organizationIsActive(row: Row) {
 const detailEntries = computed(() => {
     const priority = ['name', 'title', 'code', 'description'];
     return Object.entries(details.value ?? {}).sort(([left], [right]) => {
-        const rank = (key: string) => priority.includes(key) ? priority.indexOf(key) : priority.length;
+        const rank = (key: string) =>
+            priority.includes(key) ? priority.indexOf(key) : priority.length;
         return rank(left) - rank(right);
     });
 });
 const roleDetailGroups = computed(() => {
-    const ids = Array.isArray(details.value?.permission_ids) ? details.value.permission_ids : [];
-    return permissionGroups.value.map(group => ({
-        ...group,
-        permissions: group.permissions.filter(permission => ids.includes(permission.id)),
-    })).filter(group => group.permissions.length);
+    const ids = Array.isArray(details.value?.permission_ids)
+        ? details.value.permission_ids
+        : [];
+    return permissionGroups.value
+        .map((group) => ({
+            ...group,
+            permissions: group.permissions.filter((permission) =>
+                ids.includes(permission.id),
+            ),
+        }))
+        .filter((group) => group.permissions.length);
 });
 function openDetails(row: Row) {
     const detail = { ...row };
@@ -537,8 +698,8 @@ function assignDetailedAccount() {
 }
 function openEditor(row?: Row) {
     editing.value = row?.id ?? null;
-    form.defaults({
-            ...Object.fromEntries(
+    form.defaults(
+        Object.fromEntries(
             props.fields.map((f) => [
                 f.name,
                 ['password', 'file'].includes(f.type)
@@ -546,7 +707,7 @@ function openEditor(row?: Row) {
                     : (row?.[f.name] ?? (f.type === 'checkbox' ? true : '')),
             ]),
         ) as Record<string, Value>,
-    });
+    );
     form.reset();
     form.clearErrors();
     editor.value?.showModal();
@@ -599,13 +760,20 @@ function submitAction() {
     if (!target.value || action.processing) return;
     confirmationError.value = '';
     if (action.scope_type === 'global') action.scope_unit_id = '';
-    action.transform((data) => ({ ...data, current_password: confirmation.password }));
+    action.transform((data) => ({
+        ...data,
+        current_password: confirmation.password,
+    }));
     const id = target.value.id;
     const opts = {
         preserveScroll: true,
         onSuccess: () => actionDialog.value?.close(),
-        onError: () => { confirmationError.value = action.errors.current_password ?? ''; },
-        onFinish: () => { confirmation.password = ''; },
+        onError: () => {
+            confirmationError.value = action.errors.current_password ?? '';
+        },
+        onFinish: () => {
+            confirmation.password = '';
+        },
     };
     if (activeAction.value === 'delete')
         action.delete(`${props.baseUrl}/${id}`, opts);
@@ -644,19 +812,37 @@ const accountActionDescriptions: Record<string, string> = {
     totp: 'Reset faktor autentikasi agar pengguna dapat menyiapkannya kembali.',
     archive: 'Akun akan dinonaktifkan. Riwayat audit tetap tersimpan.',
 };
-const actionIcon = computed(() => ({ permissions: ShieldCheck, access: KeyRound, password: LockKeyhole, totp: ShieldOff, archive: Archive })[activeAction.value] ?? ShieldCheck);
-const actionDescription = computed(() => activeAction.value === 'permissions'
-    ? 'Pilih kewenangan yang sesuai dengan tanggung jawab role ini.'
-    : isUserDirectory.value ? accountActionDescriptions[activeAction.value] ?? ''
-    : `Tinjau tindakan untuk ${resourceName.value} ini.`);
-const actionImpact = computed(() => ({
-    delete: 'Data ini akan dihapus permanen dan tidak dapat dipulihkan melalui aplikasi. Jika data masih digunakan oleh relasi atau riwayat transaksi, penghapusan ditolak. Audit aktivitas tetap disimpan.',
-    permissions: 'Perubahan permission berlaku bagi akun yang menggunakan role ini. Periksa kembali kewenangan sebelum menyimpan.',
-    access: 'Penugasan baru menggantikan satu penugasan aktif sebelumnya. Role menentukan tindakan; cakupan menentukan data yang dapat diakses.',
-    password: 'Password masuk pengguna akan diganti dengan password baru yang Anda tentukan.',
-    totp: 'Faktor autentikasi aktif akan direset. Verifikasi identitas pengguna terlebih dahulu; pendaftaran ulang diperlukan jika TOTP diwajibkan.',
-    archive: 'Data akan diarsipkan sesuai aturan riwayat. Catatan audit tetap tersimpan.',
-})[activeAction.value] ?? 'Perubahan dicatat dalam jejak audit.');
+const actionIcon = computed(
+    () =>
+        ({
+            permissions: ShieldCheck,
+            access: KeyRound,
+            password: LockKeyhole,
+            totp: ShieldOff,
+            archive: Archive,
+        })[activeAction.value] ?? ShieldCheck,
+);
+const actionDescription = computed(() =>
+    activeAction.value === 'permissions'
+        ? 'Pilih kewenangan yang sesuai dengan tanggung jawab role ini.'
+        : isUserDirectory.value
+          ? (accountActionDescriptions[activeAction.value] ?? '')
+          : `Tinjau tindakan untuk ${resourceName.value} ini.`,
+);
+const actionImpact = computed(
+    () =>
+        ({
+            delete: 'Data ini akan dihapus permanen dan tidak dapat dipulihkan melalui aplikasi. Jika data masih digunakan oleh relasi atau riwayat transaksi, penghapusan ditolak. Audit aktivitas tetap disimpan.',
+            permissions:
+                'Perubahan permission berlaku bagi akun yang menggunakan role ini. Periksa kembali kewenangan sebelum menyimpan.',
+            access: 'Penugasan baru menggantikan satu penugasan aktif sebelumnya. Role menentukan tindakan; cakupan menentukan data yang dapat diakses.',
+            password:
+                'Password masuk pengguna akan diganti dengan password baru yang Anda tentukan.',
+            totp: 'Faktor autentikasi aktif akan direset. Verifikasi identitas pengguna terlebih dahulu; pendaftaran ulang diperlukan jika TOTP diwajibkan.',
+            archive:
+                'Data akan diarsipkan sesuai aturan riwayat. Catatan audit tetap tersimpan.',
+        })[activeAction.value] ?? 'Perubahan dicatat dalam jejak audit.',
+);
 function roleName(row: Row) {
     const assignment = row.assignment as Record<string, unknown> | null;
     const roleId = assignment?.role_id;
@@ -678,7 +864,8 @@ function scopeName(row: Row) {
         verifier_team: 'Tim Verifikator',
     };
     if (scope === 'global') return labels.global;
-    if (scope === 'verifier_team') return assignment.has_active_scope ? 'Sesuai Tim' : 'Belum ada Tim';
+    if (scope === 'verifier_team')
+        return assignment.has_active_scope ? 'Sesuai Tim' : 'Belum ada Tim';
     const unit = props.options?.units?.find(
         (option) => String(option.id) === String(assignment.scope_unit_id),
     );
@@ -691,8 +878,12 @@ function scopeName(row: Row) {
 }
 function assignmentScopeHint(row: Row) {
     const assignment = row.assignment as Record<string, unknown> | null;
-    if (!assignment) return 'Tetapkan role dan cakupan agar akun memperoleh akses sesuai kewenangannya.';
-    if (assignment.scope_type === 'verifier_team' && !assignment.has_active_scope) {
+    if (!assignment)
+        return 'Tetapkan role dan cakupan agar akun memperoleh akses sesuai kewenangannya.';
+    if (
+        assignment.scope_type === 'verifier_team' &&
+        !assignment.has_active_scope
+    ) {
         return 'Role sudah ditetapkan, tetapi akun belum menjadi anggota tim aktif dengan unit penugasan aktif.';
     }
     return 'Batas data yang dapat diakses berdasarkan penugasan akun.';
@@ -709,7 +900,9 @@ function initials(value: unknown) {
 }
 const impersonationDialog = ref<InstanceType<typeof ModalDialog>>();
 const impersonationTarget = ref<Row | null>(null);
-const impersonationPassword = ref<InstanceType<typeof PasswordInput> | null>(null);
+const impersonationPassword = ref<InstanceType<typeof PasswordInput> | null>(
+    null,
+);
 const impersonationForm = useForm({ target_id: 0, password: '' });
 
 async function openImpersonation(row: Row) {
@@ -747,7 +940,12 @@ function recordActions(row: Row) {
         entries.push({ key: 'totp', label: 'Reset TOTP' });
     if (props.resource === 'users' && row.can_impersonate)
         entries.push({ key: 'impersonate', label: 'Impersonate' });
-    if (props.permissions.delete) entries.push({ key: 'delete', label: 'Hapus permanen', destructive: true });
+    if (props.permissions.delete)
+        entries.push({
+            key: 'delete',
+            label: 'Hapus permanen',
+            destructive: true,
+        });
     if (props.permissions.archive)
         entries.push({ key: 'archive', label: 'Arsipkan', destructive: true });
     return entries;
@@ -775,10 +973,12 @@ function handleRecordAction(key: string, row: Row) {
             isOrganizationDirectory
                 ? 'Telusuri susunan unit, tingkat organisasi, dan klasifikasi yang tercatat.'
                 : isUserDirectory
-                    ? 'Kelola identitas masuk, status akun, dan cakupan akses pengguna.'
-                    : isRoleDirectory
-                      ? 'Atur role dan permission yang menentukan tindakan di dalam aplikasi.'
-                      : resource === 'audit_logs' ? 'Telusuri aktivitas, alasan tindakan, dan perubahan data yang tercatat.' : 'Kelola data sesuai permission dan cakupan penugasan Anda.'
+                  ? 'Kelola identitas masuk, status akun, dan cakupan akses pengguna.'
+                  : isRoleDirectory
+                    ? 'Atur role dan permission yang menentukan tindakan di dalam aplikasi.'
+                    : resource === 'audit_logs'
+                      ? 'Telusuri aktivitas, alasan tindakan, dan perubahan data yang tercatat.'
+                      : 'Kelola data sesuai permission dan cakupan penugasan Anda.'
         "
         :errors="form.errors"
         ><template #actions
@@ -792,16 +992,18 @@ function handleRecordAction(key: string, row: Row) {
                     isOrganizationDirectory
                         ? 'Tambah unit'
                         : isUserDirectory
-                            ? 'Buat akun'
-                            : isRoleDirectory
-                              ? 'Buat role'
-                              : 'Tambah ' + resourceName
+                          ? 'Buat akun'
+                          : isRoleDirectory
+                            ? 'Buat role'
+                            : 'Tambah ' + resourceName
                 }}</ActionButton
             ><ActionButton
                 variant="secondary"
                 as-child
                 v-if="downloadCSV || permissions.export"
-                ><a :href="exportUrl"><Download :size="16" aria-hidden="true" />Ekspor CSV</a></ActionButton
+                ><a :href="exportUrl"
+                    ><Download :size="16" aria-hidden="true" />Ekspor CSV</a
+                ></ActionButton
             ></template
         >
         <section
@@ -831,10 +1033,10 @@ function handleRecordAction(key: string, row: Row) {
                         isOrganizationDirectory
                             ? 'Cari unit organisasi'
                             : isUserDirectory
-                                ? 'Cari akun pengguna'
-                                : isRoleDirectory
-                                  ? 'Cari role'
-                                  : 'Cari data'
+                              ? 'Cari akun pengguna'
+                              : isRoleDirectory
+                                ? 'Cari role'
+                                : 'Cari data'
                     "
                     class="min-w-0 flex-1"
                     v-slot="{ controlAttrs }"
@@ -845,16 +1047,22 @@ function handleRecordAction(key: string, row: Row) {
                     />
                 </FormField>
                 <FormField
-                <FormField
                     v-if="isOrganizationDirectory"
                     id="organization-parent-filter"
                     label="Unit induk"
                     class="access-filter-select"
                     v-slot="{ controlAttrs }"
                 >
-                    <FormSelect v-bind="controlAttrs" v-model="organizationParentFilter">
+                    <FormSelect
+                        v-bind="controlAttrs"
+                        v-model="organizationParentFilter"
+                    >
                         <option value="">Semua unit induk</option>
-                        <option v-for="unit in options?.organizationParents ?? []" :key="unit.id" :value="unit.id">
+                        <option
+                            v-for="unit in options?.organizationParents ?? []"
+                            :key="unit.id"
+                            :value="unit.id"
+                        >
                             {{ unit.name }}
                         </option>
                     </FormSelect>
@@ -866,7 +1074,10 @@ function handleRecordAction(key: string, row: Row) {
                     class="access-filter-select"
                     v-slot="{ controlAttrs }"
                 >
-                    <FormSelect v-bind="controlAttrs" v-model="organizationLevelFilter">
+                    <FormSelect
+                        v-bind="controlAttrs"
+                        v-model="organizationLevelFilter"
+                    >
                         <option value="">Semua tingkat</option>
                         <option value="eselon1">Eselon I</option>
                         <option value="eselon2">Eselon II</option>
@@ -888,7 +1099,9 @@ function handleRecordAction(key: string, row: Row) {
                 <template
                     v-if="['audit_logs', 'system_logs'].includes(resource)"
                     ><FormField
-                        v-for="key in resource === 'audit_logs' ? ['from', 'to', 'result'] : Object.keys(auditFilters)"
+                        v-for="key in resource === 'audit_logs'
+                            ? ['from', 'to', 'result']
+                            : Object.keys(auditFilters)"
                         :key="key"
                         :id="'audit-filter-' + key"
                         :label="auditLabels[key] ?? key"
@@ -908,14 +1121,75 @@ function handleRecordAction(key: string, row: Row) {
                             v-model="auditFilters[key]"
                             :type="
                                 ['from', 'to'].includes(key) ? 'date' : 'text'
-                            " /></FormField></template
+                            " /></FormField
+                ></template>
+                <details
+                    v-if="resource === 'audit_logs'"
+                    class="audit-advanced-filters"
+                    :open="
+                        ['action', 'module', 'actor', 'request_id'].some(
+                            (key) => Boolean(auditFilters[key]),
+                        )
+                    "
                 >
-                <details v-if="resource === 'audit_logs'" class="audit-advanced-filters" :open="['action', 'module', 'actor', 'request_id'].some(key => Boolean(auditFilters[key]))">
-                    <summary>Filter lanjutan · aktivitas, modul, pelaku, dan ID permintaan</summary>
-                    <div><FormField v-for="key in ['action', 'module', 'actor', 'request_id']" :key="key" :id="'audit-filter-' + key" :label="auditLabels[key] ?? key" v-slot="{ controlAttrs }">
-                        <FormSelect v-if="key === 'module'" v-bind="controlAttrs" v-model="auditFilters[key]"><option value="">Semua modul</option><option v-for="key in ['users', 'roles', 'access_assignments', 'organizations', 'verifier_teams', 'reports', 'findings', 'evidence', 'audit_logs', 'system_logs', 'settings', 'auth', 'http', 'smtp', 'retention']" :key="key" :value="key">{{ auditModules[key] ?? key }}</option></FormSelect>
-                        <FormInput v-else v-bind="controlAttrs" v-model="auditFilters[key]" :placeholder="key === 'action' ? 'Contoh: users.updated' : undefined" />
-                    </FormField></div>
+                    <summary>
+                        Filter lanjutan · aktivitas, modul, pelaku, dan ID
+                        permintaan
+                    </summary>
+                    <div>
+                        <FormField
+                            v-for="key in [
+                                'action',
+                                'module',
+                                'actor',
+                                'request_id',
+                            ]"
+                            :key="key"
+                            :id="'audit-filter-' + key"
+                            :label="auditLabels[key] ?? key"
+                            v-slot="{ controlAttrs }"
+                        >
+                            <FormSelect
+                                v-if="key === 'module'"
+                                v-bind="controlAttrs"
+                                v-model="auditFilters[key]"
+                                ><option value="">Semua modul</option>
+                                <option
+                                    v-for="key in [
+                                        'users',
+                                        'roles',
+                                        'access_assignments',
+                                        'organizations',
+                                        'verifier_teams',
+                                        'reports',
+                                        'findings',
+                                        'evidence',
+                                        'audit_logs',
+                                        'system_logs',
+                                        'settings',
+                                        'auth',
+                                        'http',
+                                        'smtp',
+                                        'retention',
+                                    ]"
+                                    :key="key"
+                                    :value="key"
+                                >
+                                    {{ auditModules[key] ?? key }}
+                                </option></FormSelect
+                            >
+                            <FormInput
+                                v-else
+                                v-bind="controlAttrs"
+                                v-model="auditFilters[key]"
+                                :placeholder="
+                                    key === 'action'
+                                        ? 'Contoh: users.updated'
+                                        : undefined
+                                "
+                            />
+                        </FormField>
+                    </div>
                 </details>
                 <template v-if="isUserDirectory">
                     <FormField
@@ -932,8 +1206,9 @@ function handleRecordAction(key: string, row: Row) {
                                 v-for="role in options?.roles ?? []"
                                 :key="role.id"
                                 :value="role.id"
-                                >{{ role.name }}</option
-                            ></FormSelect
+                            >
+                                {{ role.name }}
+                            </option></FormSelect
                         ></FormField
                     ><FormField
                         id="account-scope-filter"
@@ -949,8 +1224,9 @@ function handleRecordAction(key: string, row: Row) {
                                 v-for="unit in options?.units ?? []"
                                 :key="unit.id"
                                 :value="unit.id"
-                                >{{ unit.name }}</option
-                            ></FormSelect
+                            >
+                                {{ unit.name }}
+                            </option></FormSelect
                         ></FormField
                     ></template
                 ><template v-if="isUserDirectory || isRoleDirectory">
@@ -983,17 +1259,39 @@ function handleRecordAction(key: string, row: Row) {
                                 v-for="module in permissionModules"
                                 :key="module"
                                 :value="module"
-                                >{{ module.replaceAll('_', ' ') }}</option
-                            ></FormSelect
-                        ></FormField></template
+                            >
+                                {{ module.replaceAll('_', ' ') }}
+                            </option></FormSelect
+                        ></FormField
+                    ></template
                 ><ActionButton
-                    v-if="isOrganizationDirectory || isUserDirectory || isRoleDirectory || isAuditActivityDirectory || resource === 'system_logs'"
+                    v-if="
+                        isOrganizationDirectory ||
+                        isUserDirectory ||
+                        isRoleDirectory ||
+                        isAuditActivityDirectory ||
+                        resource === 'system_logs'
+                    "
                     variant="secondary"
                     type="button"
                     class="admin-filter-reset"
-                    :aria-label="isAuditActivityDirectory ? 'Reset filter audit aktivitas' : resource === 'system_logs' ? 'Reset filter log operasional' : isOrganizationDirectory ? 'Reset filter unit kerja' : isUserDirectory ? 'Reset filter akun pengguna' : 'Reset filter role'"
+                    :aria-label="
+                        isAuditActivityDirectory
+                            ? 'Reset filter audit aktivitas'
+                            : resource === 'system_logs'
+                              ? 'Reset filter log operasional'
+                              : isOrganizationDirectory
+                                ? 'Reset filter unit kerja'
+                                : isUserDirectory
+                                  ? 'Reset filter akun pengguna'
+                                  : 'Reset filter role'
+                    "
                     title="Reset filter"
-                    @click="isAuditActivityDirectory || resource === 'system_logs' ? resetAuditFilters() : resetDirectoryFilters()"
+                    @click="
+                        isAuditActivityDirectory || resource === 'system_logs'
+                            ? resetAuditFilters()
+                            : resetDirectoryFilters()
+                    "
                     ><RotateCcw :size="17" aria-hidden="true" /></ActionButton
                 ><ActionButton
                     v-else
@@ -1008,11 +1306,28 @@ function handleRecordAction(key: string, row: Row) {
             </form>
             <p class="admin-custom-result-range" role="status">
                 Menampilkan
-                {{ (records.from ?? (records.data.length ? 1 : 0)).toLocaleString('id-ID') }}–{{ (records.to ?? records.data.length).toLocaleString('id-ID') }}
-                dari {{ (records.total ?? records.data.length).toLocaleString('id-ID') }}
-                {{ directoryLabels[resource] ?? (isUserDirectory ? 'akun' : 'data') }}
+                {{
+                    (
+                        records.from ?? (records.data.length ? 1 : 0)
+                    ).toLocaleString('id-ID')
+                }}–{{
+                    (records.to ?? records.data.length).toLocaleString('id-ID')
+                }}
+                dari
+                {{
+                    (records.total ?? records.data.length).toLocaleString(
+                        'id-ID',
+                    )
+                }}
+                {{
+                    directoryLabels[resource] ??
+                    (isUserDirectory ? 'akun' : 'data')
+                }}
             </p>
-            <AuditTrailTable v-if="resource === 'audit_logs'" :records="records.data" />
+            <AuditTrailTable
+                v-if="resource === 'audit_logs'"
+                :records="records.data"
+            />
             <DataTable
                 v-if="resource !== 'audit_logs'"
                 :caption="title"
@@ -1023,17 +1338,17 @@ function handleRecordAction(key: string, row: Row) {
                           ? 5
                           : isRoleDirectory
                             ? 5
-                        : displayColumns.length + 1
+                            : displayColumns.length + 1
                 "
                 :empty="records.data.length === 0"
                 :empty-text="
                     isOrganizationDirectory
                         ? organizationEmptyText
                         : isUserDirectory
-                            ? userEmptyText
-                            : isRoleDirectory
-                              ? roleEmptyText
-                              : 'Belum ada data yang sesuai pencarian dan cakupan Anda.'
+                          ? userEmptyText
+                          : isRoleDirectory
+                            ? roleEmptyText
+                            : 'Belum ada data yang sesuai pencarian dan cakupan Anda.'
                 "
                 ><template #header>
                     <template v-if="isOrganizationDirectory">
@@ -1073,14 +1388,17 @@ function handleRecordAction(key: string, row: Row) {
                     v-for="row in organizationRows"
                     :key="row.id"
                     :class="{
-                        'is-primary-unit': isOrganizationDirectory && isPrimaryUnit(row),
+                        'is-primary-unit':
+                            isOrganizationDirectory && isPrimaryUnit(row),
                     }"
                 >
                     <template v-if="isOrganizationDirectory">
                         <td>
                             <div
                                 class="organization-unit-name"
-                                :style="{ paddingInlineStart: `${Number(row.tree_depth ?? 0) * 1.25}rem` }"
+                                :style="{
+                                    paddingInlineStart: `${Number(row.tree_depth ?? 0) * 1.25}rem`,
+                                }"
                                 :class="{
                                     'is-child':
                                         row.parent_id !== null &&
@@ -1097,8 +1415,45 @@ function handleRecordAction(key: string, row: Row) {
                                     class="organization-tree-branch"
                                     aria-hidden="true"
                                 ></span>
-                                <button v-if="records.data.some(unit => Number(unit.parent_id) === row.id)" type="button" class="organization-expand" :aria-expanded="!collapsedOrganizationIds.includes(row.id)" :aria-label="`${collapsedOrganizationIds.includes(row.id) ? 'Buka' : 'Tutup'} cabang ${row.name}`" @click="toggleOrganization(row.id)"><ChevronDown :size="16" :style="{ transform: collapsedOrganizationIds.includes(row.id) ? 'rotate(-90deg)' : undefined }" /></button>
-                                <span>{{ display(row, 'name') }}<small v-if="row.is_context" class="block text-muted-foreground">Unit induk · konteks hasil filter</small></span>
+                                <button
+                                    v-if="
+                                        records.data.some(
+                                            (unit) =>
+                                                Number(unit.parent_id) ===
+                                                row.id,
+                                        )
+                                    "
+                                    type="button"
+                                    class="organization-expand"
+                                    :aria-expanded="
+                                        !collapsedOrganizationIds.includes(
+                                            row.id,
+                                        )
+                                    "
+                                    :aria-label="`${collapsedOrganizationIds.includes(row.id) ? 'Buka' : 'Tutup'} cabang ${row.name}`"
+                                    @click="toggleOrganization(row.id)"
+                                >
+                                    <ChevronDown
+                                        :size="16"
+                                        :style="{
+                                            transform:
+                                                collapsedOrganizationIds.includes(
+                                                    row.id,
+                                                )
+                                                    ? 'rotate(-90deg)'
+                                                    : undefined,
+                                        }"
+                                    />
+                                </button>
+                                <span
+                                    >{{ display(row, 'name')
+                                    }}<small
+                                        v-if="row.is_context"
+                                        class="block text-muted-foreground"
+                                        >Unit induk · konteks hasil
+                                        filter</small
+                                    ></span
+                                >
                             </div>
                         </td>
                         <td>{{ organizationParent(row) }}</td>
@@ -1107,18 +1462,42 @@ function handleRecordAction(key: string, row: Row) {
                         <td>
                             <span
                                 class="directory-status-indicator"
-                                :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
+                                :class="
+                                    organizationIsActive(row)
+                                        ? 'is-active'
+                                        : 'is-inactive'
+                                "
                                 role="img"
-                                :aria-label="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
-                                :title="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
+                                :aria-label="
+                                    organizationIsActive(row)
+                                        ? 'Aktif'
+                                        : 'Tidak aktif'
+                                "
+                                :title="
+                                    organizationIsActive(row)
+                                        ? 'Aktif'
+                                        : 'Tidak aktif'
+                                "
                             >
                                 <span
                                     class="admin-record-status"
-                                    :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
+                                    :class="
+                                        organizationIsActive(row)
+                                            ? 'is-active'
+                                            : 'is-inactive'
+                                    "
                                     aria-hidden="true"
                                 >
-                                    <Check v-if="organizationIsActive(row)" :size="15" aria-hidden="true" />
-                                    <CircleX v-else :size="15" aria-hidden="true" />
+                                    <Check
+                                        v-if="organizationIsActive(row)"
+                                        :size="15"
+                                        aria-hidden="true"
+                                    />
+                                    <CircleX
+                                        v-else
+                                        :size="15"
+                                        aria-hidden="true"
+                                    />
                                 </span>
                             </span>
                         </td>
@@ -1126,7 +1505,14 @@ function handleRecordAction(key: string, row: Row) {
                     <template v-else-if="isUserDirectory">
                         <td>
                             <div class="access-table-person">
-                                <span><strong>{{ display(row, 'name') }}</strong><small>{{ row.username ? '@' + String(row.username) : 'Username belum diisi' }}</small></span>
+                                <span
+                                    ><strong>{{ display(row, 'name') }}</strong
+                                    ><small>{{
+                                        row.username
+                                            ? '@' + String(row.username)
+                                            : 'Username belum diisi'
+                                    }}</small></span
+                                >
                             </div>
                         </td>
                         <td>{{ display(row, 'email') }}</td>
@@ -1139,18 +1525,42 @@ function handleRecordAction(key: string, row: Row) {
                         <td>
                             <span
                                 class="directory-status-indicator"
-                                :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
+                                :class="
+                                    organizationIsActive(row)
+                                        ? 'is-active'
+                                        : 'is-inactive'
+                                "
                                 role="img"
-                                :aria-label="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
-                                :title="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
+                                :aria-label="
+                                    organizationIsActive(row)
+                                        ? 'Aktif'
+                                        : 'Tidak aktif'
+                                "
+                                :title="
+                                    organizationIsActive(row)
+                                        ? 'Aktif'
+                                        : 'Tidak aktif'
+                                "
                             >
                                 <span
                                     class="admin-record-status"
-                                    :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
+                                    :class="
+                                        organizationIsActive(row)
+                                            ? 'is-active'
+                                            : 'is-inactive'
+                                    "
                                     aria-hidden="true"
                                 >
-                                    <Check v-if="organizationIsActive(row)" :size="15" aria-hidden="true" />
-                                    <CircleX v-else :size="15" aria-hidden="true" />
+                                    <Check
+                                        v-if="organizationIsActive(row)"
+                                        :size="15"
+                                        aria-hidden="true"
+                                    />
+                                    <CircleX
+                                        v-else
+                                        :size="15"
+                                        aria-hidden="true"
+                                    />
                                 </span>
                             </span>
                         </td>
@@ -1162,44 +1572,104 @@ function handleRecordAction(key: string, row: Row) {
                                 <small>{{ display(row, 'code') }}</small>
                             </div>
                         </td>
-                        <td>{{ row.description || 'Deskripsi belum tersedia' }}</td>
-                        <td><span class="access-table-permission-count">{{ Array.isArray(row.permission_ids) ? row.permission_ids.length : 0 }}</span> permission</td>
+                        <td>
+                            {{ row.description || 'Deskripsi belum tersedia' }}
+                        </td>
+                        <td>
+                            <span class="access-table-permission-count">{{
+                                Array.isArray(row.permission_ids)
+                                    ? row.permission_ids.length
+                                    : 0
+                            }}</span>
+                            permission
+                        </td>
                         <td>
                             <span
                                 class="directory-status-indicator"
-                                :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
+                                :class="
+                                    organizationIsActive(row)
+                                        ? 'is-active'
+                                        : 'is-inactive'
+                                "
                                 role="img"
-                                :aria-label="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
-                                :title="organizationIsActive(row) ? 'Aktif' : 'Tidak aktif'"
+                                :aria-label="
+                                    organizationIsActive(row)
+                                        ? 'Aktif'
+                                        : 'Tidak aktif'
+                                "
+                                :title="
+                                    organizationIsActive(row)
+                                        ? 'Aktif'
+                                        : 'Tidak aktif'
+                                "
                             >
                                 <span
                                     class="admin-record-status"
-                                    :class="organizationIsActive(row) ? 'is-active' : 'is-inactive'"
+                                    :class="
+                                        organizationIsActive(row)
+                                            ? 'is-active'
+                                            : 'is-inactive'
+                                    "
                                     aria-hidden="true"
                                 >
-                                    <Check v-if="organizationIsActive(row)" :size="15" aria-hidden="true" />
-                                    <CircleX v-else :size="15" aria-hidden="true" />
+                                    <Check
+                                        v-if="organizationIsActive(row)"
+                                        :size="15"
+                                        aria-hidden="true"
+                                    />
+                                    <CircleX
+                                        v-else
+                                        :size="15"
+                                        aria-hidden="true"
+                                    />
                                 </span>
                             </span>
                         </td>
                     </template>
                     <template v-else-if="resource === 'system_logs'">
-                        <td><span class="system-log-id">{{ display(row, 'id') }}</span></td>
                         <td>
-                            <time class="system-log-time" :datetime="typeof row.time === 'string' ? row.time : undefined">
-                                <template v-for="(part, index) in formatSystemLogTime(row.time).split('|')" :key="index">
+                            <span class="system-log-id">{{
+                                display(row, 'id')
+                            }}</span>
+                        </td>
+                        <td>
+                            <time
+                                class="system-log-time"
+                                :datetime="
+                                    typeof row.time === 'string'
+                                        ? row.time
+                                        : undefined
+                                "
+                            >
+                                <template
+                                    v-for="(part, index) in formatSystemLogTime(
+                                        row.time,
+                                    ).split('|')"
+                                    :key="index"
+                                >
                                     <span>{{ part }}</span>
                                 </template>
                             </time>
                         </td>
                         <td>
-                            <span class="system-log-level" :class="systemLogLevelClass(row)">
+                            <span
+                                class="system-log-level"
+                                :class="systemLogLevelClass(row)"
+                            >
                                 <span aria-hidden="true"></span>
                                 {{ display(row, 'level') }}
                             </span>
                         </td>
-                        <td><span class="system-log-message">{{ display(row, 'message') }}</span></td>
-                        <td><span class="system-log-request-id">{{ display(row, 'request_id') }}</span></td>
+                        <td>
+                            <span class="system-log-message">{{
+                                display(row, 'message')
+                            }}</span>
+                        </td>
+                        <td>
+                            <span class="system-log-request-id">{{
+                                display(row, 'request_id')
+                            }}</span>
+                        </td>
                     </template>
                     <td
                         v-else
@@ -1214,7 +1684,12 @@ function handleRecordAction(key: string, row: Row) {
                         <AdminRowActions
                             :actions="recordActions(row)"
                             :links="recordLinks(row)"
-                            :compact="isOrganizationDirectory || isUserDirectory || isRoleDirectory || resource === 'system_logs'"
+                            :compact="
+                                isOrganizationDirectory ||
+                                isUserDirectory ||
+                                isRoleDirectory ||
+                                resource === 'system_logs'
+                            "
                             @select="handleRecordAction($event, row)"
                         />
                     </td>
@@ -1229,7 +1704,9 @@ function handleRecordAction(key: string, row: Row) {
             show-close
             :title="
                 isUserDirectory
-                    ? editing ? 'Ubah akun pengguna' : 'Buat akun pengguna'
+                    ? editing
+                        ? 'Ubah akun pengguna'
+                        : 'Buat akun pengguna'
                     : `${editing ? 'Ubah' : 'Tambah'} ${resourceName}`
             "
             :description="
@@ -1238,15 +1715,27 @@ function handleRecordAction(key: string, row: Row) {
                     : 'Lengkapi informasi berikut. Isian bertanda * wajib diisi.'
             "
         >
-            <template #icon><component :is="isUserDirectory ? UserRound : SquarePen" :size="22" aria-hidden="true" /></template>
-            <form
-                class="admin-editor-form"
-                @submit.prevent="save"
-            >
+            <template #icon
+                ><component
+                    :is="isUserDirectory ? UserRound : SquarePen"
+                    :size="22"
+                    aria-hidden="true"
+            /></template>
+            <form class="admin-editor-form" @submit.prevent="save">
                 <div class="admin-dialog-section-heading">
-                    <h3>{{ isUserDirectory ? 'Identitas dan akun' : 'Informasi ' + resourceName }}</h3>
+                    <h3>
+                        {{
+                            isUserDirectory
+                                ? 'Identitas dan akun'
+                                : 'Informasi ' + resourceName
+                        }}
+                    </h3>
                     <p>
-                        {{ isUserDirectory ? 'Kelola identitas masuk dan status akun secara mandiri.' : 'Lengkapi data berikut sesuai informasi yang tercatat.' }}
+                        {{
+                            isUserDirectory
+                                ? 'Kelola identitas masuk dan status akun secara mandiri.'
+                                : 'Lengkapi data berikut sesuai informasi yang tercatat.'
+                        }}
                     </p>
                 </div>
                 <div class="sip-tuntas-form-grid">
@@ -1277,7 +1766,11 @@ function handleRecordAction(key: string, row: Row) {
                             v-else-if="field.type === 'select'"
                             v-bind="controlAttrs"
                             :name="field.name"
-                            :disabled="isOrganizationDirectory && field.name === 'parent_id' && !form.organization_level"
+                            :disabled="
+                                isOrganizationDirectory &&
+                                field.name === 'parent_id' &&
+                                !form.organization_level
+                            "
                             v-model="form[field.name]"
                             :required="field.required"
                         >
@@ -1304,7 +1797,10 @@ function handleRecordAction(key: string, row: Row) {
                             :files="selectedFiles(form[field.name])"
                             :busy="form.processing"
                             :progress="form.progress?.percentage"
-                            @update:files="form.clearErrors(field.name); form[field.name] = $event[0] ?? null"
+                            @update:files="
+                                form.clearErrors(field.name);
+                                form[field.name] = $event[0] ?? null;
+                            "
                         /><FormInput
                             v-else
                             v-bind="controlAttrs"
@@ -1321,25 +1817,32 @@ function handleRecordAction(key: string, row: Row) {
                             "
                         />
                     </FormField>
-
                 </div>
                 <ValidationSummary :errors="form.errors" />
                 <div class="admin-dialog-footer">
                     <p>Perubahan dicatat dalam jejak audit.</p>
                     <div class="sip-tuntas-actions">
-                    <ActionButton variant="secondary" type="button" @click="editor?.close()">Batal</ActionButton>
-                    <ActionButton
-                        variant="primary"
-                        type="submit"
-                        :disabled="form.processing"
-                    >
-                        {{
-                            form.processing
-                                ? 'Menyimpan…'
-                                : isUserDirectory
-                                  ? editing ? 'Simpan perubahan' : 'Buat akun'
-                                  : 'Simpan'
-                        }}</ActionButton>
+                        <ActionButton
+                            variant="secondary"
+                            type="button"
+                            @click="editor?.close()"
+                            >Batal</ActionButton
+                        >
+                        <ActionButton
+                            variant="primary"
+                            type="submit"
+                            :disabled="form.processing"
+                        >
+                            {{
+                                form.processing
+                                    ? 'Menyimpan…'
+                                    : isUserDirectory
+                                      ? editing
+                                          ? 'Simpan perubahan'
+                                          : 'Buat akun'
+                                      : 'Simpan'
+                            }}</ActionButton
+                        >
                     </div>
                 </div>
             </form>
@@ -1351,9 +1854,13 @@ function handleRecordAction(key: string, row: Row) {
             compact
             @close="impersonationForm.resetAndClearErrors()"
         >
-            <form class="admin-action-form" @submit.prevent="startImpersonation">
+            <form
+                class="admin-action-form"
+                @submit.prevent="startImpersonation"
+            >
                 <p>
-                    Anda akan melihat aplikasi sebagai <strong>{{ impersonationTarget?.name }}</strong>
+                    Anda akan melihat aplikasi sebagai
+                    <strong>{{ impersonationTarget?.name }}</strong>
                     dalam mode baca saja selama maksimal 15 menit.
                 </p>
                 <FormField
@@ -1371,14 +1878,29 @@ function handleRecordAction(key: string, row: Row) {
                         required
                     />
                 </FormField>
-                <p v-if="impersonationForm.errors.target_id" role="alert" class="text-sm text-destructive">
+                <p
+                    v-if="impersonationForm.errors.target_id"
+                    role="alert"
+                    class="text-sm text-destructive"
+                >
                     {{ impersonationForm.errors.target_id }}
                 </p>
                 <div class="sip-tuntas-actions">
-                    <ActionButton type="button" variant="secondary" :disabled="impersonationForm.processing" @click="impersonationDialog?.close()">
+                    <ActionButton
+                        type="button"
+                        variant="secondary"
+                        :disabled="impersonationForm.processing"
+                        @click="impersonationDialog?.close()"
+                    >
                         Batal
                     </ActionButton>
-                    <ActionButton type="submit" :disabled="impersonationForm.processing || !impersonationForm.password">
+                    <ActionButton
+                        type="submit"
+                        :disabled="
+                            impersonationForm.processing ||
+                            !impersonationForm.password
+                        "
+                    >
                         Mulai impersonasi
                     </ActionButton>
                 </div>
@@ -1388,38 +1910,80 @@ function handleRecordAction(key: string, row: Row) {
             ref="actionDialog"
             :id-prefix="`admin-${resource}-action`"
             class="admin-action-dialog"
-            :class="{ 'permission-editor-dialog': activeAction === 'permissions' }"
+            :class="{
+                'permission-editor-dialog': activeAction === 'permissions',
+            }"
             show-close
             @close="clearConfirmation"
             :title="
                 isUserDirectory
-                    ? accountActionTitles[activeAction] ?? 'Tindakan akun'
-                    : activeAction === 'archive' ? 'Arsipkan ' + resourceName : actionTitles[activeAction] ?? 'Tindakan'
+                    ? (accountActionTitles[activeAction] ?? 'Tindakan akun')
+                    : activeAction === 'archive'
+                      ? 'Arsipkan ' + resourceName
+                      : (actionTitles[activeAction] ?? 'Tindakan')
             "
             :description="actionDescription"
         >
-            <template #icon><component :is="actionIcon" :size="22" aria-hidden="true" /></template>
-            <form
-                class="admin-action-form"
-                @submit.prevent="submitAction"
-            >
-                <div
-                    v-if="target"
-                    class="admin-action-context"
-                >
+            <template #icon
+                ><component :is="actionIcon" :size="22" aria-hidden="true"
+            /></template>
+            <form class="admin-action-form" @submit.prevent="submitAction">
+                <div v-if="target" class="admin-action-context">
                     <div>
-                        <span class="admin-context-label">{{ isUserDirectory ? 'Akun yang dipilih' : resourceName + ' yang dipilih' }}</span>
-                        <strong>{{ target.name ?? target.title ?? `Data #${target.id}` }}</strong>
-                        <span v-if="isUserDirectory">{{ target.username ? '@' + String(target.username) : target.email ?? 'Identitas masuk' }}</span>
+                        <span class="admin-context-label">{{
+                            isUserDirectory
+                                ? 'Akun yang dipilih'
+                                : resourceName + ' yang dipilih'
+                        }}</span>
+                        <strong>{{
+                            target.name ?? target.title ?? `Data #${target.id}`
+                        }}</strong>
+                        <span v-if="isUserDirectory">{{
+                            target.username
+                                ? '@' + String(target.username)
+                                : (target.email ?? 'Identitas masuk')
+                        }}</span>
                         <span v-else-if="target.code">{{ target.code }}</span>
                     </div>
                     <span
                         class="organization-status"
-                        :class="organizationIsActive(target) ? 'is-active' : 'is-inactive'"
-                    >{{ organizationIsActive(target) ? 'Aktif' : 'Tidak aktif' }}</span>
+                        :class="
+                            organizationIsActive(target)
+                                ? 'is-active'
+                                : 'is-inactive'
+                        "
+                        >{{
+                            organizationIsActive(target)
+                                ? 'Aktif'
+                                : 'Tidak aktif'
+                        }}</span
+                    >
                 </div>
-                <aside class="admin-action-impact" :class="{ 'is-caution': ['archive', 'totp'].includes(activeAction) }"><Info :size="18" aria-hidden="true" /><div><strong>{{ ['archive', 'totp'].includes(activeAction) ? 'Periksa sebelum melanjutkan' : 'Dampak perubahan' }}</strong><p>{{ actionImpact }}</p></div></aside>
-                <p v-if="action.errors.reason" role="alert" class="text-sm text-destructive">{{ action.errors.reason }}</p>
+                <aside
+                    class="admin-action-impact"
+                    :class="{
+                        'is-caution': ['archive', 'totp'].includes(
+                            activeAction,
+                        ),
+                    }"
+                >
+                    <Info :size="18" aria-hidden="true" />
+                    <div>
+                        <strong>{{
+                            ['archive', 'totp'].includes(activeAction)
+                                ? 'Periksa sebelum melanjutkan'
+                                : 'Dampak perubahan'
+                        }}</strong>
+                        <p>{{ actionImpact }}</p>
+                    </div>
+                </aside>
+                <p
+                    v-if="action.errors.reason"
+                    role="alert"
+                    class="text-sm text-destructive"
+                >
+                    {{ action.errors.reason }}
+                </p>
                 <fieldset
                     v-if="activeAction === 'permissions'"
                     class="admin-permission-editor"
@@ -1432,36 +1996,87 @@ function handleRecordAction(key: string, row: Row) {
                     <legend class="sip-tuntas-label">
                         Pilih hak akses untuk peran ini
                     </legend>
-                    <div class="admin-permission-toolbar"><label for="permission-search">Cari hak akses</label><div class="admin-permission-search"><Search :size="17" aria-hidden="true" /><FormInput id="permission-search" v-model="permissionSearch" type="search" placeholder="Contoh: kelola tim, unduh bukti" @keydown.enter.prevent /></div><p aria-live="polite"><strong>{{ action.permissions.length }}</strong> hak akses dipilih dari {{ options?.permissions?.length ?? 0 }} tersedia</p></div>
-                    <div class="admin-permission-grid">
-                    <details
-                        v-for="group in filteredPermissionGroups"
-                        :key="group.name"
-                        class="admin-permission-group"
-                        open
-                    >
-                        <summary><span>{{ group.name }}</span><small>{{ group.permissions.filter(permission => action.permissions.includes(permission.id)).length }}/{{ group.permissions.length }} dipilih</small><ChevronDown :size="17" aria-hidden="true" /></summary>
-                        <div class="admin-permission-group-tools"><button type="button" @click="togglePermissionGroup(group.permissions)">{{ group.permissions.every(permission => action.permissions.includes(permission.id)) ? 'Batalkan semua' : 'Pilih semua' }}</button></div>
-                        <div class="admin-permission-options">
-                        <label
-                            v-for="permission in group.permissions"
-                            :key="permission.id"
-                            class="sip-tuntas-check"
-                        >
-                            <FormInput
-                                v-model="action.permissions"
-                                type="checkbox"
-                                :value="permission.id"
+                    <div class="admin-permission-toolbar">
+                        <label for="permission-search">Cari hak akses</label>
+                        <div class="admin-permission-search">
+                            <Search :size="17" aria-hidden="true" /><FormInput
+                                id="permission-search"
+                                v-model="permissionSearch"
+                                type="search"
+                                placeholder="Contoh: kelola tim, unduh bukti"
+                                @keydown.enter.prevent
                             />
-                            <span
-                                >{{ permissionLabel(permission)
-                                }}</span
-                            >
-                        </label>
                         </div>
-                    </details>
+                        <p aria-live="polite">
+                            <strong>{{ action.permissions.length }}</strong> hak
+                            akses dipilih dari
+                            {{ options?.permissions?.length ?? 0 }} tersedia
+                        </p>
                     </div>
-                    <p v-if="!filteredPermissionGroups.length" class="admin-permission-empty">Tidak ada hak akses yang cocok. Coba kata kunci lain.</p>
+                    <div class="admin-permission-grid">
+                        <details
+                            v-for="group in filteredPermissionGroups"
+                            :key="group.name"
+                            class="admin-permission-group"
+                            open
+                        >
+                            <summary>
+                                <span>{{ group.name }}</span
+                                ><small
+                                    >{{
+                                        group.permissions.filter((permission) =>
+                                            action.permissions.includes(
+                                                permission.id,
+                                            ),
+                                        ).length
+                                    }}/{{
+                                        group.permissions.length
+                                    }}
+                                    dipilih</small
+                                ><ChevronDown :size="17" aria-hidden="true" />
+                            </summary>
+                            <div class="admin-permission-group-tools">
+                                <button
+                                    type="button"
+                                    @click="
+                                        togglePermissionGroup(group.permissions)
+                                    "
+                                >
+                                    {{
+                                        group.permissions.every((permission) =>
+                                            action.permissions.includes(
+                                                permission.id,
+                                            ),
+                                        )
+                                            ? 'Batalkan semua'
+                                            : 'Pilih semua'
+                                    }}
+                                </button>
+                            </div>
+                            <div class="admin-permission-options">
+                                <label
+                                    v-for="permission in group.permissions"
+                                    :key="permission.id"
+                                    class="sip-tuntas-check"
+                                >
+                                    <FormInput
+                                        v-model="action.permissions"
+                                        type="checkbox"
+                                        :value="permission.id"
+                                    />
+                                    <span>{{
+                                        permissionLabel(permission)
+                                    }}</span>
+                                </label>
+                            </div>
+                        </details>
+                    </div>
+                    <p
+                        v-if="!filteredPermissionGroups.length"
+                        class="admin-permission-empty"
+                    >
+                        Tidak ada hak akses yang cocok. Coba kata kunci lain.
+                    </p>
                     <p
                         v-if="action.errors.permissions"
                         id="role-permissions-error"
@@ -1470,7 +2085,14 @@ function handleRecordAction(key: string, row: Row) {
                         {{ action.errors.permissions }}
                     </p>
                 </fieldset>
-                <section v-if="['permissions', 'password', 'totp'].includes(activeAction)" class="admin-action-confirmation">
+                <section
+                    v-if="
+                        ['permissions', 'password', 'totp'].includes(
+                            activeAction,
+                        )
+                    "
+                    class="admin-action-confirmation"
+                >
                     <FormField
                         id="permission-confirm-password"
                         label="Password Anda"
@@ -1479,7 +2101,13 @@ function handleRecordAction(key: string, row: Row) {
                         :error="confirmationError"
                         v-slot="{ controlAttrs }"
                     >
-                        <FormInput v-bind="controlAttrs" v-model="confirmation.password" type="password" required autocomplete="current-password" />
+                        <FormInput
+                            v-bind="controlAttrs"
+                            v-model="confirmation.password"
+                            type="password"
+                            required
+                            autocomplete="current-password"
+                        />
                     </FormField>
                 </section>
                 <div
@@ -1507,13 +2135,32 @@ function handleRecordAction(key: string, row: Row) {
                             </option>
                         </FormSelect>
                     </FormField>
-                    <div v-if="isVerifierAccess" class="admin-verifier-scope wide" aria-labelledby="verifier-scope-title">
+                    <div
+                        v-if="isVerifierAccess"
+                        class="admin-verifier-scope wide"
+                        aria-labelledby="verifier-scope-title"
+                    >
                         <Info :size="19" aria-hidden="true" />
                         <div>
-                            <h3 id="verifier-scope-title">Cakupan mengikuti tim verifikator</h3>
-                            <p>Role dapat diberikan sekarang. Akses laporan tersedia setelah akun menjadi anggota tim aktif yang memiliki penugasan unit aktif.</p>
-                            <p>Atur keanggotaan dan unit penugasan melalui <strong>Organisasi → Tim Verifikator</strong>.</p>
-                            <p v-if="action.errors.scope_type" class="admin-verifier-scope-error" role="alert">{{ action.errors.scope_type }}</p>
+                            <h3 id="verifier-scope-title">
+                                Cakupan mengikuti tim verifikator
+                            </h3>
+                            <p>
+                                Role dapat diberikan sekarang. Akses laporan
+                                tersedia setelah akun menjadi anggota tim aktif
+                                yang memiliki penugasan unit aktif.
+                            </p>
+                            <p>
+                                Atur keanggotaan dan unit penugasan melalui
+                                <strong>Organisasi → Tim Verifikator</strong>.
+                            </p>
+                            <p
+                                v-if="action.errors.scope_type"
+                                class="admin-verifier-scope-error"
+                                role="alert"
+                            >
+                                {{ action.errors.scope_type }}
+                            </p>
                         </div>
                     </div>
                     <FormField
@@ -1527,11 +2174,19 @@ function handleRecordAction(key: string, row: Row) {
                             v-model="action.scope_type"
                             @update:model-value="action.scope_unit_id = ''"
                         >
-                            <option v-if="!isVerifierAccess" value="global">Global</option>
-                            <option v-if="!isVerifierAccess" value="audited_eselon1">
+                            <option v-if="!isVerifierAccess" value="global">
+                                Global
+                            </option>
+                            <option
+                                v-if="!isVerifierAccess"
+                                value="audited_eselon1"
+                            >
                                 Unit diperiksa · Eselon I
                             </option>
-                            <option v-if="!isVerifierAccess" value="audited_eselon2">
+                            <option
+                                v-if="!isVerifierAccess"
+                                value="audited_eselon2"
+                            >
                                 Unit diperiksa · Eselon II
                             </option>
                         </FormSelect>
@@ -1539,7 +2194,11 @@ function handleRecordAction(key: string, row: Row) {
                     <FormField
                         id="access-unit"
                         label="Unit penugasan"
-                        v-if="!['global', 'verifier_team'].includes(action.scope_type)"
+                        v-if="
+                            !['global', 'verifier_team'].includes(
+                                action.scope_type,
+                            )
+                        "
                         class="wide"
                         required
                         :error="action.errors.scope_unit_id"
@@ -1549,7 +2208,13 @@ function handleRecordAction(key: string, row: Row) {
                             v-model="action.scope_unit_id"
                             required
                         >
-                            <option value="">{{ assignmentUnits.length ? 'Pilih unit' : 'Tidak ada unit sesuai cakupan' }}</option>
+                            <option value="">
+                                {{
+                                    assignmentUnits.length
+                                        ? 'Pilih unit'
+                                        : 'Tidak ada unit sesuai cakupan'
+                                }}
+                            </option>
                             <option
                                 v-for="unit in assignmentUnits"
                                 :key="unit.id"
@@ -1575,7 +2240,10 @@ function handleRecordAction(key: string, row: Row) {
                             autocomplete="current-password"
                         />
                     </FormField>
-                    <p class="sip-tuntas-muted wide">Gunakan password akun Anda sebagai pengelola untuk mengonfirmasi penugasan ini.</p>
+                    <p class="sip-tuntas-muted wide">
+                        Gunakan password akun Anda sebagai pengelola untuk
+                        mengonfirmasi penugasan ini.
+                    </p>
                 </div>
                 <div
                     v-if="activeAction === 'password'"
@@ -1610,36 +2278,62 @@ function handleRecordAction(key: string, row: Row) {
                         />
                     </FormField>
                 </div>
-                <FormField v-if="activeAction === 'delete'" id="permanent-delete-confirmation" label="Ketik HAPUS untuk mengonfirmasi" required :error="action.errors.confirmation" v-slot="{ controlAttrs }">
-                    <FormInput v-bind="controlAttrs" v-model="action.confirmation" required pattern="HAPUS" autocomplete="off" />
+                <FormField
+                    v-if="activeAction === 'delete'"
+                    id="permanent-delete-confirmation"
+                    label="Ketik HAPUS untuk mengonfirmasi"
+                    required
+                    :error="action.errors.confirmation"
+                    v-slot="{ controlAttrs }"
+                >
+                    <FormInput
+                        v-bind="controlAttrs"
+                        v-model="action.confirmation"
+                        required
+                        pattern="HAPUS"
+                        autocomplete="off"
+                    />
                 </FormField>
 
                 <ValidationSummary :errors="action.errors" />
                 <div class="admin-dialog-footer">
                     <p>Tinjau kembali sebelum mengonfirmasi.</p>
                     <div class="sip-tuntas-actions">
-                    <ActionButton variant="secondary" type="button" @click="actionDialog?.close()">Batal</ActionButton>
-                    <ActionButton
-                        :variant="['archive', 'delete'].includes(activeAction) ? 'danger' : 'primary'"
-                        type="submit"
-                        :disabled="action.processing || confirmation.processing"
-                    >
-                        {{
-                            confirmation.processing
-                                ? 'Memverifikasi…'
-                                : action.processing
-                                  ? 'Memproses…'
-                                  : activeAction === 'delete' ? 'Hapus permanen'
-                                  : activeAction === 'archive'
-                                    ? 'Arsipkan ' + resourceName
-                                    : activeAction === 'access'
-                                      ? 'Simpan akses'
-                                      : activeAction === 'password'
-                                        ? 'Atur ulang password'
-                                        : activeAction === 'totp'
-                                          ? 'Atur ulang verifikasi dua langkah'
-                                          : 'Simpan perubahan'
-                        }}</ActionButton>
+                        <ActionButton
+                            variant="secondary"
+                            type="button"
+                            @click="actionDialog?.close()"
+                            >Batal</ActionButton
+                        >
+                        <ActionButton
+                            :variant="
+                                ['archive', 'delete'].includes(activeAction)
+                                    ? 'danger'
+                                    : 'primary'
+                            "
+                            type="submit"
+                            :disabled="
+                                action.processing || confirmation.processing
+                            "
+                        >
+                            {{
+                                confirmation.processing
+                                    ? 'Memverifikasi…'
+                                    : action.processing
+                                      ? 'Memproses…'
+                                      : activeAction === 'delete'
+                                        ? 'Hapus permanen'
+                                        : activeAction === 'archive'
+                                          ? 'Arsipkan ' + resourceName
+                                          : activeAction === 'access'
+                                            ? 'Simpan akses'
+                                            : activeAction === 'password'
+                                              ? 'Atur ulang password'
+                                              : activeAction === 'totp'
+                                                ? 'Atur ulang verifikasi dua langkah'
+                                                : 'Simpan perubahan'
+                            }}</ActionButton
+                        >
                     </div>
                 </div>
             </form>
@@ -1651,17 +2345,46 @@ function handleRecordAction(key: string, row: Row) {
             :class="{ 'role-detail-dialog': isRoleDirectory }"
             show-close
             :compact="resource === 'system_logs' || isUserDirectory"
-            :title="isUserDirectory ? 'Detail akun pengguna' : isRoleDirectory ? 'Detail role dan permission' : resource === 'system_logs' ? 'Detail log operasional' : `Detail ${title}`"
-            :description="isUserDirectory ? 'Identitas dan penugasan akses yang tercatat untuk akun ini.' : undefined"
+            :title="
+                isUserDirectory
+                    ? 'Detail akun pengguna'
+                    : isRoleDirectory
+                      ? 'Detail role dan permission'
+                      : resource === 'system_logs'
+                        ? 'Detail log operasional'
+                        : `Detail ${title}`
+            "
+            :description="
+                isUserDirectory
+                    ? 'Identitas dan penugasan akses yang tercatat untuk akun ini.'
+                    : undefined
+            "
         >
-            <template #icon><component :is="isUserDirectory ? UserRound : isRoleDirectory || resource === 'system_logs' ? ShieldCheck : FileText" :size="22" aria-hidden="true" /></template>
-            <div v-if="resource === 'system_logs' && details" class="system-log-detail">
+            <template #icon
+                ><component
+                    :is="
+                        isUserDirectory
+                            ? UserRound
+                            : isRoleDirectory || resource === 'system_logs'
+                              ? ShieldCheck
+                              : FileText
+                    "
+                    :size="22"
+                    aria-hidden="true"
+            /></template>
+            <div
+                v-if="resource === 'system_logs' && details"
+                class="system-log-detail"
+            >
                 <header class="system-log-detail-heading">
                     <div>
                         <h3>{{ details.level ?? 'Level tidak tersedia' }}</h3>
                         <p>Entri log operasional</p>
                     </div>
-                    <span class="system-log-level" :class="systemLogLevelClass(details)">
+                    <span
+                        class="system-log-level"
+                        :class="systemLogLevelClass(details)"
+                    >
                         <span aria-hidden="true"></span>
                         {{ details.level ?? 'Tidak diketahui' }}
                     </span>
@@ -1669,7 +2392,14 @@ function handleRecordAction(key: string, row: Row) {
                 <dl class="system-log-detail-facts">
                     <div>
                         <dt>Waktu kejadian</dt>
-                        <dd>{{ formatSystemLogTime(details.time).replace('|', ' · ') }}</dd>
+                        <dd>
+                            {{
+                                formatSystemLogTime(details.time).replace(
+                                    '|',
+                                    ' · ',
+                                )
+                            }}
+                        </dd>
                     </div>
                     <div>
                         <dt>ID permintaan</dt>
@@ -1678,24 +2408,43 @@ function handleRecordAction(key: string, row: Row) {
                 </dl>
                 <section class="system-log-detail-message">
                     <h4>Pesan log</h4>
-                    <p>{{ details.message || 'Tidak ada pesan yang tercatat.' }}</p>
+                    <p>
+                        {{
+                            details.message || 'Tidak ada pesan yang tercatat.'
+                        }}
+                    </p>
                 </section>
             </div>
             <div v-if="isRoleDirectory && details" class="system-log-detail">
                 <header class="system-log-detail-heading">
                     <div>
                         <h3>{{ details.name ?? 'Role tanpa nama' }}</h3>
-                        <p>{{ details.description || 'Rincian kewenangan role' }}</p>
+                        <p>
+                            {{
+                                details.description || 'Rincian kewenangan role'
+                            }}
+                        </p>
                     </div>
                     <span class="system-log-level is-informational">
                         <span aria-hidden="true"></span>
-                        {{ Array.isArray(details.permission_ids) ? details.permission_ids.length : 0 }} hak akses
+                        {{
+                            Array.isArray(details.permission_ids)
+                                ? details.permission_ids.length
+                                : 0
+                        }}
+                        hak akses
                     </span>
                 </header>
                 <dl class="system-log-detail-facts">
                     <div>
                         <dt>Status</dt>
-                        <dd>{{ organizationIsActive(details) ? 'Aktif' : 'Tidak aktif' }}</dd>
+                        <dd>
+                            {{
+                                organizationIsActive(details)
+                                    ? 'Aktif'
+                                    : 'Tidak aktif'
+                            }}
+                        </dd>
                     </div>
                     <div>
                         <dt>Kode role</dt>
@@ -1704,206 +2453,817 @@ function handleRecordAction(key: string, row: Row) {
                 </dl>
                 <section class="system-log-detail-message">
                     <h4>Hak akses yang dimiliki</h4>
-                    <p class="role-detail-help">Dikelompokkan berdasarkan tugas dalam aplikasi.</p>
+                    <p class="role-detail-help">
+                        Dikelompokkan berdasarkan tugas dalam aplikasi.
+                    </p>
                     <div class="role-detail-grid">
-                        <section v-for="group in roleDetailGroups" :key="group.name" class="role-detail-group">
-                            <header><h5>{{ group.name }}</h5><span>{{ group.permissions.length }} hak akses</span></header>
+                        <section
+                            v-for="group in roleDetailGroups"
+                            :key="group.name"
+                            class="role-detail-group"
+                        >
+                            <header>
+                                <h5>{{ group.name }}</h5>
+                                <span
+                                    >{{ group.permissions.length }} hak
+                                    akses</span
+                                >
+                            </header>
                             <ul>
-                                <li v-for="permission in group.permissions" :key="permission.id"><Check :size="15" aria-hidden="true" /><span>{{ permissionLabel(permission) }}</span></li>
+                                <li
+                                    v-for="permission in group.permissions"
+                                    :key="permission.id"
+                                >
+                                    <Check
+                                        :size="15"
+                                        aria-hidden="true"
+                                    /><span>{{
+                                        permissionLabel(permission)
+                                    }}</span>
+                                </li>
                             </ul>
                         </section>
                     </div>
-                    <p v-if="!roleDetailGroups.length">Belum ada hak akses yang ditetapkan.</p>
+                    <p v-if="!roleDetailGroups.length">
+                        Belum ada hak akses yang ditetapkan.
+                    </p>
                 </section>
             </div>
             <template v-if="isUserDirectory && details">
                 <div class="account-detail-layout">
-                    <aside class="account-detail-identity" aria-label="Ringkasan identitas akun">
-                        <span class="account-detail-monogram" aria-hidden="true">{{ initials(details.name) }}</span>
+                    <aside
+                        class="account-detail-identity"
+                        aria-label="Ringkasan identitas akun"
+                    >
+                        <span
+                            class="account-detail-monogram"
+                            aria-hidden="true"
+                            >{{ initials(details.name) }}</span
+                        >
                         <h3>{{ details.name ?? 'Nama belum diisi' }}</h3>
-                        <span class="account-detail-username">{{ details.username ? '@' + String(details.username) : 'Username belum diisi' }}</span>
-                        <span class="organization-status" :class="organizationIsActive(details) ? 'is-active' : 'is-inactive'">{{ organizationIsActive(details) ? 'Akun aktif' : 'Akun tidak aktif' }}</span>
-                        <div class="account-detail-created"><CalendarDays :size="16" aria-hidden="true" /><div><span>Akun dibuat</span><time :datetime="typeof details.created_at === 'string' ? details.created_at : undefined">{{ details.created_at ? dateTime(details.created_at) : 'Belum tersedia' }}</time></div></div>
+                        <span class="account-detail-username">{{
+                            details.username
+                                ? '@' + String(details.username)
+                                : 'Username belum diisi'
+                        }}</span>
+                        <span
+                            class="organization-status"
+                            :class="
+                                organizationIsActive(details)
+                                    ? 'is-active'
+                                    : 'is-inactive'
+                            "
+                            >{{
+                                organizationIsActive(details)
+                                    ? 'Akun aktif'
+                                    : 'Akun tidak aktif'
+                            }}</span
+                        >
+                        <div class="account-detail-created">
+                            <CalendarDays :size="16" aria-hidden="true" />
+                            <div>
+                                <span>Akun dibuat</span
+                                ><time
+                                    :datetime="
+                                        typeof details.created_at === 'string'
+                                            ? details.created_at
+                                            : undefined
+                                    "
+                                    >{{
+                                        details.created_at
+                                            ? dateTime(details.created_at)
+                                            : 'Belum tersedia'
+                                    }}</time
+                                >
+                            </div>
+                        </div>
                     </aside>
                     <div class="account-detail-information">
                         <section class="account-detail-section">
-                            <header><Mail :size="18" aria-hidden="true" /><h3>Identitas masuk</h3></header>
-                            <dl class="account-detail-facts"><div><dt>Nama lengkap</dt><dd>{{ details.name ?? 'Belum diisi' }}</dd></div><div><dt>Username</dt><dd>{{ details.username ?? 'Belum diisi' }}</dd></div><div><dt>Alamat email</dt><dd>{{ details.email ?? 'Belum diisi' }}</dd></div></dl>
+                            <header>
+                                <Mail :size="18" aria-hidden="true" />
+                                <h3>Identitas masuk</h3>
+                            </header>
+                            <dl class="account-detail-facts">
+                                <div>
+                                    <dt>Nama lengkap</dt>
+                                    <dd>{{ details.name ?? 'Belum diisi' }}</dd>
+                                </div>
+                                <div>
+                                    <dt>Username</dt>
+                                    <dd>
+                                        {{ details.username ?? 'Belum diisi' }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Alamat email</dt>
+                                    <dd>
+                                        {{ details.email ?? 'Belum diisi' }}
+                                    </dd>
+                                </div>
+                            </dl>
                         </section>
                         <section class="account-detail-section">
-                            <header><ShieldCheck :size="18" aria-hidden="true" /><h3>Penugasan akses</h3></header>
-                            <div class="account-detail-role"><span>Role saat ini</span><strong>{{ roleName(details) }}</strong><p>Menentukan tindakan yang dapat dilakukan oleh akun ini.</p></div>
-                            <div class="account-detail-scope"><Building2 :size="18" aria-hidden="true" /><div><span>Cakupan data</span><strong>{{ scopeName(details) }}</strong><p>{{ assignmentScopeHint(details) }}</p></div></div>
+                            <header>
+                                <ShieldCheck :size="18" aria-hidden="true" />
+                                <h3>Penugasan akses</h3>
+                            </header>
+                            <div class="account-detail-role">
+                                <span>Role saat ini</span
+                                ><strong>{{ roleName(details) }}</strong>
+                                <p>
+                                    Menentukan tindakan yang dapat dilakukan
+                                    oleh akun ini.
+                                </p>
+                            </div>
+                            <div class="account-detail-scope">
+                                <Building2 :size="18" aria-hidden="true" />
+                                <div>
+                                    <span>Cakupan data</span
+                                    ><strong>{{ scopeName(details) }}</strong>
+                                    <p>{{ assignmentScopeHint(details) }}</p>
+                                </div>
+                            </div>
                         </section>
                     </div>
                 </div>
-                <footer class="admin-dialog-footer account-detail-footer"><p>Informasi akun dan penugasan yang tercatat.</p><div class="sip-tuntas-actions"><ActionButton variant="secondary" type="button" @click="detailDialog?.close()">Tutup</ActionButton><ActionButton v-if="permissions.assignAccess" variant="secondary" type="button" @click="assignDetailedAccount"><KeyRound :size="16" aria-hidden="true" />Atur akses</ActionButton><ActionButton v-if="permissions.update" type="button" @click="editDetailedAccount"><SquarePen :size="16" aria-hidden="true" />Ubah akun</ActionButton></div></footer>
+                <footer class="admin-dialog-footer account-detail-footer">
+                    <p>Informasi akun dan penugasan yang tercatat.</p>
+                    <div class="sip-tuntas-actions">
+                        <ActionButton
+                            variant="secondary"
+                            type="button"
+                            @click="detailDialog?.close()"
+                            >Tutup</ActionButton
+                        ><ActionButton
+                            v-if="permissions.assignAccess"
+                            variant="secondary"
+                            type="button"
+                            @click="assignDetailedAccount"
+                            ><KeyRound :size="16" aria-hidden="true" />Atur
+                            akses</ActionButton
+                        ><ActionButton
+                            v-if="permissions.update"
+                            type="button"
+                            @click="editDetailedAccount"
+                            ><SquarePen :size="16" aria-hidden="true" />Ubah
+                            akun</ActionButton
+                        >
+                    </div>
+                </footer>
             </template>
-            <dl v-else-if="!isRoleDirectory && resource !== 'system_logs'" class="record-detail-facts">
+            <dl
+                v-else-if="!isRoleDirectory && resource !== 'system_logs'"
+                class="record-detail-facts"
+            >
                 <template v-for="[key, value] in detailEntries" :key="key"
-                    ><div :class="{ 'record-detail-wide': typeof value === 'object' || ['body', 'description', 'message', 'instructions'].includes(String(key)) }">
+                    ><div
+                        :class="{
+                            'record-detail-wide':
+                                typeof value === 'object' ||
+                                [
+                                    'body',
+                                    'description',
+                                    'message',
+                                    'instructions',
+                                ].includes(String(key)),
+                        }"
+                    >
                         <dt class="sip-tuntas-label">
                             {{
-                                labels[key] ?? fields.find(field => field.name === String(key))?.label ?? String(key).replaceAll('_', ' ')
+                                labels[key] ??
+                                fields.find(
+                                    (field) => field.name === String(key),
+                                )?.label ??
+                                String(key).replaceAll('_', ' ')
                             }}
                         </dt>
                         <dd
                             class="mt-1 text-sm break-words whitespace-pre-wrap"
                         >
-                            <ul v-if="key === 'permission_ids' && Array.isArray(value)" class="record-permission-list"><li v-for="(permission, index) in value" :key="index"><ShieldCheck :size="15" aria-hidden="true" />{{ permission }}</li><li v-if="!value.length">Belum ada permission yang ditetapkan.</li></ul>
-                            <WorkspaceValue v-else :value="value !== null && typeof value === 'object' ? value : value == null ? null : display(details as Row, String(key))" :labels="labels" />
-                        </dd>
-                    </div></template
-                >
+                            <ul
+                                v-if="
+                                    key === 'permission_ids' &&
+                                    Array.isArray(value)
+                                "
+                                class="record-permission-list"
+                            >
+                                <li
+                                    v-for="(permission, index) in value"
+                                    :key="index"
+                                >
+                                    <ShieldCheck
+                                        :size="15"
+                                        aria-hidden="true"
+                                    />{{ permission }}
+                                </li>
+                                <li v-if="!value.length">
+                                    Belum ada permission yang ditetapkan.
+                                </li>
+                            </ul>
+                            <WorkspaceValue
+                                v-else
+                                :value="
+                                    value !== null && typeof value === 'object'
+                                        ? value
+                                        : value == null
+                                          ? null
+                                          : display(details as Row, String(key))
+                                "
+                                :labels="labels"
+                            />
+                        </dd></div
+                ></template>
             </dl>
-            <footer v-if="!isUserDirectory" class="admin-dialog-footer record-detail-footer">
+            <footer
+                v-if="!isUserDirectory"
+                class="admin-dialog-footer record-detail-footer"
+            >
                 <p>Detail data yang tercatat dalam sistem.</p>
-                <ActionButton variant="secondary" type="button" @click="detailDialog?.close()">Tutup detail</ActionButton>
+                <ActionButton
+                    variant="secondary"
+                    type="button"
+                    @click="detailDialog?.close()"
+                    >Tutup detail</ActionButton
+                >
             </footer>
         </ModalDialog>
     </Page>
 </template>
 
 <style scoped>
-.audit-advanced-filters { grid-column: 1 / -1; grid-row: 2; padding: 0.9rem 0 0; border-top: 1px solid var(--border); }
-.audit-advanced-filters summary { cursor: pointer; font-size: 0.75rem; color: var(--muted-foreground); }
-.audit-advanced-filters > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
-@media (max-width: 1199px) { .audit-advanced-filters { grid-row: auto; } .audit-advanced-filters > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 639px) { .audit-advanced-filters > div { grid-template-columns: minmax(0, 1fr); } }
-
-.record-detail-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
-.record-detail-facts > div { min-width: 0; padding: 1rem 0; border-bottom: 1px solid var(--border); }
-.record-detail-facts > div:first-child { grid-column: 1 / -1; padding-top: 0; }
-.record-detail-facts > div:first-child dd { font-size: 1.05rem; font-weight: 650; }
-.record-detail-facts .record-detail-wide { grid-column: 1 / -1; }
-.record-permission-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1rem; }
-.record-permission-list li { display: flex; gap: 0.5rem; align-items: start; min-width: 0; font-size: 0.8rem; }
-.record-permission-list svg { flex-shrink: 0; margin-top: 0.2rem; color: var(--link); }
-@media (max-width: 639px) { .record-permission-list { grid-template-columns: minmax(0, 1fr); } }
-.record-detail-facts dt { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); }
-.record-detail-facts dd { margin-top: 0.5rem; line-height: 1.7; }
-.record-detail-footer p { font-size: 0.75rem; color: var(--muted-foreground); }
-@media (max-width: 639px) { .record-detail-facts { grid-template-columns: minmax(0, 1fr); } }
-
-.account-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; align-items: start; }
-.account-detail-identity { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 0.75rem; align-items: center; min-width: 0; padding: 0.8rem 0.9rem; border: 1px solid var(--info-border); border-radius: 14px; background: var(--info-surface); }
-.account-detail-monogram { display: grid; grid-row: span 2; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border-accent); border-radius: 14px; background: var(--accent); color: var(--accent-foreground); font-size: 1rem; font-weight: 700; letter-spacing: -0.05em; }
-.account-detail-identity h3 { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.025em; overflow-wrap: anywhere; }
-.account-detail-username { margin-top: 0.15rem; font-size: 0.76rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
-.account-detail-identity > .organization-status { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
-.account-detail-created { display: flex; grid-column: 1 / -1; align-items: center; gap: 0.6rem; width: 100%; min-width: 0; margin-top: 0; padding: 0.7rem 0.2rem; color: var(--muted-foreground); }
-.account-detail-created > svg { flex-shrink: 0; margin-top: 0.15rem; }
-.account-detail-created > div { display: grid; min-width: 0; gap: 0.25rem; }
-.account-detail-created span { font-size: 0.75rem; }
-.account-detail-created time { color: var(--foreground); font-size: 0.75rem; line-height: 1.65; overflow-wrap: anywhere; }
-.account-detail-information { min-width: 0; padding: 0.75rem 0.9rem; border: 1px solid var(--border); border-radius: 12px; }
-.account-detail-section + .account-detail-section { margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid var(--border); }
-.account-detail-section > header { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.7rem; }
-.account-detail-section > header > svg { color: var(--link); flex-shrink: 0; }
-.account-detail-section h3 { font-size: 0.9rem; font-weight: 700; letter-spacing: -0.015em; }
-.account-detail-facts { display: grid; gap: 0.55rem; }
-.account-detail-facts > div { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 0.75rem; align-items: baseline; }
-.account-detail-facts dt { color: var(--muted-foreground); font-size: 0.78rem; }
-.account-detail-facts dd { font-weight: 550; font-size: 0.85rem; overflow-wrap: anywhere; }
-.account-detail-role > span, .account-detail-scope span { display: block; color: var(--muted-foreground); font-size: 0.75rem; }
-.account-detail-role > strong { display: block; margin-top: 0.3rem; font-size: 1rem; font-weight: 700; letter-spacing: -0.025em; }
-.account-detail-role p, .account-detail-scope p { max-width: 48ch; margin-top: 0.35rem; font-size: 0.76rem; line-height: 1.6; color: var(--muted-foreground); }
-.account-detail-scope { display: flex; align-items: start; gap: 0.7rem; margin-top: 0.9rem; }
-.account-detail-scope > svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--link); }
-.account-detail-scope strong { display: block; margin-top: 0.3rem; font-size: 0.9rem; font-weight: 650; }
-@media (max-width: 767px) {
-    .account-detail-layout { gap: 0.65rem; }
-    .account-detail-identity { grid-template-columns: 42px minmax(0, 1fr); padding: 0.75rem; }
-    .account-detail-monogram { grid-row: span 2; width: 40px; height: 40px; border-radius: 12px; font-size: 0.95rem; }
-    .account-detail-identity > .organization-status { grid-column: 2; grid-row: 3; justify-self: start; margin-top: 0.35rem; }
-    .account-detail-created { grid-column: 1 / -1; margin-top: 0; }
-    .account-detail-facts > div { grid-template-columns: 96px minmax(0, 1fr); gap: 0.75rem; }
-    .account-detail-footer > .sip-tuntas-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .account-detail-footer > .sip-tuntas-actions > :last-child:nth-child(3) { grid-column: 1 / -1; }
+.audit-advanced-filters {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding: 0.9rem 0 0;
+    border-top: 1px solid var(--border);
 }
-.admin-dialog-section-heading { margin-bottom: 1.4rem; }
-.admin-dialog-section-heading h3 { margin: 0; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.02em; }
-.admin-dialog-section-heading p { margin-top: 0.35rem; color: var(--muted-foreground); font-size: 0.8rem; }
-.admin-change-reason, .admin-action-audit { margin-top: 0.5rem; padding-top: 1.4rem; border-top: 1px solid var(--border); }
-.admin-action-audit { margin-top: 1.5rem; }
-.admin-action-context { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--border); border-radius: 12px; background: var(--muted); }
-.admin-action-context > div { display: grid; gap: 0.15rem; min-width: 0; }
-.admin-context-label { font-size: 0.75rem; color: var(--muted-foreground); }
-.admin-action-context strong { font-size: 1rem; font-weight: 700; }
-.admin-action-context > div > span:last-child:not(.admin-context-label) { font-size: 0.8rem; color: var(--muted-foreground); }
-.admin-action-impact { display: flex; align-items: start; gap: 0.7rem; padding: 1rem 0; margin-bottom: 1.1rem; }
-.admin-action-impact > svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--link); }
-.admin-action-impact strong { font-size: 0.8rem; font-weight: 650; }
-.admin-action-impact p { margin-top: 0.25rem; font-size: 0.8rem; color: var(--muted-foreground); line-height: 1.65; }
-.admin-action-impact.is-caution { padding: 1rem; margin-top: 1rem; border: 1px solid var(--destructive-border); border-radius: 10px; }
-.admin-action-impact.is-caution > svg { color: var(--destructive); }
-.admin-action-fields { padding-top: 0.25rem; }
-.admin-action-fields > .admin-verifier-scope { grid-column: 1 / -1; }
-.admin-verifier-scope { display: flex; align-items: flex-start; gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--muted); min-width: 0; }
-.admin-verifier-scope > svg { flex-shrink: 0; color: var(--primary); margin-top: 0.125rem; }
-.admin-verifier-scope h3 { font-size: 0.875rem; font-weight: 650; line-height: 1.5; }
-.admin-verifier-scope p { margin-top: 0.375rem; color: var(--muted-foreground); font-size: 0.8125rem; line-height: 1.6; }
-.admin-verifier-scope strong { color: var(--foreground); font-weight: 600; }
-.admin-verifier-scope .admin-verifier-scope-error { color: var(--destructive); }
-.admin-action-confirmation { margin-top: 1.5rem; padding-top: 1.4rem; border-top: 1px solid var(--border); }
-.admin-permission-editor { min-width: 0; }
-.admin-permission-editor > legend { margin-bottom: 0.75rem; font-size: 0.95rem; font-weight: 700; }
-.admin-permission-toolbar { display: grid; gap: 0.5rem; margin-bottom: 1rem; }
-.admin-permission-toolbar > label { font-size: 0.8rem; font-weight: 600; }
-.admin-permission-search { position: relative; }
-.admin-permission-search > svg { position: absolute; top: 50%; left: 0.8rem; transform: translateY(-50%); color: var(--muted-foreground); pointer-events: none; }
-.admin-permission-search :deep(input) { padding-left: 2.4rem; }
-.admin-permission-toolbar > p { font-size: 0.75rem; color: var(--muted-foreground); }
-.admin-permission-toolbar > p strong { color: var(--foreground); font-variant-numeric: tabular-nums; }
-.admin-permission-group { margin-bottom: 0.7rem; border: 1px solid var(--border); border-radius: 10px; overflow: clip; }
-.admin-permission-group > summary { display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; background: var(--muted); list-style: none; cursor: pointer; }
-.admin-permission-group > summary::-webkit-details-marker { display: none; }
-.admin-permission-group > summary > span { flex: 1; font-weight: 650; font-size: 0.82rem; text-transform: capitalize; }
-.admin-permission-group > summary > small { font-size: 0.75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
-.admin-permission-group[open] > summary { border-bottom: 1px solid var(--border); }
-.admin-permission-group[open] > summary > svg { transform: rotate(180deg); }
-.admin-permission-options { padding: 0.35rem 1rem; }
-.admin-permission-options .sip-tuntas-check { align-items: flex-start; gap: 0.8rem; padding-block: 0.85rem; }
-.admin-permission-options .sip-tuntas-check + .sip-tuntas-check { border-top: 1px solid var(--border); }
-.admin-permission-options :deep([data-slot='checkbox']) { flex-shrink: 0; margin-top: 0.15rem; }
-.admin-permission-options .sip-tuntas-check > span { min-width: 0; font-size: 0.8rem; font-weight: 600; overflow-wrap: anywhere; }
-.admin-permission-options small { margin-top: 0.2rem; font-size: 0.75rem; font-weight: 400; line-height: 1.5; }
-.admin-permission-empty { padding: 1.5rem; border: 1px dashed var(--input); border-radius: 10px; color: var(--muted-foreground); text-align: center; }
-.admin-dialog-footer { position: sticky; bottom: -1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.8rem; margin: 1.75rem -1.75rem -1.5rem; padding: 1rem 1.75rem; border-top: 1px solid var(--border); background: var(--card); }
-.admin-dialog-footer > p { font-size: 0.75rem; color: var(--muted-foreground); }
-.admin-dialog-footer > .sip-tuntas-actions { margin-left: auto; }
-@media (max-width: 767px) {
-    .admin-dialog-footer { bottom: -1.25rem; margin-inline: -1.25rem; margin-bottom: -1.25rem; padding: 1rem 1.25rem; }
-    .admin-dialog-footer > p { width: 100%; }
-    .admin-dialog-footer > .sip-tuntas-actions { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); }
-    .admin-action-context { align-items: start; padding: 1rem; }
-    .admin-permission-group > summary { padding: 0.8rem; gap: 0.5rem; }
-    .admin-permission-options { padding-inline: 0.8rem; }
+.audit-advanced-filters summary {
+    cursor: pointer;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+.audit-advanced-filters > div {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+@media (max-width: 1199px) {
+    .audit-advanced-filters {
+        grid-row: auto;
+    }
+    .audit-advanced-filters > div {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 639px) {
+    .audit-advanced-filters > div {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
+.record-detail-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+}
+.record-detail-facts > div {
+    min-width: 0;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--border);
+}
+.record-detail-facts > div:first-child {
+    grid-column: 1 / -1;
+    padding-top: 0;
+}
+.record-detail-facts > div:first-child dd {
+    font-size: 1.05rem;
+    font-weight: 650;
+}
+.record-detail-facts .record-detail-wide {
+    grid-column: 1 / -1;
+}
+.record-permission-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem 1rem;
+}
+.record-permission-list li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: start;
+    min-width: 0;
+    font-size: 0.8rem;
+}
+.record-permission-list svg {
+    flex-shrink: 0;
+    margin-top: 0.2rem;
+    color: var(--link);
+}
+@media (max-width: 639px) {
+    .record-permission-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.record-detail-facts dt {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+}
+.record-detail-facts dd {
+    margin-top: 0.5rem;
+    line-height: 1.7;
+}
+.record-detail-footer p {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+@media (max-width: 639px) {
+    .record-detail-facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+.account-detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+    align-items: start;
+}
+.account-detail-identity {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    column-gap: 0.75rem;
+    align-items: center;
+    min-width: 0;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--info-border);
+    border-radius: 14px;
+    background: var(--info-surface);
+}
+.account-detail-monogram {
+    display: grid;
+    grid-row: span 2;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border-accent);
+    border-radius: 14px;
+    background: var(--accent);
+    color: var(--accent-foreground);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.05em;
+}
+.account-detail-identity h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+}
+.account-detail-username {
+    margin-top: 0.15rem;
+    font-size: 0.76rem;
+    color: var(--muted-foreground);
+    overflow-wrap: anywhere;
+}
+.account-detail-identity > .organization-status {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    margin: 0;
+}
+.account-detail-created {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    min-width: 0;
+    margin-top: 0;
+    padding: 0.7rem 0.2rem;
+    color: var(--muted-foreground);
+}
+.account-detail-created > svg {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+}
+.account-detail-created > div {
+    display: grid;
+    min-width: 0;
+    gap: 0.25rem;
+}
+.account-detail-created span {
+    font-size: 0.75rem;
+}
+.account-detail-created time {
+    color: var(--foreground);
+    font-size: 0.75rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+.account-detail-information {
+    min-width: 0;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+.account-detail-section + .account-detail-section {
+    margin-top: 0.85rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
+}
+.account-detail-section > header {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.7rem;
+}
+.account-detail-section > header > svg {
+    color: var(--link);
+    flex-shrink: 0;
+}
+.account-detail-section h3 {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+.account-detail-facts {
+    display: grid;
+    gap: 0.55rem;
+}
+.account-detail-facts > div {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: baseline;
+}
+.account-detail-facts dt {
+    color: var(--muted-foreground);
+    font-size: 0.78rem;
+}
+.account-detail-facts dd {
+    font-weight: 550;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+.account-detail-role > span,
+.account-detail-scope span {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+}
+.account-detail-role > strong {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+.account-detail-role p,
+.account-detail-scope p {
+    max-width: 48ch;
+    margin-top: 0.35rem;
+    font-size: 0.76rem;
+    line-height: 1.6;
+    color: var(--muted-foreground);
+}
+.account-detail-scope {
+    display: flex;
+    align-items: start;
+    gap: 0.7rem;
+    margin-top: 0.9rem;
+}
+.account-detail-scope > svg {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+    color: var(--link);
+}
+.account-detail-scope strong {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.9rem;
+    font-weight: 650;
+}
+@media (max-width: 767px) {
+    .account-detail-layout {
+        gap: 0.65rem;
+    }
+    .account-detail-identity {
+        grid-template-columns: 42px minmax(0, 1fr);
+        padding: 0.75rem;
+    }
+    .account-detail-monogram {
+        grid-row: span 2;
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        font-size: 0.95rem;
+    }
+    .account-detail-identity > .organization-status {
+        grid-column: 2;
+        grid-row: 3;
+        justify-self: start;
+        margin-top: 0.35rem;
+    }
+    .account-detail-created {
+        grid-column: 1 / -1;
+        margin-top: 0;
+    }
+    .account-detail-facts > div {
+        grid-template-columns: 96px minmax(0, 1fr);
+        gap: 0.75rem;
+    }
+    .account-detail-footer > .sip-tuntas-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .account-detail-footer > .sip-tuntas-actions > :last-child:nth-child(3) {
+        grid-column: 1 / -1;
+    }
+}
+.admin-dialog-section-heading {
+    margin-bottom: 1.4rem;
+}
+.admin-dialog-section-heading h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+.admin-dialog-section-heading p {
+    margin-top: 0.35rem;
+    color: var(--muted-foreground);
+    font-size: 0.8rem;
+}
+.admin-change-reason,
+.admin-action-audit {
+    margin-top: 0.5rem;
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--border);
+}
+.admin-action-audit {
+    margin-top: 1.5rem;
+}
+.admin-action-context {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--muted);
+}
+.admin-action-context > div {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+}
+.admin-context-label {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+.admin-action-context strong {
+    font-size: 1rem;
+    font-weight: 700;
+}
+.admin-action-context > div > span:last-child:not(.admin-context-label) {
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+}
+.admin-action-impact {
+    display: flex;
+    align-items: start;
+    gap: 0.7rem;
+    padding: 1rem 0;
+    margin-bottom: 1.1rem;
+}
+.admin-action-impact > svg {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+    color: var(--link);
+}
+.admin-action-impact strong {
+    font-size: 0.8rem;
+    font-weight: 650;
+}
+.admin-action-impact p {
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+    line-height: 1.65;
+}
+.admin-action-impact.is-caution {
+    padding: 1rem;
+    margin-top: 1rem;
+    border: 1px solid var(--destructive-border);
+    border-radius: 10px;
+}
+.admin-action-impact.is-caution > svg {
+    color: var(--destructive);
+}
+.admin-action-fields {
+    padding-top: 0.25rem;
+}
+.admin-action-fields > .admin-verifier-scope {
+    grid-column: 1 / -1;
+}
+.admin-verifier-scope {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--muted);
+    min-width: 0;
+}
+.admin-verifier-scope > svg {
+    flex-shrink: 0;
+    color: var(--primary);
+    margin-top: 0.125rem;
+}
+.admin-verifier-scope h3 {
+    font-size: 0.875rem;
+    font-weight: 650;
+    line-height: 1.5;
+}
+.admin-verifier-scope p {
+    margin-top: 0.375rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+}
+.admin-verifier-scope strong {
+    color: var(--foreground);
+    font-weight: 600;
+}
+.admin-verifier-scope .admin-verifier-scope-error {
+    color: var(--destructive);
+}
+.admin-action-confirmation {
+    margin-top: 1.5rem;
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--border);
+}
+.admin-permission-editor {
+    min-width: 0;
+}
+.admin-permission-editor > legend {
+    margin-bottom: 0.75rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+.admin-permission-toolbar {
+    display: grid;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+.admin-permission-toolbar > label {
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.admin-permission-search {
+    position: relative;
+}
+.admin-permission-search > svg {
+    position: absolute;
+    top: 50%;
+    left: 0.8rem;
+    transform: translateY(-50%);
+    color: var(--muted-foreground);
+    pointer-events: none;
+}
+.admin-permission-search :deep(input) {
+    padding-left: 2.4rem;
+}
+.admin-permission-toolbar > p {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+.admin-permission-toolbar > p strong {
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+}
+.admin-permission-group {
+    margin-bottom: 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: clip;
+}
+.admin-permission-group > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    background: var(--muted);
+    list-style: none;
+    cursor: pointer;
+}
+.admin-permission-group > summary::-webkit-details-marker {
+    display: none;
+}
+.admin-permission-group > summary > span {
+    flex: 1;
+    font-weight: 650;
+    font-size: 0.82rem;
+    text-transform: capitalize;
+}
+.admin-permission-group > summary > small {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+}
+.admin-permission-group[open] > summary {
+    border-bottom: 1px solid var(--border);
+}
+.admin-permission-group[open] > summary > svg {
+    transform: rotate(180deg);
+}
+.admin-permission-options {
+    padding: 0.35rem 1rem;
+}
+.admin-permission-options .sip-tuntas-check {
+    align-items: flex-start;
+    gap: 0.8rem;
+    padding-block: 0.85rem;
+}
+.admin-permission-options .sip-tuntas-check + .sip-tuntas-check {
+    border-top: 1px solid var(--border);
+}
+.admin-permission-options :deep([data-slot='checkbox']) {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+}
+.admin-permission-options .sip-tuntas-check > span {
+    min-width: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.admin-permission-options small {
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.5;
+}
+.admin-permission-empty {
+    padding: 1.5rem;
+    border: 1px dashed var(--input);
+    border-radius: 10px;
+    color: var(--muted-foreground);
+    text-align: center;
+}
+.admin-dialog-footer {
+    position: sticky;
+    bottom: -1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.8rem;
+    margin: 1.75rem -1.75rem -1.5rem;
+    padding: 1rem 1.75rem;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+}
+.admin-dialog-footer > p {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+.admin-dialog-footer > .sip-tuntas-actions {
+    margin-left: auto;
+}
+@media (max-width: 767px) {
+    .admin-dialog-footer {
+        bottom: -1.25rem;
+        margin-inline: -1.25rem;
+        margin-bottom: -1.25rem;
+        padding: 1rem 1.25rem;
+    }
+    .admin-dialog-footer > p {
+        width: 100%;
+    }
+    .admin-dialog-footer > .sip-tuntas-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .admin-action-context {
+        align-items: start;
+        padding: 1rem;
+    }
+    .admin-permission-group > summary {
+        padding: 0.8rem;
+        gap: 0.5rem;
+    }
+    .admin-permission-options {
+        padding-inline: 0.8rem;
+    }
+}
 
 .organization-unit-name {
     display: flex;
@@ -1977,9 +3337,6 @@ function handleRecordAction(key: string, row: Row) {
     white-space: nowrap;
 }
 
-
-
-
 .admin-custom-search {
     align-items: flex-end;
     margin: 0;
@@ -2051,13 +3408,15 @@ function handleRecordAction(key: string, row: Row) {
     background: transparent;
     color: inherit;
 }
-.organization-directory :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)) td) {
+.organization-directory
+    :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)) td) {
     background-color: var(--card) !important;
 }
 .organization-directory :deep(.sip-tuntas-table tbody tr.is-primary-unit td) {
     background-color: var(--muted) !important;
 }
-.organization-directory :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
+.organization-directory
+    :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
     background-color: var(--surface-selected) !important;
 }
 .organization-directory :deep(.sip-tuntas-table th:nth-child(n + 2)),
@@ -2111,7 +3470,10 @@ function handleRecordAction(key: string, row: Row) {
     font-size: 0.82rem;
     font-weight: 650;
 }
-.access-user-page :deep(.access-user-dialog-form .sip-tuntas-field input:not([type='checkbox'])),
+.access-user-page
+    :deep(
+        .access-user-dialog-form .sip-tuntas-field input:not([type='checkbox'])
+    ),
 .access-user-page :deep(.access-user-dialog-form .sip-tuntas-field select),
 .access-user-page :deep(.access-user-dialog-form .sip-tuntas-field textarea) {
     min-height: 2.9rem;
@@ -2181,7 +3543,8 @@ function handleRecordAction(key: string, row: Row) {
     padding-top: 1rem;
     border-top: 1px solid var(--border);
 }
-.access-user-page :deep(.access-user-dialog-form .sip-tuntas-actions .sip-tuntas-button) {
+.access-user-page
+    :deep(.access-user-dialog-form .sip-tuntas-actions .sip-tuntas-button) {
     min-width: 8.25rem;
     border-radius: 0.65rem;
 }
@@ -2214,7 +3577,9 @@ function handleRecordAction(key: string, row: Row) {
 }
 .access-directory-toolbar {
     display: grid;
-    grid-template-columns: minmax(14rem, 1.65fr) repeat(3, minmax(9rem, 1fr)) auto;
+    grid-template-columns:
+        minmax(14rem, 1.65fr) repeat(3, minmax(9rem, 1fr))
+        auto;
     align-items: end;
     gap: 0.75rem;
     margin: 0;
@@ -2222,12 +3587,24 @@ function handleRecordAction(key: string, row: Row) {
     border-bottom: 1px solid var(--border);
     background: var(--surface-subtle);
 }
-.access-directory-toolbar > .min-w-0 { min-width: 0; }
-.access-directory-toolbar :deep(.sip-tuntas-label) { margin-bottom: 0.3rem; font-size: 0.75rem; }
+.access-directory-toolbar > .min-w-0 {
+    min-width: 0;
+}
+.access-directory-toolbar :deep(.sip-tuntas-label) {
+    margin-bottom: 0.3rem;
+    font-size: 0.75rem;
+}
 .access-directory-toolbar :deep(.sip-tuntas-input),
-.access-directory-toolbar :deep(.sip-tuntas-select) { min-height: 2.75rem; background-color: var(--card); }
-.access-directory-toolbar .access-filter-select { min-width: 0; }
-.access-directory-toolbar .admin-custom-search-submit { margin-top: 0 !important; }
+.access-directory-toolbar :deep(.sip-tuntas-select) {
+    min-height: 2.75rem;
+    background-color: var(--card);
+}
+.access-directory-toolbar .access-filter-select {
+    min-width: 0;
+}
+.access-directory-toolbar .admin-custom-search-submit {
+    margin-top: 0 !important;
+}
 .access-directory .admin-custom-result-range {
     margin: 0;
     padding: 0.875rem 1.5rem;
@@ -2249,14 +3626,33 @@ function handleRecordAction(key: string, row: Row) {
     scrollbar-color: var(--input) transparent;
     scrollbar-width: thin;
 }
-.access-directory :deep(.sip-tuntas-table) { width: 100%; min-width: 65rem; border-collapse: separate; border-spacing: 0; }
-.access-directory-users :deep(.sip-tuntas-table) { min-width: 60rem; }
-.access-directory-users :deep(.sip-tuntas-table th:nth-child(1)) { min-width: 14rem; }
-.access-directory-users :deep(.sip-tuntas-table th:nth-child(2)) { min-width: 14rem; }
-.access-directory-users :deep(.sip-tuntas-table th:nth-child(3)) { min-width: 12rem; }
-.access-directory-roles :deep(.sip-tuntas-table) { min-width: 62rem; }
-.access-directory-roles :deep(.sip-tuntas-table th:nth-child(1)) { min-width: 13rem; }
-.access-directory-roles :deep(.sip-tuntas-table th:nth-child(2)) { min-width: 18rem; }
+.access-directory :deep(.sip-tuntas-table) {
+    width: 100%;
+    min-width: 65rem;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.access-directory-users :deep(.sip-tuntas-table) {
+    min-width: 60rem;
+}
+.access-directory-users :deep(.sip-tuntas-table th:nth-child(1)) {
+    min-width: 14rem;
+}
+.access-directory-users :deep(.sip-tuntas-table th:nth-child(2)) {
+    min-width: 14rem;
+}
+.access-directory-users :deep(.sip-tuntas-table th:nth-child(3)) {
+    min-width: 12rem;
+}
+.access-directory-roles :deep(.sip-tuntas-table) {
+    min-width: 62rem;
+}
+.access-directory-roles :deep(.sip-tuntas-table th:nth-child(1)) {
+    min-width: 13rem;
+}
+.access-directory-roles :deep(.sip-tuntas-table th:nth-child(2)) {
+    min-width: 18rem;
+}
 .access-directory :deep(.sip-tuntas-table th) {
     padding: 0.75rem 0.9rem;
     background: var(--surface-subtle);
@@ -2268,12 +3664,26 @@ function handleRecordAction(key: string, row: Row) {
     text-transform: uppercase;
     white-space: nowrap;
 }
-.access-directory :deep(.sip-tuntas-table td) { padding: 0.72rem 0.9rem; color: var(--foreground); font-size: 0.82rem; vertical-align: middle; }
-.access-directory :deep(.sip-tuntas-table tbody tr:not(:last-child) td) { border-bottom: 1px solid var(--border-subtle); }
-.access-directory :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) { background: var(--surface-subtle); }
+.access-directory :deep(.sip-tuntas-table td) {
+    padding: 0.72rem 0.9rem;
+    color: var(--foreground);
+    font-size: 0.82rem;
+    vertical-align: middle;
+}
+.access-directory :deep(.sip-tuntas-table tbody tr:not(:last-child) td) {
+    border-bottom: 1px solid var(--border-subtle);
+}
+.access-directory
+    :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) {
+    background: var(--surface-subtle);
+}
 .access-directory :deep(.sip-tuntas-table td:last-child),
-.access-directory :deep(.sip-tuntas-table th:last-child) { width: 8.5rem; text-align: right; }
-:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table-wrap) {
+.access-directory :deep(.sip-tuntas-table th:last-child) {
+    width: 8.5rem;
+    text-align: right;
+}
+:is(.access-directory-users, .standard-directory)
+    :deep(.sip-tuntas-table-wrap) {
     margin: 0;
     border: 0;
     border-top: 1px solid var(--border);
@@ -2291,30 +3701,50 @@ function handleRecordAction(key: string, row: Row) {
 :is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table td) {
     font-size: 0.875rem;
 }
-:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table th:first-child),
-:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table td:first-child) {
+:is(.access-directory-users, .standard-directory)
+    :deep(.sip-tuntas-table th:first-child),
+:is(.access-directory-users, .standard-directory)
+    :deep(.sip-tuntas-table td:first-child) {
     padding-left: 1.5rem;
 }
-:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table th:last-child),
-:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table td:last-child) {
+:is(.access-directory-users, .standard-directory)
+    :deep(.sip-tuntas-table th:last-child),
+:is(.access-directory-users, .standard-directory)
+    :deep(.sip-tuntas-table td:last-child) {
     padding-right: 1.5rem;
 }
-:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table tbody tr:not(:last-child) td) {
+:is(.access-directory-users, .standard-directory)
+    :deep(.sip-tuntas-table tbody tr:not(:last-child) td) {
     border-bottom-color: var(--border-subtle);
 }
-:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) {
+:is(.access-directory-users, .standard-directory)
+    :deep(.sip-tuntas-table tbody tr:not(:has(.sip-tuntas-empty)):hover td) {
     background: var(--surface-subtle);
 }
-:is(.access-directory-users, .standard-directory) :deep(.sip-tuntas-table tbody tr td) {
+:is(.access-directory-users, .standard-directory)
+    :deep(.sip-tuntas-table tbody tr td) {
     transition: background-color 150ms ease;
 }
-:is(.access-directory-users, .access-directory-roles) :deep(.sip-tuntas-table tbody tr:nth-child(even):not(:has(.sip-tuntas-empty)) td) {
+:is(.access-directory-users, .access-directory-roles)
+    :deep(
+        .sip-tuntas-table
+            tbody
+            tr:nth-child(even):not(:has(.sip-tuntas-empty))
+            td
+    ) {
     background-color: var(--surface-subtle) !important;
 }
-:is(.access-directory-users, .access-directory-roles) :deep(.sip-tuntas-table tbody tr:nth-child(odd):not(:has(.sip-tuntas-empty)) td) {
+:is(.access-directory-users, .access-directory-roles)
+    :deep(
+        .sip-tuntas-table
+            tbody
+            tr:nth-child(odd):not(:has(.sip-tuntas-empty))
+            td
+    ) {
     background-color: var(--card) !important;
 }
-:is(.access-directory-users, .access-directory-roles) :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
+:is(.access-directory-users, .access-directory-roles)
+    :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
     background-color: var(--surface-selected) !important;
 }
 .access-directory-users :deep(.sip-tuntas-table th:nth-child(4)),
@@ -2328,14 +3758,42 @@ function handleRecordAction(key: string, row: Row) {
     text-align: center;
     vertical-align: middle;
 }
-.access-table-person { display: flex; min-width: 13rem; align-items: center; gap: 0.7rem; }
+.access-table-person {
+    display: flex;
+    min-width: 13rem;
+    align-items: center;
+    gap: 0.7rem;
+}
 .access-table-person > span:last-child,
-.access-table-role { display: flex; min-width: 0; flex-direction: column; gap: 0.17rem; }
+.access-table-role {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.17rem;
+}
 .access-table-person strong,
-.access-table-role strong { color: var(--foreground); font-weight: 680; }
+.access-table-role strong {
+    color: var(--foreground);
+    font-weight: 680;
+}
 .access-table-person small,
-.access-table-role small { color: var(--muted-foreground); font-size: 0.75rem; }
-.access-table-permission-count { display: inline-grid; min-width: 1.75rem; min-height: 1.75rem; place-items: center; margin-right: 0.25rem; border-radius: 0.45rem; background: var(--surface-selected); color: var(--link); font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.access-table-role small {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+}
+.access-table-permission-count {
+    display: inline-grid;
+    min-width: 1.75rem;
+    min-height: 1.75rem;
+    place-items: center;
+    margin-right: 0.25rem;
+    border-radius: 0.45rem;
+    background: var(--surface-selected);
+    color: var(--link);
+    font-size: 0.76rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
 
 .permission-editor {
     max-height: min(65vh, 38rem);
@@ -2368,16 +3826,27 @@ function handleRecordAction(key: string, row: Row) {
 }
 
 /* Keep directory content visible without shrinking interactive controls. */
-.admin-custom-search { padding: 0.9rem 1.25rem 0.625rem; }
-.access-directory-toolbar { padding: 0.8rem 1rem; gap: 0.75rem; }
-.access-directory :deep(.sip-tuntas-table th) { padding: 0.65rem 0.75rem; }
-.access-directory :deep(.sip-tuntas-table td) { padding: 0.6rem 0.75rem; }
+.admin-custom-search {
+    padding: 0.9rem 1.25rem 0.625rem;
+}
+.access-directory-toolbar {
+    padding: 0.8rem 1rem;
+    gap: 0.75rem;
+}
+.access-directory :deep(.sip-tuntas-table th) {
+    padding: 0.65rem 0.75rem;
+}
+.access-directory :deep(.sip-tuntas-table td) {
+    padding: 0.6rem 0.75rem;
+}
 
 @media (min-width: 48rem) and (max-width: 72rem) {
     .access-directory-toolbar {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .access-directory-toolbar > .min-w-0 { grid-column: 1 / -1; }
+    .access-directory-toolbar > .min-w-0 {
+        grid-column: 1 / -1;
+    }
 }
 
 @media (max-width: 47.999rem) {
@@ -2404,17 +3873,10 @@ function handleRecordAction(key: string, row: Row) {
         flex-direction: column-reverse;
         align-items: stretch;
     }
-    .access-user-page :deep(.access-user-dialog-form .sip-tuntas-actions .sip-tuntas-button) {
+    .access-user-page
+        :deep(.access-user-dialog-form .sip-tuntas-actions .sip-tuntas-button) {
         width: 100%;
     }
-
-
-
-
-
-
-
-
 
     .admin-custom-search {
         align-items: stretch;
@@ -2433,16 +3895,26 @@ function handleRecordAction(key: string, row: Row) {
         padding: 0.9rem 1rem;
     }
     .access-directory-toolbar > .min-w-0,
-    .access-directory-toolbar .access-filter-select { width: 100%; min-width: 0; }
-    .access-directory-toolbar .admin-custom-search-submit { width: 100%; }
-    .access-directory-roles :deep(.sip-tuntas-table-wrap) { margin-inline: 0.75rem; }
-    .access-directory-roles .admin-custom-result-range { padding-inline: 1.65rem; }
-    .access-directory :deep(.sip-tuntas-pagination) { padding-inline: 0.75rem; }
+    .access-directory-toolbar .access-filter-select {
+        width: 100%;
+        min-width: 0;
+    }
+    .access-directory-toolbar .admin-custom-search-submit {
+        width: 100%;
+    }
+    .access-directory-roles :deep(.sip-tuntas-table-wrap) {
+        margin-inline: 0.75rem;
+    }
+    .access-directory-roles .admin-custom-result-range {
+        padding-inline: 1.65rem;
+    }
+    .access-directory :deep(.sip-tuntas-pagination) {
+        padding-inline: 0.75rem;
+    }
 
     .admin-custom-result-range {
         padding-inline: 1.1rem;
     }
-
 }
 
 .standard-directory .standard-directory-toolbar {
@@ -2461,7 +3933,8 @@ function handleRecordAction(key: string, row: Row) {
     margin-top: 0;
     min-height: 2.75rem;
 }
-:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.admin-filter-reset) {
+:is(.standard-directory-toolbar, .access-directory-toolbar)
+    :deep(.admin-filter-reset) {
     width: 2.25rem;
     min-height: 2.25rem;
     height: 2.25rem;
@@ -2469,16 +3942,19 @@ function handleRecordAction(key: string, row: Row) {
     border-radius: 0.6rem;
     box-shadow: none;
 }
-:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.admin-filter-reset svg) {
+:is(.standard-directory-toolbar, .access-directory-toolbar)
+    :deep(.admin-filter-reset svg) {
     width: 0.95rem;
     height: 0.95rem;
 }
-:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.admin-filter-reset:hover) {
+:is(.standard-directory-toolbar, .access-directory-toolbar)
+    :deep(.admin-filter-reset:hover) {
     border-color: var(--border-accent);
     background: var(--surface-selected);
     color: var(--link);
 }
-:is(.standard-directory-toolbar, .access-directory-toolbar) :deep(.admin-filter-reset:focus-visible) {
+:is(.standard-directory-toolbar, .access-directory-toolbar)
+    :deep(.admin-filter-reset:focus-visible) {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
 }
@@ -2495,13 +3971,26 @@ function handleRecordAction(key: string, row: Row) {
 .standard-directory .admin-custom-result-range {
     padding-inline: 1.5rem;
 }
-.system-log-directory :deep(.sip-tuntas-table tbody tr:nth-child(even):not(:has(.sip-tuntas-empty)) td) {
+.system-log-directory
+    :deep(
+        .sip-tuntas-table
+            tbody
+            tr:nth-child(even):not(:has(.sip-tuntas-empty))
+            td
+    ) {
     background-color: var(--surface-subtle) !important;
 }
-.system-log-directory :deep(.sip-tuntas-table tbody tr:nth-child(odd):not(:has(.sip-tuntas-empty)) td) {
+.system-log-directory
+    :deep(
+        .sip-tuntas-table
+            tbody
+            tr:nth-child(odd):not(:has(.sip-tuntas-empty))
+            td
+    ) {
     background-color: var(--card) !important;
 }
-.system-log-directory :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
+.system-log-directory
+    :deep(.sip-tuntas-table tbody tr:hover:not(:has(.sip-tuntas-empty)) td) {
     background-color: var(--surface-selected) !important;
 }
 .system-log-directory :deep(.sip-tuntas-table th:nth-child(3)),
@@ -2631,63 +4120,202 @@ function handleRecordAction(key: string, row: Row) {
         grid-template-columns: minmax(0, 1fr);
     }
 }
-
 </style>
 
 <style scoped>
-.permission-editor-dialog { width: min(76rem, calc(100vw - 2rem)) !important; }
-.permission-editor-dialog :deep(.workspace-dialog-header h2) { overflow-wrap: anywhere; }
-.permission-editor-dialog :deep(.workspace-dialog-close) { min-width: 44px; min-height: 44px; }
-.permission-editor-dialog :deep(.workspace-dialog-body) { scrollbar-gutter: stable; }
+.permission-editor-dialog {
+    width: min(76rem, calc(100vw - 2rem)) !important;
+}
+.permission-editor-dialog :deep(.workspace-dialog-header h2) {
+    overflow-wrap: anywhere;
+}
+.permission-editor-dialog :deep(.workspace-dialog-close) {
+    min-width: 44px;
+    min-height: 44px;
+}
+.permission-editor-dialog :deep(.workspace-dialog-body) {
+    scrollbar-gutter: stable;
+}
 .permission-editor-dialog .admin-action-form,
 .permission-editor-dialog .admin-permission-editor,
-.admin-permission-grid > * { min-width: 0; }
-.permission-editor-dialog .admin-dialog-footer { bottom: -0.875rem; margin: 1rem -1rem -0.875rem; padding: 0.8rem 1rem; }
-.admin-permission-group > summary > span { min-width: 0; overflow-wrap: anywhere; }
+.admin-permission-grid > * {
+    min-width: 0;
+}
+.permission-editor-dialog .admin-dialog-footer {
+    bottom: -0.875rem;
+    margin: 1rem -1rem -0.875rem;
+    padding: 0.8rem 1rem;
+}
+.admin-permission-group > summary > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 .admin-permission-group > summary > small,
-.admin-permission-group > summary > svg { flex-shrink: 0; }
-.admin-permission-options .sip-tuntas-check { min-height: 44px; cursor: pointer; }
-.admin-permission-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
-.admin-permission-group-tools { display: flex; justify-content: flex-end; padding: 0.5rem 1rem 0; }
-.admin-permission-group-tools button { min-height: 44px; color: var(--link); font-size: 0.8rem; padding: 0.5rem 0.65rem; border-radius: 6px; }
-.admin-permission-group-tools button:hover { background: var(--surface-selected); }
-.admin-permission-group-tools button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-@media (max-width: 1023px) { .admin-permission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.admin-permission-group > summary > svg {
+    flex-shrink: 0;
+}
+.admin-permission-options .sip-tuntas-check {
+    min-height: 44px;
+    cursor: pointer;
+}
+.admin-permission-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+.admin-permission-group-tools {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.5rem 1rem 0;
+}
+.admin-permission-group-tools button {
+    min-height: 44px;
+    color: var(--link);
+    font-size: 0.8rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: 6px;
+}
+.admin-permission-group-tools button:hover {
+    background: var(--surface-selected);
+}
+.admin-permission-group-tools button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+    .admin-permission-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 @media (max-width: 767px) {
-    .permission-editor-dialog { width: calc(100vw - 1rem) !important; }
-    .admin-permission-grid { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
-    .permission-editor-dialog .admin-action-context { flex-wrap: wrap; padding: 0.8rem; }
-    .permission-editor-dialog .admin-action-context strong { overflow-wrap: anywhere; }
-    .permission-editor-dialog .admin-permission-search :deep(input) { font-size: 1rem; }
-    .permission-editor-dialog .admin-dialog-footer { bottom: -1rem; margin-bottom: -1rem; padding-bottom: max(0.8rem, env(safe-area-inset-bottom)); }
-    .permission-editor-dialog .admin-dialog-footer > .sip-tuntas-actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .permission-editor-dialog .admin-dialog-footer :deep(button) { min-height: 44px; white-space: normal; }
+    .permission-editor-dialog {
+        width: calc(100vw - 1rem) !important;
+    }
+    .admin-permission-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.75rem;
+    }
+    .permission-editor-dialog .admin-action-context {
+        flex-wrap: wrap;
+        padding: 0.8rem;
+    }
+    .permission-editor-dialog .admin-action-context strong {
+        overflow-wrap: anywhere;
+    }
+    .permission-editor-dialog .admin-permission-search :deep(input) {
+        font-size: 1rem;
+    }
+    .permission-editor-dialog .admin-dialog-footer {
+        bottom: -1rem;
+        margin-bottom: -1rem;
+        padding-bottom: max(0.8rem, env(safe-area-inset-bottom));
+    }
+    .permission-editor-dialog .admin-dialog-footer > .sip-tuntas-actions {
+        display: grid;
+        width: 100%;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .permission-editor-dialog .admin-dialog-footer :deep(button) {
+        min-height: 44px;
+        white-space: normal;
+    }
 }
 </style>
 
 <style scoped>
-.role-detail-dialog { width: min(70rem, calc(100vw - 2rem)) !important; }
-.role-detail-dialog .system-log-detail-heading { flex-wrap: wrap; }
-.role-detail-dialog .system-log-detail-heading > div { flex: 1; min-width: 12rem; overflow-wrap: anywhere; }
-.role-detail-help { color: var(--muted-foreground); margin-bottom: 1rem; }
-.role-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
-.role-detail-group { min-width: 0; }
-.role-detail-group > header { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: baseline; justify-content: space-between; padding-bottom: 0.6rem; border-bottom: 1px solid var(--border); }
-.role-detail-group h5 { font-size: 0.85rem; font-weight: 650; }
-.role-detail-group header > span { font-size: 0.75rem; color: var(--muted-foreground); }
-.role-detail-group li { display: flex; align-items: flex-start; gap: 0.5rem; padding-block: 0.55rem; font-size: 0.8rem; overflow-wrap: anywhere; }
-.role-detail-group li svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--success-foreground); }
-.role-detail-dialog .record-detail-footer { position: static; margin: 1rem 0 0; padding: 0.8rem 0 0; }
-@media (max-width: 1023px) { .role-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.role-detail-dialog {
+    width: min(70rem, calc(100vw - 2rem)) !important;
+}
+.role-detail-dialog .system-log-detail-heading {
+    flex-wrap: wrap;
+}
+.role-detail-dialog .system-log-detail-heading > div {
+    flex: 1;
+    min-width: 12rem;
+    overflow-wrap: anywhere;
+}
+.role-detail-help {
+    color: var(--muted-foreground);
+    margin-bottom: 1rem;
+}
+.role-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+.role-detail-group {
+    min-width: 0;
+}
+.role-detail-group > header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border);
+}
+.role-detail-group h5 {
+    font-size: 0.85rem;
+    font-weight: 650;
+}
+.role-detail-group header > span {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+.role-detail-group li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding-block: 0.55rem;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+.role-detail-group li svg {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+    color: var(--success-foreground);
+}
+.role-detail-dialog .record-detail-footer {
+    position: static;
+    margin: 1rem 0 0;
+    padding: 0.8rem 0 0;
+}
+@media (max-width: 1023px) {
+    .role-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 @media (max-width: 767px) {
-    .role-detail-dialog { width: calc(100vw - 1rem) !important; }
-    .role-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-    .role-detail-dialog .record-detail-footer :deep(button) { min-height: 44px; }
+    .role-detail-dialog {
+        width: calc(100vw - 1rem) !important;
+    }
+    .role-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+    .role-detail-dialog .record-detail-footer :deep(button) {
+        min-height: 44px;
+    }
 }
 </style>
 
 <style scoped>
-.organization-expand { display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 8px; color: var(--link); }
-.organization-expand:hover { background: var(--surface-selected); }
-.organization-expand:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.organization-expand {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    color: var(--link);
+}
+.organization-expand:hover {
+    background: var(--surface-selected);
+}
+.organization-expand:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
 </style>

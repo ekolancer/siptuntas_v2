@@ -10,8 +10,13 @@ const form = useForm({});
 const now = ref(Date.now());
 const remainingTime = computed(() => {
     if (!mode.value) return '00:00';
-    const seconds = Math.max(0, Math.ceil((Date.parse(mode.value.expires_at) - now.value) / 1000));
-    const minutes = Math.floor(seconds / 60).toString().padStart(2, '0');
+    const seconds = Math.max(
+        0,
+        Math.ceil((Date.parse(mode.value.expires_at) - now.value) / 1000),
+    );
+    const minutes = Math.floor(seconds / 60)
+        .toString()
+        .padStart(2, '0');
     const remainder = (seconds % 60).toString().padStart(2, '0');
 
     return `${minutes}:${remainder}`;
@@ -31,13 +36,25 @@ function end() {
 </script>
 
 <template>
-    <div v-if="mode" role="status" class="impersonation-banner border-b border-warning-border bg-warning-surface text-warning-foreground">
+    <div
+        v-if="mode"
+        role="status"
+        class="impersonation-banner border-b border-warning-border bg-warning-surface text-warning-foreground"
+    >
         <div class="impersonation-banner__content">
             <div class="impersonation-banner__identity">
-                <Eye class="impersonation-banner__icon" :size="17" aria-hidden="true" />
+                <Eye
+                    class="impersonation-banner__icon"
+                    :size="17"
+                    aria-hidden="true"
+                />
                 <span class="impersonation-banner__label">Impersonate</span>
-                <strong class="impersonation-banner__account">{{ mode.target.name }}</strong>
-                <span class="impersonation-banner__separator" aria-hidden="true">—</span>
+                <strong class="impersonation-banner__account">{{
+                    mode.target.name
+                }}</strong>
+                <span class="impersonation-banner__separator" aria-hidden="true"
+                    >—</span
+                >
                 <span class="impersonation-banner__unit">{{ mode.unit }}</span>
             </div>
             <div class="impersonation-banner__controls">
@@ -49,11 +66,25 @@ function end() {
                     role="timer"
                     aria-label="Waktu tersisa pada sesi impersonasi"
                 >
-                    <Clock3 class="impersonation-banner__control-icon" :size="16" aria-hidden="true" />
+                    <Clock3
+                        class="impersonation-banner__control-icon"
+                        :size="16"
+                        aria-hidden="true"
+                    />
                     {{ remainingTime }}
                 </Button>
-                <Button size="sm" variant="outline" class="impersonation-banner__action" :disabled="form.processing" @click="end">
-                    <LogOut class="impersonation-banner__control-icon" :size="16" aria-hidden="true" />
+                <Button
+                    size="sm"
+                    variant="outline"
+                    class="impersonation-banner__action"
+                    :disabled="form.processing"
+                    @click="end"
+                >
+                    <LogOut
+                        class="impersonation-banner__control-icon"
+                        :size="16"
+                        aria-hidden="true"
+                    />
                     Keluar
                 </Button>
             </div>

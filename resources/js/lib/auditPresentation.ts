@@ -187,12 +187,14 @@ export function auditAction(row: AuditRecord): string {
 }
 export function auditDescription(row: AuditRecord): string {
     const changes = parseAudit(row.sanitized_changes);
-    const details = changes && typeof changes === 'object'
-        ? changes as Record<string, unknown>
-        : {};
+    const details =
+        changes && typeof changes === 'object'
+            ? (changes as Record<string, unknown>)
+            : {};
     const route = auditRoute(details.route);
 
-    if (row.action === 'auth.login') return 'Pengguna berhasil masuk ke aplikasi.';
+    if (row.action === 'auth.login')
+        return 'Pengguna berhasil masuk ke aplikasi.';
     if (row.action === 'auth.logout') return 'Pengguna keluar dari aplikasi.';
     if (row.action === 'auth.login_failed') {
         return details.login_identifier
@@ -200,18 +202,29 @@ export function auditDescription(row: AuditRecord): string {
             : 'Upaya masuk gagal; nama akun tidak tersedia.';
     }
     if (row.action === 'access.denied') return `Akses ke ${route} ditolak.`;
-    if (row.action === 'reports.closed') return 'Laporan ditutup setelah tindak lanjut selesai.';
-    if (row.action === 'reports.reopened') return 'Laporan dibuka kembali untuk tindak lanjut.';
-    if (row.action === 'findings.reassigned') return 'Penanggung jawab tindak lanjut temuan diubah.';
-    if (row.action === 'evidence.submitted') return 'Bukti tindak lanjut dikirim untuk ditinjau.';
-    if (row.action === 'evidence.reviewed') return 'Bukti tindak lanjut telah ditinjau.';
-    if (row.action === 'findings.returned') return 'Tindak lanjut dikembalikan untuk diperbaiki.';
-    if (row.action === 'findings.finalized') return 'Hasil tindak lanjut temuan diverifikasi dan ditetapkan.';
+    if (row.action === 'reports.closed')
+        return 'Laporan ditutup setelah tindak lanjut selesai.';
+    if (row.action === 'reports.reopened')
+        return 'Laporan dibuka kembali untuk tindak lanjut.';
+    if (row.action === 'findings.reassigned')
+        return 'Penanggung jawab tindak lanjut temuan diubah.';
+    if (row.action === 'evidence.submitted')
+        return 'Bukti tindak lanjut dikirim untuk ditinjau.';
+    if (row.action === 'evidence.reviewed')
+        return 'Bukti tindak lanjut telah ditinjau.';
+    if (row.action === 'findings.returned')
+        return 'Tindak lanjut dikembalikan untuk diperbaiki.';
+    if (row.action === 'findings.finalized')
+        return 'Hasil tindak lanjut temuan diverifikasi dan ditetapkan.';
 
     const relevant = Object.entries(details)
-        .filter(([key]) => !['route', 'status', 'response_status'].includes(key))
+        .filter(
+            ([key]) => !['route', 'status', 'response_status'].includes(key),
+        )
         .slice(0, 2)
-        .map(([key, value]) => `${readableKey(key)}: ${auditValue(value, key)}`);
+        .map(
+            ([key, value]) => `${readableKey(key)}: ${auditValue(value, key)}`,
+        );
     return relevant.length
         ? `${auditAction(row)}. ${relevant.join(' · ')}.`
         : `${auditAction(row)}.`;
@@ -229,9 +242,17 @@ export function auditResult(value: unknown): string {
 }
 export function auditDate(value: unknown, time = false): string {
     if (!value) return 'Tidak tercatat';
-    return formatInstantPart(value, time
-        ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }
-        : { day: 'numeric', month: 'short', year: 'numeric' });
+    return formatInstantPart(
+        value,
+        time
+            ? {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                  hourCycle: 'h23',
+              }
+            : { day: 'numeric', month: 'short', year: 'numeric' },
+    );
 }
 export function auditRoute(value: unknown): string {
     const routes: Record<string, string> = {
@@ -279,12 +300,18 @@ export function auditRoutePath(value: unknown): string | null {
         if (resource) return `Administrasi · ${resource}`;
     }
 
-    if (segments[0] === 'laporan') return segments.length > 1 ? 'Detail laporan' : 'Daftar laporan';
+    if (segments[0] === 'laporan')
+        return segments.length > 1 ? 'Detail laporan' : 'Daftar laporan';
     if (segments[0] === 'temuan') return 'Detail temuan';
-    if (segments[0] === 'operasional' && segments[1] === 'audit') return 'Audit aktivitas';
-    if (segments[0] === 'operasional' && segments[1] === 'log') return 'Log operasional';
+    if (segments[0] === 'operasional' && segments[1] === 'audit')
+        return 'Audit aktivitas';
+    if (segments[0] === 'operasional' && segments[1] === 'log')
+        return 'Log operasional';
 
-    return path.replaceAll('-', ' ').replaceAll('/', ' · ').replace(/^./, (c) => c.toLocaleUpperCase('id-ID'));
+    return path
+        .replaceAll('-', ' ')
+        .replaceAll('/', ' · ')
+        .replace(/^./, (c) => c.toLocaleUpperCase('id-ID'));
 }
 export function auditValue(value: unknown, key = ''): string {
     if (value == null || value === '') return 'Tidak diisi';
@@ -304,7 +331,8 @@ export function auditValue(value: unknown, key = ''): string {
             : value
               ? 'Ya'
               : 'Tidak';
-    if (key.endsWith('_date') && typeof value === 'string') return formatCalendarDate(value);
+    if (key.endsWith('_date') && typeof value === 'string')
+        return formatCalendarDate(value);
     if (key.endsWith('_at') && typeof value === 'string')
         return `${auditDate(value)}, ${auditDate(value, true)} WIB`;
     if (key === 'scope_type')

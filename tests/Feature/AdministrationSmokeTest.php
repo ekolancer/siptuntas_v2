@@ -11,6 +11,7 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -156,7 +157,7 @@ class AdministrationSmokeTest extends TestCase
         $this->get('/laporan')->assertForbidden();
         $this->actingAs($this->manager)->withSession(['auth_version' => $this->manager->auth_version])->get('/administrasi/users')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('records.data', fn ($rows) => collect($rows)->contains(fn ($row) => (int) $row['id'] === $user->id && $row['assignment']['role_name'] === 'Verifikator' && $row['assignment']['has_active_scope'] === false)));
-        $reportId = DB::table('audit_reports')->insertGetId(['public_id' => (string) \Illuminate\Support\Str::uuid(), 'source' => 'APIP', 'report_date' => '2026-12-01', 'audit_year' => 2026, 'title' => 'Laporan onboarding verifier', 'normalized_title' => 'laporan onboarding verifier', 'audited_unit_id' => $this->unit, 'lifecycle_status' => 'open']);
+        $reportId = DB::table('audit_reports')->insertGetId(['public_id' => (string) Str::uuid(), 'source' => 'APIP', 'report_date' => '2026-12-01', 'audit_year' => 2026, 'title' => 'Laporan onboarding verifier', 'normalized_title' => 'laporan onboarding verifier', 'audited_unit_id' => $this->unit, 'lifecycle_status' => 'open']);
         $this->actingAs($user->fresh())->withSession(['auth_version' => $user->fresh()->auth_version])->get('/laporan')->assertForbidden();
 
         $this->actingAs($this->manager)->withSession(['auth_version' => $this->manager->auth_version, 'auth.password_confirmed_at' => time()])

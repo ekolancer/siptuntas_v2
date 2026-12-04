@@ -58,11 +58,11 @@ Penerimaan: akun bisa dibuat, diubah, login, dan diberi akses tanpa data pegawai
 
 Rancangan tabel:
 
-| Tabel | Isi dan batasan |
-|---|---|
-| `verifier_teams` | ID, kode unik, nama, status aktif, timestamps |
-| `verifier_team_members` | Tim dan akun, unik pasangan tim–akun |
-| `verifier_team_units` | Tim dan unit penugasan eksplisit, unik unit |
+| Tabel                   | Isi dan batasan                               |
+| ----------------------- | --------------------------------------------- |
+| `verifier_teams`        | ID, kode unik, nama, status aktif, timestamps |
+| `verifier_team_members` | Tim dan akun, unik pasangan tim–akun          |
+| `verifier_team_units`   | Tim dan unit penugasan eksplisit, unik unit   |
 
 1. Tambahkan permission lihat, buat, ubah, nonaktifkan, dan hapus tim; distribusikan melalui pengaturan role yang ada.
 2. Bangun daftar, detail, form anggota, dan pemilihan unit eselon I/II. Tampilkan pratinjau cakupan turunan dan informasi alasan unit tidak dapat dipilih.

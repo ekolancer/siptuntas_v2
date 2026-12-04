@@ -3,8 +3,10 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -21,11 +23,11 @@ class AuthenticationTest extends TestCase
 
     public function test_login_uses_configured_application_branding(): void
     {
-        $settings = app(\App\Services\SettingsService::class);
+        $settings = app(SettingsService::class);
         $settings->put('site.name', 'Portal Pengawasan', null);
         $settings->put('site.description', 'Deskripsi dari pengaturan', null);
 
-        $this->get(route('login'))->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        $this->get(route('login'))->assertInertia(fn (AssertableInertia $page) => $page
             ->where('name', 'Portal Pengawasan')
             ->where('siteDescription', 'Deskripsi dari pengaturan'));
     }
@@ -34,8 +36,8 @@ class AuthenticationTest extends TestCase
     {
         $fallback = 'Sistem Informasi Pemantauan Tindak Lanjut Hasil Pengawasan Terintegrasi dan Tuntas';
         foreach ([null, ''] as $value) {
-            app(\App\Services\SettingsService::class)->put('site.description', $value, null);
-            $this->get(route('login'))->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            app(SettingsService::class)->put('site.description', $value, null);
+            $this->get(route('login'))->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('siteDescription', $fallback));
         }
     }

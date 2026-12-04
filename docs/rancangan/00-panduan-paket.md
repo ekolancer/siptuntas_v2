@@ -10,12 +10,12 @@ Dokumen ini mendeskripsikan implementasi yang ada pada repository, bukan rancang
 
 ## Mulai membaca
 
-| Dokumen | Cakupan |
-|---|---|
-| [01 — Spesifikasi kebutuhan](01-spesifikasi-kebutuhan.md) | Kemampuan yang dapat dibuktikan dari implementasi, batas bukti, aktor/fitur, dan hal yang belum dapat disimpulkan sebagai kebutuhan bisnis. |
-| [02 — ERD dan kamus data](02-erd-dan-kamus-data.md) | Skema akhir hasil urutan migration, tabel aktif, relasi dan constraint. Tabel yang pernah dibuat tetapi kemudian dihapus ditandai historis. |
-| [03 — Matriks akses dan transisi](03-matriks-akses-dan-transisi.md) | Route, permission nyata, scope backend, alur per saran, transisi lifecycle laporan. |
-| [Rancangan lengkap](SIP-TUNTAS-rancangan-lengkap-v1.md) | Dokumen indeks terpadu dengan navigasi ke dokumen otoritatif di atas; isi canonical tidak diduplikasi supaya revisi tetap konsisten. |
+| Dokumen                                                             | Cakupan                                                                                                                                     |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [01 — Spesifikasi kebutuhan](01-spesifikasi-kebutuhan.md)           | Kemampuan yang dapat dibuktikan dari implementasi, batas bukti, aktor/fitur, dan hal yang belum dapat disimpulkan sebagai kebutuhan bisnis. |
+| [02 — ERD dan kamus data](02-erd-dan-kamus-data.md)                 | Skema akhir hasil urutan migration, tabel aktif, relasi dan constraint. Tabel yang pernah dibuat tetapi kemudian dihapus ditandai historis. |
+| [03 — Matriks akses dan transisi](03-matriks-akses-dan-transisi.md) | Route, permission nyata, scope backend, alur per saran, transisi lifecycle laporan.                                                         |
+| [Rancangan lengkap](SIP-TUNTAS-rancangan-lengkap-v1.md)             | Dokumen indeks terpadu dengan navigasi ke dokumen otoritatif di atas; isi canonical tidak diduplikasi supaya revisi tetap konsisten.        |
 
 ## Batas dan sumber
 

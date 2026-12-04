@@ -1,11 +1,11 @@
 # Token warna aplikasi
 
-| Metadata | Nilai |
-|---|---|
-| Diperbarui | 2026-11-23 |
-| Status | Referensi turunan source; nilai/fitur dicocokkan dengan implementasi lokal |
-| Pemilik | TBD |
-| Terkait | [Design system](./design-system.md), [Panduan custom layout](./panduan-custom-layout.md) |
+| Metadata   | Nilai                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| Diperbarui | 2026-11-23                                                                               |
+| Status     | Referensi turunan source; nilai/fitur dicocokkan dengan implementasi lokal               |
+| Pemilik    | TBD                                                                                      |
+| Terkait    | [Design system](./design-system.md), [Panduan custom layout](./panduan-custom-layout.md) |
 
 Semua nilai warna aplikasi didefinisikan di `resources/css/tokens.css`, yang diimpor oleh `resources/css/app.css`. Palette merek adalah biru `#2563EB` untuk aksi utama, biru terang `#60A5FA` untuk aksen pada permukaan navy, navy `#0F172A` untuk netral, putih `#FFFFFF`, dan oranye BNPB `#F17B18` untuk identitas. Warna sukses, peringatan, dan kesalahan memiliki primitive tambahan agar status tetap dapat dibedakan; seluruh turunannya tetap global.
 

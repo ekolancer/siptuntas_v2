@@ -1,11 +1,11 @@
 # Redesign ruang kerja: catatan historis dan batas source saat ini
 
-| Metadata | Nilai |
-|---|---|
-| Diperbarui | 2026-11-23 |
-| Status | Dokumen historis; audit/roadmap tidak menyatakan seluruh redesign aktif |
-| Pemilik | TBD |
-| Terkait | [Custom layout](./panduan-custom-layout.md), [Design system](./design-system.md), [Redesign laporan](./redesign-laporan.md) |
+| Metadata   | Nilai                                                                                                                       |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Diperbarui | 2026-11-23                                                                                                                  |
+| Status     | Dokumen historis; audit/roadmap tidak menyatakan seluruh redesign aktif                                                     |
+| Pemilik    | TBD                                                                                                                         |
+| Terkait    | [Custom layout](./panduan-custom-layout.md), [Design system](./design-system.md), [Redesign laporan](./redesign-laporan.md) |
 
 Dokumen ini menyimpan arah dan hasil pekerjaan terdahulu. Klaim implementasi/browser di bawah tidak diverifikasi ulang pada tanggal pembaruan; browser checks **not run**.
 
@@ -53,23 +53,23 @@ Antislop dipilih dalam mode after. Audit hasil disimpan terpisah; perbaikan berd
 
 ## Bukti verifikasi
 
-| Pemeriksaan | Hasil |
-|---|---|
-| `npm run build:ssr` | Lulus, build client dan SSR |
-| `npm run types:check` | Lulus |
-| `vp lint` pada file frontend yang diubah | Lulus |
-| `php artisan test --compact` | 103 tes: 87 lulus, 16 dilewati, 831 assertion |
-| `git diff --check` | Lulus |
-| Diff Dashboard, Reports, Findings, app.css, report-workspace.css, sidebar dan shell | Tidak berubah |
-| Dashboard setelah mengunjungi halaman redesign | Tidak memiliki elemen `.premium-surface` |
-| Browser 390px | Pengaturan, akun, portal dan autentikasi yang diperiksa tidak meluber horizontal |
-| Browser 1440px | Direktori, formulir dialog dan pengaturan diperiksa |
-| Tema terang/gelap | Diperiksa; preferensi pengguna dikembalikan ke Sistem |
-| Kontras berbasis computed style | Direktori akun 36 elemen teks per tema, pengaturan tampilan 13 elemen gelap: tidak ditemukan rasio di bawah AA pada sampel ini |
-| Kalender | Memilih tanggal mengisi model; `2026-02-31` invalid, `2026-02-28` valid |
-| Validasi custom | Pilihan pegawai dan nama wajib ditandai, fokus ke kontrol terlihat, pesan tidak terbawa saat dialog dibuka kembali |
-| Keyboard | Escape menutup pilihan sebelum dialog, fokus kembali ke trigger |
-| Portal | Navigasi daftar berita dan dokumen berhasil setelah tautan lama diperbaiki |
+| Pemeriksaan                                                                         | Hasil                                                                                                                          |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run build:ssr`                                                                 | Lulus, build client dan SSR                                                                                                    |
+| `npm run types:check`                                                               | Lulus                                                                                                                          |
+| `vp lint` pada file frontend yang diubah                                            | Lulus                                                                                                                          |
+| `php artisan test --compact`                                                        | 103 tes: 87 lulus, 16 dilewati, 831 assertion                                                                                  |
+| `git diff --check`                                                                  | Lulus                                                                                                                          |
+| Diff Dashboard, Reports, Findings, app.css, report-workspace.css, sidebar dan shell | Tidak berubah                                                                                                                  |
+| Dashboard setelah mengunjungi halaman redesign                                      | Tidak memiliki elemen `.premium-surface`                                                                                       |
+| Browser 390px                                                                       | Pengaturan, akun, portal dan autentikasi yang diperiksa tidak meluber horizontal                                               |
+| Browser 1440px                                                                      | Direktori, formulir dialog dan pengaturan diperiksa                                                                            |
+| Tema terang/gelap                                                                   | Diperiksa; preferensi pengguna dikembalikan ke Sistem                                                                          |
+| Kontras berbasis computed style                                                     | Direktori akun 36 elemen teks per tema, pengaturan tampilan 13 elemen gelap: tidak ditemukan rasio di bawah AA pada sampel ini |
+| Kalender                                                                            | Memilih tanggal mengisi model; `2026-02-31` invalid, `2026-02-28` valid                                                        |
+| Validasi custom                                                                     | Pilihan pegawai dan nama wajib ditandai, fokus ke kontrol terlihat, pesan tidak terbawa saat dialog dibuka kembali             |
+| Keyboard                                                                            | Escape menutup pilihan sebelum dialog, fokus kembali ke trigger                                                                |
+| Portal                                                                              | Navigasi daftar berita dan dokumen berhasil setelah tautan lama diperbaiki                                                     |
 
 Tidak ada penyimpanan data bisnis, pengiriman email, perubahan credential, permission atau publikasi dalam pemeriksaan browser. Tes backend menggunakan konfigurasi pengujian repository. Tes yang dilewati tidak dianggap lulus.
 
@@ -107,27 +107,25 @@ Kerangka WorkspaceDialog mempertahankan header, area gulir, fokus dan tombol tut
 
 Browser memeriksa detail pada 1440px dan 390px, tema terang dan gelap, perpindahan ke editor serta alasan yang bersih. Pada ponsel, lebar dokumen 390px dan modal 374px. Build client/SSR dan pemeriksaan tipe lulus; 12 tes AdministrationSmokeTest/SecurityTest lulus dengan 140 assertion. Aktivasi TOTP dan perubahan data/akses tidak dijalankan pada akun operasional selama pengujian visual.
 
-
 ### Inventaris seluruh modal dan penyempurnaan custom
 
 Batas lingkup ditegaskan kembali oleh pengguna: laporan, temuan, dan dashboard tidak diubah.
 
-| Permukaan aktif | Implementasi dan hasil pemeriksaan |
-| --- | --- |
+| Permukaan aktif                                 | Implementasi dan hasil pemeriksaan                                                                                                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Editor, aksi, detail administrasi/master/konten | WorkspaceDialog custom yang sudah dipakai bersama; detail umum disusun ulang dengan nama/judul di awal, metadata dua kolom, isi panjang selebar panel, dan footer. Detail akun mempertahankan desain khusus. |
-| Detail role | Permission ditampilkan dengan label kewenangan, bukan daftar angka; ID yang tidak tersedia dalam opsi tetap ditampilkan sebagai fallback. Data penyimpanan tidak diubah. |
-| Pencarian halaman | WorkspacePageSearch memakai kerangka custom, kelompok menu, hasil kosong, jumlah hasil, serta navigasi panah/Enter. Palet lama tetap pada tiga kelompok halaman yang dikecualikan. |
-| Kalender dalam formulir | Preview tanggal, pilihan bulan/tahun melalui dropdown custom, hari, waktu opsional, dan footer. Dropdown berada di dalam dialog kalender agar tetap interaktif pada modal bertingkat. |
-| Navigasi mobile | Drawer custom dengan judul, petunjuk, tombol tutup, sudut dan margin terukur; menutup setelah memilih tautan. Perubahan aktif hanya di luar halaman yang dikecualikan. |
-| Setup authenticator | Sudah menggunakan WorkspaceDialog compact custom; tidak menjalankan aktivasi maupun mengganti credential selama tugas ini. |
-| Dialog laporan | Reports/Show.vue tetap tanpa perubahan sesuai pengecualian. |
+| Detail role                                     | Permission ditampilkan dengan label kewenangan, bukan daftar angka; ID yang tidak tersedia dalam opsi tetap ditampilkan sebagai fallback. Data penyimpanan tidak diubah.                                     |
+| Pencarian halaman                               | WorkspacePageSearch memakai kerangka custom, kelompok menu, hasil kosong, jumlah hasil, serta navigasi panah/Enter. Palet lama tetap pada tiga kelompok halaman yang dikecualikan.                           |
+| Kalender dalam formulir                         | Preview tanggal, pilihan bulan/tahun melalui dropdown custom, hari, waktu opsional, dan footer. Dropdown berada di dalam dialog kalender agar tetap interaktif pada modal bertingkat.                        |
+| Navigasi mobile                                 | Drawer custom dengan judul, petunjuk, tombol tutup, sudut dan margin terukur; menutup setelah memilih tautan. Perubahan aktif hanya di luar halaman yang dikecualikan.                                       |
+| Setup authenticator                             | Sudah menggunakan WorkspaceDialog compact custom; tidak menjalankan aktivasi maupun mengganti credential selama tugas ini.                                                                                   |
+| Dialog laporan                                  | Reports/Show.vue tetap tanpa perubahan sesuai pengecualian.                                                                                                                                                  |
 
 WorkspaceDialog digunakan untuk dialog native; layout AppHeader alternatif tidak dipakai oleh layout aplikasi aktif. Komponen ui/dialog dan ui/sheet adalah primitive internal, bukan modal fitur tambahan. Tidak ditemukan pemanggilan alert/confirm/prompt browser dalam Vue aplikasi.
 
 Verifikasi browser: role detail pada 1440px/390px, drawer 390px (x=8, lebar=320, tinggi=828 pada viewport 844), pencarian tanpa hasil, filter role, panah dan Enter, kalender dalam editor diklat, penggantian bulan ke Februari, pemilihan 14 Februari 2026 mengisi 2026-02-14. Draf dibatalkan tanpa penyimpanan. Viewport dikembalikan setelah pemeriksaan. Pemeriksaan tema pada tugas ini memakai tema gelap sesi pengguna; pengujian terang pada detail akun tercatat dalam pekerjaan sebelumnya.
 
 Pemeriksaan akhir: build client/SSR, vue-tsc, lint file berubah, dan git diff --check lulus. AdministrationSmokeTest: 7 tes lulus, 99 assertion. Tidak ada perubahan source pada Reports, Findings, atau Dashboard; varian komponen bersama tetap mempertahankan tampilan lama pada halaman yang dikecualikan.
-
 
 ### Redesign tabel audit aktivitas dan format human readable
 
@@ -136,7 +134,6 @@ Tabel audit memakai AuditTrailTable khusus pada resource audit_logs: waktu WIB, 
 AuditValue memformat JSON snapshot menjadi rincian berlabel, daftar permission, nilai status/cakupan, tanggal, dan penanda data yang disamarkan. Detail memisahkan pelaku/waktu, alasan, data yang dicatat, serta informasi teknis dan konteks akses dalam disclosure. Tidak menyatakan field sebagai delta atau mengarang nilai sebelum perubahan: beberapa event menyimpan seluruh nilai input, tanpa before/after. Filter utama dirapikan dan filter lanjutan dapat dibuka; nilai query tetap memakai kode server asli.
 
 Pemeriksaan: 18 assertion formatter dari source TypeScript aktual lulus (snapshot pelaku, fallback, label aktivitas, hasil, redaksi, boolean, permission, kode HTTP, WIB dengan/tanpa offset, JSON bertingkat dan malformed). Build client/SSR, pemeriksaan tipe, lint file terkait, dan diff whitespace lulus. Browser memverifikasi aktivitas users.updated aktual, alasan dan isi data, disclosure kewenangan, pencarian tanpa hasil dan pengembalian hasil. Pada viewport 390px, lebar halaman 390px, area tabel 322px dan tabel 1040px bergulir di dalam area; detail juga diperiksa pada ponsel. Viewport dikembalikan. Tidak ada penyimpanan data bisnis/akses melalui browser; halaman laporan, temuan, dan dashboard tidak diubah.
-
 
 ### Restruktur sidebar dan grup collapsible
 

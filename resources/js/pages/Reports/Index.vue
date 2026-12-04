@@ -8,7 +8,15 @@ import ReportPage from '@/components/shared/ReportPage.vue';
 import Pagination from '@/components/shared/Pagination.vue';
 import StatusBadge from '@/components/shared/StatusBadge.vue';
 import HistoricalFindingImport from '@/components/reports/HistoricalFindingImport.vue';
-import { ArrowDown, ArrowUp, ClipboardPlus, CloudDownload, CloudUpload, LoaderCircle, RotateCcw } from '@lucide/vue';
+import {
+    ArrowDown,
+    ArrowUp,
+    ClipboardPlus,
+    CloudDownload,
+    CloudUpload,
+    LoaderCircle,
+    RotateCcw,
+} from '@lucide/vue';
 import type {
     FindingInput,
     Unit,
@@ -29,7 +37,14 @@ type Report = {
 };
 const props = defineProps<{
     reports: { data: Report[]; links: [] };
-    filters: { source?: string; q?: string; unit?: string; status?: string; year?: string; date_order?: 'asc' | 'desc' };
+    filters: {
+        source?: string;
+        q?: string;
+        unit?: string;
+        status?: string;
+        year?: string;
+        date_order?: 'asc' | 'desc';
+    };
     years: number[];
     units: Unit[];
     summary: {
@@ -90,18 +105,20 @@ async function pollExport(id: string, signal: AbortSignal) {
             signal,
         });
         if (redirectedToLogin(response)) {
-            exportError.value = 'Sesi Anda berakhir. Masuk kembali, lalu periksa status ekspor.';
+            exportError.value =
+                'Sesi Anda berakhir. Masuk kembali, lalu periksa status ekspor.';
             stopExport();
             return;
         }
         if (!response.ok) {
-            const fallback = response.status === 401 || response.status === 419
-                ? 'Sesi Anda berakhir. Masuk kembali, lalu periksa status ekspor.'
-                : response.status === 403
-                  ? 'Anda tidak dapat memeriksa ekspor ini. Periksa akses dan daftar ekspor.'
-                  : response.status === 429
-                    ? 'Terlalu banyak pemeriksaan. Tunggu sebentar sebelum mencoba lagi.'
-                    : 'Status ekspor belum dapat diperiksa. Coba periksa ekspor ini kembali.';
+            const fallback =
+                response.status === 401 || response.status === 419
+                    ? 'Sesi Anda berakhir. Masuk kembali, lalu periksa status ekspor.'
+                    : response.status === 403
+                      ? 'Anda tidak dapat memeriksa ekspor ini. Periksa akses dan daftar ekspor.'
+                      : response.status === 429
+                        ? 'Terlalu banyak pemeriksaan. Tunggu sebentar sebelum mencoba lagi.'
+                        : 'Status ekspor belum dapat diperiksa. Coba periksa ekspor ini kembali.';
             exportError.value = await apiErrorMessage(response, fallback);
             stopExport();
             return;
@@ -115,14 +132,16 @@ async function pollExport(id: string, signal: AbortSignal) {
         } else if (job.status === 'failed') {
             activeExportId.value = undefined;
             stopExport();
-            exportError.value = 'Ekspor gagal diproses. Ajukan ekspor baru untuk mencoba kembali.';
+            exportError.value =
+                'Ekspor gagal diproses. Ajukan ekspor baru untuk mencoba kembali.';
         } else {
             exportTimer = setTimeout(() => void pollExport(id, signal), 1500);
         }
     } catch {
         if (signal.aborted) return;
         stopExport();
-        exportError.value = 'Status ekspor belum dapat diperiksa. Coba periksa ekspor ini kembali.';
+        exportError.value =
+            'Status ekspor belum dapat diperiksa. Coba periksa ekspor ini kembali.';
     }
 }
 async function queueExport() {
@@ -149,19 +168,24 @@ async function queueExport() {
             signal,
         });
         if (redirectedToLogin(response)) {
-            exportError.value = 'Sesi Anda berakhir. Masuk kembali, lalu periksa daftar ekspor sebelum mencoba lagi.';
+            exportError.value =
+                'Sesi Anda berakhir. Masuk kembali, lalu periksa daftar ekspor sebelum mencoba lagi.';
             stopExport();
             return;
         }
         if (!response.ok) {
-            const fallback = response.status === 401 || response.status === 419
-                ? 'Sesi Anda berakhir. Masuk kembali, lalu periksa daftar ekspor sebelum mencoba lagi.'
-                : response.status === 403
-                  ? 'Anda tidak memiliki akses untuk mengantrekan ekspor.'
-                  : response.status === 429
-                    ? 'Terlalu banyak permintaan ekspor. Tunggu sebentar sebelum mencoba lagi.'
-                    : 'Ekspor belum dapat diantrekan. Periksa filter dan coba lagi.';
-            exportError.value = await apiErrorMessage(response, fallback, ['source', 'q']);
+            const fallback =
+                response.status === 401 || response.status === 419
+                    ? 'Sesi Anda berakhir. Masuk kembali, lalu periksa daftar ekspor sebelum mencoba lagi.'
+                    : response.status === 403
+                      ? 'Anda tidak memiliki akses untuk mengantrekan ekspor.'
+                      : response.status === 429
+                        ? 'Terlalu banyak permintaan ekspor. Tunggu sebentar sebelum mencoba lagi.'
+                        : 'Ekspor belum dapat diantrekan. Periksa filter dan coba lagi.';
+            exportError.value = await apiErrorMessage(response, fallback, [
+                'source',
+                'q',
+            ]);
             stopExport();
             return;
         }
@@ -172,7 +196,8 @@ async function queueExport() {
     } catch {
         if (signal.aborted) return;
         stopExport();
-        exportError.value = 'Status permintaan belum dapat dipastikan. Periksa daftar ekspor sebelum mengajukan ulang.';
+        exportError.value =
+            'Status permintaan belum dapat dipastikan. Periksa daftar ekspor sebelum mengajukan ulang.';
     }
 }
 async function checkExistingExport() {
@@ -189,21 +214,25 @@ let filterTimer: ReturnType<typeof setTimeout> | undefined;
 let filterRequest = 0;
 function applyFilters() {
     const request = ++filterRequest;
-    router.get('/laporan', {
-        q: q.value.trim(),
-        source: source.value,
-        unit: unit.value,
-        status: status.value,
-        year: year.value,
-        date_order: dateOrder.value,
-    }, {
-        preserveState: true,
-        preserveScroll: true,
-        replace: true,
-        onFinish: () => {
-            if (request === filterRequest) filterTimer = undefined;
+    router.get(
+        '/laporan',
+        {
+            q: q.value.trim(),
+            source: source.value,
+            unit: unit.value,
+            status: status.value,
+            year: year.value,
+            date_order: dateOrder.value,
         },
-    });
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            onFinish: () => {
+                if (request === filterRequest) filterTimer = undefined;
+            },
+        },
+    );
 }
 function scheduleFilters() {
     if (filterTimer) clearTimeout(filterTimer);
@@ -220,13 +249,17 @@ function resetFilters() {
 }
 watch([q, unit, status, year, dateOrder], scheduleFilters);
 const historicalImport = ref<InstanceType<typeof HistoricalFindingImport>>();
-watch(() => props.filters, (filters) => {
-    q.value = filters.q ?? '';
-    unit.value = filters.unit ?? '';
-    status.value = filters.status ?? '';
-    year.value = filters.year ?? '';
-    dateOrder.value = filters.date_order ?? 'desc';
-}, { deep: true });
+watch(
+    () => props.filters,
+    (filters) => {
+        q.value = filters.q ?? '';
+        unit.value = filters.unit ?? '';
+        status.value = filters.status ?? '';
+        year.value = filters.year ?? '';
+        dateOrder.value = filters.date_order ?? 'desc';
+    },
+    { deep: true },
+);
 </script>
 <template>
     <ReportPage
@@ -258,9 +291,20 @@ watch(() => props.filters, (filters) => {
         </dl>
         <p v-if="exportError" class="sip-tuntas-notice danger" role="alert">
             {{ exportError }}
-            <button v-if="activeExportId" type="button" class="ml-2 underline" :disabled="exporting" @click="checkExistingExport">Periksa ekspor yang sama</button>
+            <button
+                v-if="activeExportId"
+                type="button"
+                class="ml-2 underline"
+                :disabled="exporting"
+                @click="checkExistingExport"
+            >
+                Periksa ekspor yang sama
+            </button>
         </p>
-        <HistoricalFindingImport v-if="can('reports.historical_import')" ref="historicalImport" />
+        <HistoricalFindingImport
+            v-if="can('reports.historical_import')"
+            ref="historicalImport"
+        />
         <p v-if="exporting" class="sip-tuntas-muted mb-4" role="status">
             Ekspor diproses di latar belakang dan akan terunduh otomatis. Tetap
             buka halaman ini.
@@ -273,36 +317,58 @@ watch(() => props.filters, (filters) => {
                     <h2>Daftar Laporan</h2>
                 </div>
                 <div class="sip-tuntas-actions report-register-actions">
-                    <ActionTooltip label="Catat laporan" v-if="can('reports.create') && can('findings.create')"><button
-                        type="button"
-                        class="sip-tuntas-button report-action-icon"
-                        aria-label="Tambah laporan"
-                        @click="router.get('/laporan/tambah')"
-                    >
-                        <ClipboardPlus :size="18" aria-hidden="true" />
-                    </button></ActionTooltip>
-                    <ActionTooltip label="Ekspor CSV" v-if="can('reports.export')"><button
-                        type="button"
-                        class="sip-tuntas-button secondary report-action-icon"
-                        aria-label="Ekspor CSV"
-
-                        :disabled="exporting"
-                        :aria-busy="exporting"
-                        @click="queueExport"
-                    >
-                        <LoaderCircle v-if="exporting" :size="18" class="motion-safe:animate-spin" aria-hidden="true" />
-                        <CloudDownload v-else :size="18" aria-hidden="true" />
-                    </button></ActionTooltip>
-                    <ActionTooltip label="Impor data temuan" v-if="can('reports.historical_import')"><button
-                        type="button"
-                        class="sip-tuntas-button secondary report-action-icon report-import-trigger"
-                        aria-haspopup="dialog"
-                        aria-label="Impor data temuan"
-
-                        @click="historicalImport?.showModal()"
-                    >
-                        <CloudUpload :size="18" aria-hidden="true" />
-                    </button></ActionTooltip>
+                    <ActionTooltip
+                        label="Catat laporan"
+                        v-if="can('reports.create') && can('findings.create')"
+                        ><button
+                            type="button"
+                            class="sip-tuntas-button report-action-icon"
+                            aria-label="Tambah laporan"
+                            @click="router.get('/laporan/tambah')"
+                        >
+                            <ClipboardPlus
+                                :size="18"
+                                aria-hidden="true"
+                            /></button
+                    ></ActionTooltip>
+                    <ActionTooltip
+                        label="Ekspor CSV"
+                        v-if="can('reports.export')"
+                        ><button
+                            type="button"
+                            class="sip-tuntas-button secondary report-action-icon"
+                            aria-label="Ekspor CSV"
+                            :disabled="exporting"
+                            :aria-busy="exporting"
+                            @click="queueExport"
+                        >
+                            <LoaderCircle
+                                v-if="exporting"
+                                :size="18"
+                                class="motion-safe:animate-spin"
+                                aria-hidden="true"
+                            />
+                            <CloudDownload
+                                v-else
+                                :size="18"
+                                aria-hidden="true"
+                            /></button
+                    ></ActionTooltip>
+                    <ActionTooltip
+                        label="Impor data temuan"
+                        v-if="can('reports.historical_import')"
+                        ><button
+                            type="button"
+                            class="sip-tuntas-button secondary report-action-icon report-import-trigger"
+                            aria-haspopup="dialog"
+                            aria-label="Impor data temuan"
+                            @click="historicalImport?.showModal()"
+                        >
+                            <CloudUpload
+                                :size="18"
+                                aria-hidden="true"
+                            /></button
+                    ></ActionTooltip>
                 </div>
             </div>
             <form class="report-filter report-filter-toolbar" @submit.prevent>
@@ -319,7 +385,13 @@ watch(() => props.filters, (filters) => {
                     <label for="filter-year">Tahun Audit</label>
                     <FormSelect id="filter-year" v-model="year">
                         <option value="">Semua tahun</option>
-                        <option v-for="item in years" :key="item" :value="String(item)">{{ item }}</option>
+                        <option
+                            v-for="item in years"
+                            :key="item"
+                            :value="String(item)"
+                        >
+                            {{ item }}
+                        </option>
                     </FormSelect>
                 </div>
                 <div class="sip-tuntas-field report-filter-unit">
@@ -355,9 +427,18 @@ watch(() => props.filters, (filters) => {
                     </button>
                 </div>
             </form>
-            <button class="report-date-sort report-mobile-sort" type="button" @click="dateOrder = dateOrder === 'asc' ? 'desc' : 'asc'">
-                Tahun Audit: {{ dateOrder === 'desc' ? 'terbaru dahulu' : 'terlama dahulu' }}
-                <ArrowDown v-if="dateOrder === 'desc'" :size="14" aria-hidden="true" /><ArrowUp v-else :size="14" aria-hidden="true" />
+            <button
+                class="report-date-sort report-mobile-sort"
+                type="button"
+                @click="dateOrder = dateOrder === 'asc' ? 'desc' : 'asc'"
+            >
+                Tahun Audit:
+                {{ dateOrder === 'desc' ? 'terbaru dahulu' : 'terlama dahulu' }}
+                <ArrowDown
+                    v-if="dateOrder === 'desc'"
+                    :size="14"
+                    aria-hidden="true"
+                /><ArrowUp v-else :size="14" aria-hidden="true" />
             </button>
             <div class="report-register-results">
                 <span
@@ -378,16 +459,38 @@ watch(() => props.filters, (filters) => {
                         <tr>
                             <th scope="col">Laporan</th>
                             <th scope="col">Sumber</th>
-                            <th scope="col" :aria-sort="dateOrder === 'asc' ? 'ascending' : 'descending'">
+                            <th
+                                scope="col"
+                                :aria-sort="
+                                    dateOrder === 'asc'
+                                        ? 'ascending'
+                                        : 'descending'
+                                "
+                            >
                                 <button
                                     type="button"
                                     class="report-date-sort"
-                                    :title="dateOrder === 'asc' ? 'Urutkan tahun audit terbaru dahulu' : 'Urutkan tahun audit terlama dahulu'"
-                                    @click="dateOrder = dateOrder === 'asc' ? 'desc' : 'asc'"
+                                    :title="
+                                        dateOrder === 'asc'
+                                            ? 'Urutkan tahun audit terbaru dahulu'
+                                            : 'Urutkan tahun audit terlama dahulu'
+                                    "
+                                    @click="
+                                        dateOrder =
+                                            dateOrder === 'asc' ? 'desc' : 'asc'
+                                    "
                                 >
                                     Tahun Audit
-                                    <ArrowUp v-if="dateOrder === 'asc'" :size="14" aria-hidden="true" />
-                                    <ArrowDown v-else :size="14" aria-hidden="true" />
+                                    <ArrowUp
+                                        v-if="dateOrder === 'asc'"
+                                        :size="14"
+                                        aria-hidden="true"
+                                    />
+                                    <ArrowDown
+                                        v-else
+                                        :size="14"
+                                        aria-hidden="true"
+                                    />
                                 </button>
                             </th>
                             <th scope="col">Status</th>
@@ -420,7 +523,9 @@ watch(() => props.filters, (filters) => {
                                     report.source
                                 }}</span>
                             </td>
-                            <td data-label="Tahun Audit">{{ report.audit_year ?? 'Belum diisi' }}</td>
+                            <td data-label="Tahun Audit">
+                                {{ report.audit_year ?? 'Belum diisi' }}
+                            </td>
                             <td data-label="Status">
                                 <StatusBadge
                                     :status="report.lifecycle_status"
@@ -431,10 +536,16 @@ watch(() => props.filters, (filters) => {
                                     "
                                 />
                             </td>
-                            <td data-label="Total Temuan" class="report-register-finding-count">
+                            <td
+                                data-label="Total Temuan"
+                                class="report-register-finding-count"
+                            >
                                 {{ report.findings_count ?? 0 }}
                             </td>
-                            <td data-label="Total Saran" class="report-register-finding-count">
+                            <td
+                                data-label="Total Saran"
+                                class="report-register-finding-count"
+                            >
                                 {{ report.recommendations_count ?? 0 }}
                             </td>
                         </tr>
@@ -457,7 +568,9 @@ watch(() => props.filters, (filters) => {
     inline-size: var(--layout-control-height);
     padding-inline: 0;
 }
-.report-workspace .report-register-actions .report-import-trigger:not(:disabled):hover {
+.report-workspace
+    .report-register-actions
+    .report-import-trigger:not(:disabled):hover {
     background: var(--card);
     border-color: var(--input);
 }
@@ -536,7 +649,9 @@ watch(() => props.filters, (filters) => {
     margin: 0;
 }
 .report-register-list .report-filter {
-    grid-template-columns: minmax(0, 1.35fr) minmax(7rem, 0.6fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
+    grid-template-columns:
+        minmax(0, 1.35fr) minmax(7rem, 0.6fr) minmax(0, 1fr)
+        minmax(0, 0.8fr) auto;
     align-items: end;
     gap: 1rem;
     padding: 0.9rem 1rem;
@@ -597,8 +712,12 @@ watch(() => props.filters, (filters) => {
     border: 1px solid var(--border-subtle);
     border-radius: 0.625rem;
 }
-.report-register-list { container-type: inline-size; }
-.report-mobile-sort { display: none; }
+.report-register-list {
+    container-type: inline-size;
+}
+.report-mobile-sort {
+    display: none;
+}
 .report-register-list .sip-tuntas-table {
     width: 100%;
     min-width: 0;
@@ -619,9 +738,18 @@ watch(() => props.filters, (filters) => {
 .report-register-list .sip-tuntas-table :is(th, td):nth-child(5) {
     width: 10%;
 }
-.report-register-list .sip-tuntas-table :is(th, td):nth-child(6) { width: 10%; }
-.report-register-list .sip-tuntas-table :is(th, td) { min-width: 0; white-space: normal; overflow-wrap: anywhere; padding-inline: .625rem; }
-.report-register-list .sip-tuntas-table td:first-child { min-width: 0; }
+.report-register-list .sip-tuntas-table :is(th, td):nth-child(6) {
+    width: 10%;
+}
+.report-register-list .sip-tuntas-table :is(th, td) {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-inline: 0.625rem;
+}
+.report-register-list .sip-tuntas-table td:first-child {
+    min-width: 0;
+}
 .report-register-list .sip-tuntas-table th {
     padding-block: 0.55rem;
     font-weight: 550;
@@ -720,16 +848,48 @@ watch(() => props.filters, (filters) => {
 }
 
 @container (max-width: 42rem) {
-    .report-mobile-sort { display: inline-flex; margin-bottom: .75rem; }
-    .report-register-list .sip-tuntas-table thead { display: none; }
+    .report-mobile-sort {
+        display: inline-flex;
+        margin-bottom: 0.75rem;
+    }
+    .report-register-list .sip-tuntas-table thead {
+        display: none;
+    }
     .report-register-list .sip-tuntas-table,
-    .report-register-list .sip-tuntas-table tbody { display: block; }
-    .report-register-list .sip-tuntas-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .875rem; gap: .75rem 1rem; border-bottom: 1px solid var(--border-subtle); }
-    .report-register-list .sip-tuntas-table tbody tr:last-child { border-bottom: 0; }
-    .report-register-list .sip-tuntas-table :is(th, td):nth-child(n) { width: auto; min-width: 0; padding: 0; border: 0; text-align: left; }
+    .report-register-list .sip-tuntas-table tbody {
+        display: block;
+    }
+    .report-register-list .sip-tuntas-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 0.875rem;
+        gap: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border-subtle);
+    }
+    .report-register-list .sip-tuntas-table tbody tr:last-child {
+        border-bottom: 0;
+    }
+    .report-register-list .sip-tuntas-table :is(th, td):nth-child(n) {
+        width: auto;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        text-align: left;
+    }
     .report-register-list .sip-tuntas-table td:first-child,
-    .report-register-list .sip-tuntas-table .sip-tuntas-empty { grid-column: 1 / -1; }
-    .report-register-list .sip-tuntas-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .25rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 500; }
-    .report-register-list .report-record-title { min-width: 0; }
+    .report-register-list .sip-tuntas-table .sip-tuntas-empty {
+        grid-column: 1 / -1;
+    }
+    .report-register-list .sip-tuntas-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 0.25rem;
+        color: var(--muted-foreground);
+        font-size: 0.75rem;
+        font-weight: 500;
+    }
+    .report-register-list .report-record-title {
+        min-width: 0;
+    }
 }
 </style>

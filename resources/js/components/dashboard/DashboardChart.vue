@@ -67,7 +67,9 @@ function render() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            animation: motion?.matches ? false : { duration: 420, easing: 'easeOutQuart' },
+            animation: motion?.matches
+                ? false
+                : { duration: 420, easing: 'easeOutQuart' },
             transitions: {
                 active: { animation: { duration: motion?.matches ? 0 : 160 } },
             },
@@ -128,7 +130,9 @@ function render() {
     });
     probe.remove();
     if (props.activeIndex != null) {
-        chart.setActiveElements([{ datasetIndex: 0, index: props.activeIndex }]);
+        chart.setActiveElements([
+            { datasetIndex: 0, index: props.activeIndex },
+        ]);
     }
 }
 onMounted(() => {

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Finding;
 use App\Models\AuditReport;
+use App\Models\Finding;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -39,6 +39,7 @@ class AccessService
         $assignment = $rows->first();
         if ($assignment->scope_type === 'verifier_team') {
             $this->lockVerifierTeamScope($user->id);
+
             return $this->validScope($assignment, null, $assignment->role_code) ? $assignment : null;
         }
         $unit = $assignment->scope_type === 'global' ? null
@@ -55,8 +56,8 @@ class AccessService
         }
         if ($assignment->scope_type === 'verifier_team') {
             return $assignment->scope_unit_id === null && ($hasActiveTeamCoverage ?? DB::table('verifier_team_members as m')->join('verifier_teams as t', 't.id', '=', 'm.verifier_team_id')
-                    ->join('verifier_team_units as tu', 'tu.verifier_team_id', '=', 't.id')->join('organizational_units as ou', 'ou.id', '=', 'tu.organizational_unit_id')
-                    ->where('m.user_id', $assignment->user_id)->where('t.is_active', true)->where('ou.is_active', true)->exists());
+                ->join('verifier_team_units as tu', 'tu.verifier_team_id', '=', 't.id')->join('organizational_units as ou', 'ou.id', '=', 'tu.organizational_unit_id')
+                ->where('m.user_id', $assignment->user_id)->where('t.is_active', true)->where('ou.is_active', true)->exists());
         }
         if ($assignment->scope_type === 'global') {
             return $assignment->scope_unit_id === null;
@@ -96,7 +97,7 @@ class AccessService
             ->whereIn('f.id', $findingIds)->get(['f.id', 'f.audited_unit_id', 'f.handling_unit_id', 'ar.audited_unit_id as report_unit_id', 'ou.parent_id', 'ou.organization_level']);
         $teamUserIds = $assignments->filter(fn ($assignment) => $assignment->scope_type === 'verifier_team' && $assignment->role_code === 'auditor')
             ->pluck('user_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
-        $teamCoverage = $teamUserIds === [] ? [] : $this->teamCoverageByUsers($teamUserIds);
+        $teamCoverage = $teamUserIds === [] ? [] : $this->teamCoverageByUsers(array_values($teamUserIds));
         $visible = [];
         foreach ($assignments->groupBy('user_id') as $userId => $rows) {
             if ($rows->count() !== 1) {
@@ -208,6 +209,7 @@ class AccessService
         if (! $assignment) {
             return false;
         }
+
         return $this->reports($user)->whereKey($reportId)->exists();
     }
 
@@ -217,7 +219,10 @@ class AccessService
         return $this->teamCoverageByUsers([$userId])[$userId] ?? [];
     }
 
-    /** @param list<int> $userIds @return array<int, list<int>> */
+    /**
+     * @param  list<int>  $userIds
+     * @return array<int, list<int>>
+     */
     private function teamCoverageByUsers(array $userIds): array
     {
         $assigned = DB::table('verifier_team_members as m')->join('verifier_teams as t', 't.id', '=', 'm.verifier_team_id')
@@ -243,9 +248,13 @@ class AccessService
 
     private function lockVerifierTeamScope(int $userId): void
     {
-        if (DB::transactionLevel() === 0) return;
+        if (DB::transactionLevel() === 0) {
+            return;
+        }
         $teamIds = DB::table('verifier_team_members')->where('user_id', $userId)->orderBy('verifier_team_id')->pluck('verifier_team_id');
-        if ($teamIds->isEmpty()) return;
+        if ($teamIds->isEmpty()) {
+            return;
+        }
         $unitIds = DB::table('verifier_team_units')->whereIn('verifier_team_id', $teamIds)->pluck('organizational_unit_id');
         $parentIds = DB::table('organizational_units')->whereIn('id', $unitIds)->where('organization_level', 'eselon2')->pluck('parent_id');
         DB::table('organizational_units')->whereIn('id', $unitIds->merge($parentIds)->filter()->unique())->orderBy('id')->lockForUpdate()->get(['id']);

@@ -43,9 +43,18 @@ const distribution = computed(() =>
         <div class="queue-summary">
             <div class="queue-total">
                 <span>Total Saran Dalam Antrean</span>
-                <strong v-dashboard-motion="total">{{ number.format(total) }}</strong>
+                <strong v-dashboard-motion="total">{{
+                    number.format(total)
+                }}</strong>
             </div>
-            <div v-if="total" v-dashboard-motion:horizontal="distribution.map((row) => row.share).join(',')" class="queue-distribution" aria-hidden="true">
+            <div
+                v-if="total"
+                v-dashboard-motion:horizontal="
+                    distribution.map((row) => row.share).join(',')
+                "
+                class="queue-distribution"
+                aria-hidden="true"
+            >
                 <span
                     v-for="row in distribution"
                     :key="row.stage"
@@ -65,7 +74,11 @@ const distribution = computed(() =>
                     <th v-if="total" scope="col" class="queue-number">Porsi</th>
                 </tr>
             </thead>
-            <tbody v-dashboard-motion="distribution.map((row) => row.value).join(',')">
+            <tbody
+                v-dashboard-motion="
+                    distribution.map((row) => row.value).join(',')
+                "
+            >
                 <tr v-for="row in distribution" :key="row.stage">
                     <th scope="row">
                         <span class="queue-stage">
@@ -77,7 +90,9 @@ const distribution = computed(() =>
                             {{ row.label }}
                         </span>
                     </th>
-                    <td class="queue-number queue-count">{{ number.format(row.value) }}</td>
+                    <td class="queue-number queue-count">
+                        {{ number.format(row.value) }}
+                    </td>
                     <td v-if="total" class="queue-number queue-share">
                         {{ percent.format(row.share) }}
                     </td>

@@ -225,7 +225,9 @@ function remove(index: number) {
                 <p class="text-xs text-muted-foreground">
                     {{ processing ? 'Unggahan selesai' : 'Mengunggah' }}
                 </p>
-                <p class="text-sm font-semibold tabular-nums">{{ progress }}%</p>
+                <p class="text-sm font-semibold tabular-nums">
+                    {{ progress }}%
+                </p>
             </div>
             <div
                 class="h-1.5 overflow-hidden rounded-full bg-muted"

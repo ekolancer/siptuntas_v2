@@ -99,8 +99,16 @@ const { can } = useAccess();
 </template>
 
 <style scoped>
-.operations-compact :deep(.workspace-section-heading) { margin-bottom: 0.75rem; }
-.operations-compact :deep(.sip-tuntas-table th) { padding-block: 0.55rem; }
-.operations-compact :deep(.sip-tuntas-table td) { padding-block: 0.6rem; }
-.operations-compact :deep(.sip-tuntas-empty) { padding-block: 1.25rem; }
+.operations-compact :deep(.workspace-section-heading) {
+    margin-bottom: 0.75rem;
+}
+.operations-compact :deep(.sip-tuntas-table th) {
+    padding-block: 0.55rem;
+}
+.operations-compact :deep(.sip-tuntas-table td) {
+    padding-block: 0.6rem;
+}
+.operations-compact :deep(.sip-tuntas-empty) {
+    padding-block: 1.25rem;
+}
 </style>

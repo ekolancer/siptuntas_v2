@@ -2,7 +2,12 @@
 import { computed, ref, type Component } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { ArrowUpRight, Search, Compass } from '@lucide/vue';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 type Destination = {
     title: string;
     href: string;
@@ -22,9 +27,10 @@ const groups = computed(() => {
     return [...grouped].map(([name, items]) => ({ name, items }));
 });
 function focusSearch(event: Event) {
-    previousFocus = document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    previousFocus =
+        document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
     if (!search.value) return;
 
     event.preventDefault();
@@ -64,16 +70,23 @@ function openFirst() {
             @close-auto-focus="restoreFocus"
         >
             <header class="mb-5 flex items-start gap-3 pr-8">
-                <Compass :size="22" class="mt-0.5 shrink-0 text-link" aria-hidden="true" />
+                <Compass
+                    :size="22"
+                    class="mt-0.5 shrink-0 text-link"
+                    aria-hidden="true"
+                />
                 <div>
                     <DialogTitle>Buka halaman</DialogTitle>
                     <DialogDescription class="sr-only">
-                        Temukan fitur yang tersedia untuk akun dan cakupan akses Anda.
+                        Temukan fitur yang tersedia untuk akun dan cakupan akses
+                        Anda.
                     </DialogDescription>
                 </div>
             </header>
             <div class="workspace-page-search">
-                <label for="workspace-page-query">Cari halaman atau fitur</label>
+                <label for="workspace-page-query"
+                    >Cari halaman atau fitur</label
+                >
                 <div class="workspace-page-search-input">
                     <Search :size="20" aria-hidden="true" /><input
                         id="workspace-page-query"
@@ -136,7 +149,9 @@ function openFirst() {
             </div>
             <footer class="workspace-page-search-footer">
                 <span>Hanya halaman sesuai izin Anda yang ditampilkan.</span
-                ><span><kbd>↑</kbd><kbd>↓</kbd> pilih <kbd>Enter</kbd> buka</span>
+                ><span
+                    ><kbd>↑</kbd><kbd>↓</kbd> pilih <kbd>Enter</kbd> buka</span
+                >
             </footer>
         </DialogContent>
     </Dialog>

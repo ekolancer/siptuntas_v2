@@ -22,7 +22,14 @@ type Recap = {
 };
 const props = withDefaults(
     defineProps<{
-        recap?: { asOf: string | null; available: boolean; sourceNote?: string | null; sources?: { global: string; units: string } | null; queuesAvailable?: boolean; agesAvailable?: boolean };
+        recap?: {
+            asOf: string | null;
+            available: boolean;
+            sourceNote?: string | null;
+            sources?: { global: string; units: string } | null;
+            queuesAvailable?: boolean;
+            agesAvailable?: boolean;
+        };
         accessPending?: boolean;
         scope?: string;
         eselon1Unit?: { id: number; name: string | null } | null;
@@ -36,20 +43,60 @@ const props = withDefaults(
             sources: string[];
             units: { id: number; name: string }[];
         };
-        globalAnalytics?: { units: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[]; queues: Record<string, number>; ageBuckets: { name: string; range: string; value: number }[]; sla?: Record<string, number> } | null;
-        unitAnalytics?: (Recap & { unit_id: number; unit: string; findings: number; completed_percent: number; unfinished: number })[] | null;
-        unitAgeBuckets?: { name: string; range: string; value: number }[] | null;
+        globalAnalytics?: {
+            units: (Recap & {
+                unit_id: number;
+                unit: string;
+                findings: number;
+                completed_percent: number;
+                unfinished: number;
+            })[];
+            queues: Record<string, number>;
+            ageBuckets: { name: string; range: string; value: number }[];
+            sla?: Record<string, number>;
+        } | null;
+        unitAnalytics?:
+            | (Recap & {
+                  unit_id: number;
+                  unit: string;
+                  findings: number;
+                  completed_percent: number;
+                  unfinished: number;
+              })[]
+            | null;
+        unitAgeBuckets?:
+            | { name: string; range: string; value: number }[]
+            | null;
         slaSettings?: Record<string, string | number> | null;
-        picAnalytics?: { unit: string | null; queues: Record<string, number>; sla?: Record<string, number>; items: { finding_id: number; recommendation_id: number; report_number: string | null; source: string; stage: string; group: string; sla_days?: number; days_remaining?: number; sla_status?: string }[] } | null;
+        picAnalytics?: {
+            unit: string | null;
+            queues: Record<string, number>;
+            sla?: Record<string, number>;
+            items: {
+                finding_id: number;
+                recommendation_id: number;
+                report_number: string | null;
+                source: string;
+                stage: string;
+                group: string;
+                sla_days?: number;
+                days_remaining?: number;
+                sla_status?: string;
+            }[];
+        } | null;
     }>(),
     { accessPending: false },
 );
 const recapPending = computed(() => !!props.recap && !props.recap.available);
 const recapPeriod = computed(() => {
-    const years = (props.analytics?.rows ?? []).map((row) => row.year)
-        .filter((year): year is number => year !== null).sort((a, b) => a - b);
+    const years = (props.analytics?.rows ?? [])
+        .map((row) => row.year)
+        .filter((year): year is number => year !== null)
+        .sort((a, b) => a - b);
     if (!years.length || recapPending.value) return 'Belum tersedia';
-    return years[0] === years[years.length - 1] ? String(years[0]) : `${years[0]}–${years[years.length - 1]}`;
+    return years[0] === years[years.length - 1]
+        ? String(years[0])
+        : `${years[0]}–${years[years.length - 1]}`;
 });
 const emptyFilters = { year: '', source: '', unit: '' };
 const selection = ref({ ...emptyFilters, ...props.filters });
@@ -74,10 +121,18 @@ const stageLabels: Record<string, string> = {
     awaiting_validation: 'Menunggu validasi admin',
     verifier_revision: 'Antrean pemeriksaan ulang',
 };
-const queueTotal = computed(() => Object.values(props.globalAnalytics?.queues ?? {}).reduce((sum, count) => sum + count, 0));
+const queueTotal = computed(() =>
+    Object.values(props.globalAnalytics?.queues ?? {}).reduce(
+        (sum, count) => sum + count,
+        0,
+    ),
+);
 const total = computed(() => props.analytics?.totals.recommendations ?? 0);
-const sortedGlobalUnits = computed(() => [...(props.globalAnalytics?.units ?? [])]
-    .sort((a, b) => b.recommendations - a.recommendations));
+const sortedGlobalUnits = computed(() =>
+    [...(props.globalAnalytics?.units ?? [])].sort(
+        (a, b) => b.recommendations - a.recommendations,
+    ),
+);
 const chartNumber = new Intl.NumberFormat('id-ID');
 const percentage = (count: number) =>
     new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(
@@ -101,49 +156,81 @@ function resetFilters() {
 
 function apply() {
     filterError.value = '';
-    router.get('/dasbor', isEselon2.value ? { ...selection.value, unit: '' } : selection.value, {
-        preserveState: true,
-        preserveScroll: true,
-        onStart: () => {
-            busy.value = true;
+    router.get(
+        '/dasbor',
+        isEselon2.value ? { ...selection.value, unit: '' } : selection.value,
+        {
+            preserveState: true,
+            preserveScroll: true,
+            onStart: () => {
+                busy.value = true;
+            },
+            onFinish: () => {
+                busy.value = false;
+            },
+            onError: () => {
+                selection.value = { ...emptyFilters, ...props.filters };
+                filterError.value =
+                    'Filter tidak dapat diterapkan. Periksa pilihan Anda lalu coba kembali.';
+            },
         },
-        onFinish: () => {
-            busy.value = false;
-        },
-        onError: () => {
-            selection.value = { ...emptyFilters, ...props.filters };
-            filterError.value =
-                'Filter tidak dapat diterapkan. Periksa pilihan Anda lalu coba kembali.';
-        },
-    });
+    );
 }
 </script>
 
 <template>
     <ReportPage
-        :title="recap ? 'Dashboard Rekapitulasi' : scope === 'global' ? 'Dashboard Eksekutif' : 'Dashboard Ringkasan'"
-        :description="recap ? 'Rekapitulasi global hasil pemeriksaan dan tindak lanjut dari pencatatan manual.' : isEselon1 ? `Ringkasan hasil pemeriksaan dan tindak lanjut untuk ${eselon1Unit?.name ?? 'unit Anda'}.` : isEselon2 ? `Pemantauan tindak lanjut hasil pemeriksaan untuk ${picAnalytics?.unit ?? 'unit Anda'}.` : 'Ringkasan hasil pemeriksaan, rekomendasi, dan progres tindak lanjut.'"
+        :title="
+            recap
+                ? 'Dashboard Rekapitulasi'
+                : scope === 'global'
+                  ? 'Dashboard Eksekutif'
+                  : 'Dashboard Ringkasan'
+        "
+        :description="
+            recap
+                ? 'Rekapitulasi global hasil pemeriksaan dan tindak lanjut dari pencatatan manual.'
+                : isEselon1
+                  ? `Ringkasan hasil pemeriksaan dan tindak lanjut untuk ${eselon1Unit?.name ?? 'unit Anda'}.`
+                  : isEselon2
+                    ? `Pemantauan tindak lanjut hasil pemeriksaan untuk ${picAnalytics?.unit ?? 'unit Anda'}.`
+                    : 'Ringkasan hasil pemeriksaan, rekomendasi, dan progres tindak lanjut.'
+        "
         hide-context
     >
         <template v-if="recap" #actions>
             <Link href="/dasbor" class="recap-back">Kembali ke dashboard</Link>
         </template>
-        <section v-if="recap" class="recap-context" aria-labelledby="recap-context-title">
+        <section
+            v-if="recap"
+            class="recap-context"
+            aria-labelledby="recap-context-title"
+        >
             <header class="recap-context-heading">
                 <div>
                     <h2 id="recap-context-title">Data rekapitulasi manual</h2>
-                    <p>{{ recapPending ? 'Data sedang disiapkan untuk ditampilkan pada dashboard ini.' : 'Hasil pemeriksaan dan tindak lanjut yang dihimpun sebelum penggunaan aplikasi.' }}</p>
+                    <p>
+                        {{
+                            recapPending
+                                ? 'Data sedang disiapkan untuk ditampilkan pada dashboard ini.'
+                                : 'Hasil pemeriksaan dan tindak lanjut yang dihimpun sebelum penggunaan aplikasi.'
+                        }}
+                    </p>
                 </div>
                 <span class="recap-data-type">Data statis</span>
             </header>
             <dl class="recap-metadata">
                 <div>
                     <dt>Ringkasan global &amp; tahunan</dt>
-                    <dd>{{ recap.sources?.global ?? 'Sumber belum ditetapkan' }}</dd>
+                    <dd>
+                        {{ recap.sources?.global ?? 'Sumber belum ditetapkan' }}
+                    </dd>
                 </div>
                 <div>
                     <dt>Grafik per unit kerja</dt>
-                    <dd>{{ recap.sources?.units ?? 'Sumber belum ditetapkan' }}</dd>
+                    <dd>
+                        {{ recap.sources?.units ?? 'Sumber belum ditetapkan' }}
+                    </dd>
                 </div>
                 <div>
                     <dt>Tahun audit</dt>
@@ -155,8 +242,13 @@ function apply() {
                 </div>
             </dl>
             <footer class="recap-context-footer">
-                <p>Angka mengikuti dokumen rekapitulasi dan tidak diperbarui otomatis dari aktivitas aplikasi.</p>
-                <p v-if="recap.sourceNote" class="recap-source-note">{{ recap.sourceNote }}</p>
+                <p>
+                    Angka mengikuti dokumen rekapitulasi dan tidak diperbarui
+                    otomatis dari aktivitas aplikasi.
+                </p>
+                <p v-if="recap.sourceNote" class="recap-source-note">
+                    {{ recap.sourceNote }}
+                </p>
             </footer>
         </section>
         <section v-if="accessPending" class="dashboard-panel dashboard-empty">
@@ -170,7 +262,10 @@ function apply() {
             <div
                 v-if="!recap"
                 class="dashboard-filters dashboard-panel"
-                :class="{ 'dashboard-eselon-filters': isAuditedUnit, 'dashboard-pic-filters': isEselon2 }"
+                :class="{
+                    'dashboard-eselon-filters': isAuditedUnit,
+                    'dashboard-pic-filters': isEselon2,
+                }"
                 role="group"
                 aria-label="Filter dashboard"
                 :aria-busy="busy"
@@ -184,7 +279,11 @@ function apply() {
                         @update:model-value="changeFilter('year', $event)"
                     >
                         <option :value="allOption">Semua tahun</option>
-                        <option v-for="year in filterOptions.years" :key="year" :value="String(year)">
+                        <option
+                            v-for="year in filterOptions.years"
+                            :key="year"
+                            :value="String(year)"
+                        >
                             {{ year }}
                         </option>
                     </FormSelect>
@@ -198,21 +297,40 @@ function apply() {
                         @update:model-value="changeFilter('source', $event)"
                     >
                         <option :value="allOption">Semua sumber</option>
-                        <option v-for="source in filterOptions.sources" :key="source" :value="source">
+                        <option
+                            v-for="source in filterOptions.sources"
+                            :key="source"
+                            :value="source"
+                        >
                             {{ source }}
                         </option>
                     </FormSelect>
                 </div>
-                <div v-if="!isEselon2" class="dashboard-filter-field dashboard-filter-unit">
+                <div
+                    v-if="!isEselon2"
+                    class="dashboard-filter-field dashboard-filter-unit"
+                >
                     <label for="dashboard-unit">Unit Eselon 1</label>
                     <FormSelect
                         id="dashboard-unit"
-                        :model-value="filterOptions.units.some((unit) => String(unit.id) === selection.unit) ? selection.unit : allOption"
+                        :model-value="
+                            filterOptions.units.some(
+                                (unit) => String(unit.id) === selection.unit,
+                            )
+                                ? selection.unit
+                                : allOption
+                        "
                         :disabled="busy"
                         @update:model-value="changeFilter('unit', $event)"
                     >
-                        <option :value="allOption">Semua unit dalam cakupan</option>
-                        <option v-for="unit in filterOptions.units" :key="unit.id" :value="String(unit.id)">
+                        <option :value="allOption">
+                            Semua unit dalam cakupan
+                        </option>
+                        <option
+                            v-for="unit in filterOptions.units"
+                            :key="unit.id"
+                            :value="String(unit.id)"
+                        >
                             {{ unit.name }}
                         </option>
                     </FormSelect>
@@ -227,32 +345,65 @@ function apply() {
                     Reset filter
                 </ActionButton>
             </div>
-            <p class="sr-only" role="status">{{ busy ? 'Memperbarui dashboard…' : '' }}</p>
+            <p class="sr-only" role="status">
+                {{ busy ? 'Memperbarui dashboard…' : '' }}
+            </p>
             <p v-if="filterError" class="sip-tuntas-notice danger" role="alert">
                 {{ filterError }}
             </p>
-            <dl class="dashboard-summary" :class="{ 'dashboard-summary-unit': isAuditedUnit }" :aria-label="recap ? 'Ringkasan rekapitulasi manual' : 'Ringkasan sesuai filter'">
+            <dl
+                class="dashboard-summary"
+                :class="{ 'dashboard-summary-unit': isAuditedUnit }"
+                :aria-label="
+                    recap
+                        ? 'Ringkasan rekapitulasi manual'
+                        : 'Ringkasan sesuai filter'
+                "
+            >
                 <div>
                     <dt>Total Temuan</dt>
-                    <dd v-dashboard-motion="analytics.totals.findings">{{ recapPending ? '—' : analytics.totals.findings }}</dd>
-                    <small>{{ recap ? 'Rekapitulasi seluruh unit' : 'Dalam cakupan terpilih' }}</small>
+                    <dd v-dashboard-motion="analytics.totals.findings">
+                        {{ recapPending ? '—' : analytics.totals.findings }}
+                    </dd>
+                    <small>{{
+                        recap
+                            ? 'Rekapitulasi seluruh unit'
+                            : 'Dalam cakupan terpilih'
+                    }}</small>
                 </div>
                 <div>
                     <dt>Total Saran</dt>
-                    <dd v-dashboard-motion="total">{{ recapPending ? '—' : total }}</dd>
+                    <dd v-dashboard-motion="total">
+                        {{ recapPending ? '—' : total }}
+                    </dd>
                     <small>Keuangan dan nonkeuangan</small>
                 </div>
                 <div v-if="!isAuditedUnit">
                     <dt>Total Nilai Acuan Saran</dt>
-                    <dd v-dashboard-motion="analytics.totals.amount" class="dashboard-summary-money">
-                        {{ recapPending ? '—' : money(analytics.totals.amount) }}
+                    <dd
+                        v-dashboard-motion="analytics.totals.amount"
+                        class="dashboard-summary-money"
+                    >
+                        {{
+                            recapPending ? '—' : money(analytics.totals.amount)
+                        }}
                     </dd>
                     <small>Nilai acuan berlaku</small>
                 </div>
                 <div class="dashboard-summary-completed">
                     <dt>Persentase Saran Berstatus SS</dt>
-                    <dd v-dashboard-motion="percentage(analytics.totals.statuses.SS.count)">
-                        {{ recapPending ? '—' : percentage(analytics.totals.statuses.SS.count) }}<span v-if="!recapPending">%</span>
+                    <dd
+                        v-dashboard-motion="
+                            percentage(analytics.totals.statuses.SS.count)
+                        "
+                    >
+                        {{
+                            recapPending
+                                ? '—'
+                                : percentage(
+                                      analytics.totals.statuses.SS.count,
+                                  )
+                        }}<span v-if="!recapPending">%</span>
                     </dd>
                     <small v-if="recapPending">Data belum tersedia</small>
                     <small v-else
@@ -262,11 +413,22 @@ function apply() {
                 </div>
                 <div v-if="isEselon2">
                     <dt>Total Nilai Acuan Saran</dt>
-                    <dd v-dashboard-motion="analytics.totals.amount" class="dashboard-summary-money">{{ money(analytics.totals.amount) }}</dd>
+                    <dd
+                        v-dashboard-motion="analytics.totals.amount"
+                        class="dashboard-summary-money"
+                    >
+                        {{ money(analytics.totals.amount) }}
+                    </dd>
                 </div>
                 <div v-if="isEselon1">
                     <dt>Saran Belum Selesai</dt>
-                    <dd v-dashboard-motion="total - analytics.totals.statuses.SS.count">{{ total - analytics.totals.statuses.SS.count }}</dd>
+                    <dd
+                        v-dashboard-motion="
+                            total - analytics.totals.statuses.SS.count
+                        "
+                    >
+                        {{ total - analytics.totals.statuses.SS.count }}
+                    </dd>
                     <small>Jumlah saran yang belum selesai</small>
                 </div>
             </dl>
@@ -280,7 +442,11 @@ function apply() {
                 :selected-unit="filters?.unit ?? ''"
                 :parent-id="eselon1Unit?.id"
             />
-            <div v-if="scope === 'global'" class="dashboard-charts" :aria-busy="busy">
+            <div
+                v-if="scope === 'global'"
+                class="dashboard-charts"
+                :aria-busy="busy"
+            >
                 <DashboardStatusWidget
                     v-if="!recapPending"
                     title="Distribusi Saran Per Status"
@@ -307,36 +473,79 @@ function apply() {
                 :queues="picAnalytics.queues"
                 :items="picAnalytics.items"
                 :stage-labels="stageLabels"
-                :counts="statuses.map((status) => analytics!.totals.statuses[status].count)"
+                :counts="
+                    statuses.map(
+                        (status) => analytics!.totals.statuses[status].count,
+                    )
+                "
                 :aria-busy="busy"
             />
-            <section v-if="scope === 'global' && globalAnalytics" class="dashboard-global-overview">
+            <section
+                v-if="scope === 'global' && globalAnalytics"
+                class="dashboard-global-overview"
+            >
                 <div class="dashboard-global-grid">
-                    <section v-if="!recap" class="dashboard-chart-panel dashboard-queue-panel">
+                    <section
+                        v-if="!recap"
+                        class="dashboard-chart-panel dashboard-queue-panel"
+                    >
                         <header>
                             <h2>Antrean Saran Per Tahap</h2>
                         </header>
-                        <DashboardQueueChart :values="globalAnalytics.queues" :labels="stageLabels" />
+                        <DashboardQueueChart
+                            :values="globalAnalytics.queues"
+                            :labels="stageLabels"
+                        />
                     </section>
-                    <section v-if="!recap" class="dashboard-chart-panel dashboard-age-panel">
-                        <header><h2>Distribusi Saran Menurut Sisa Waktu</h2></header>
-                        <p>Penyelesaian saran dihitung berdasarkan hari kalender</p>
-                        <DashboardAgeChart :values="globalAnalytics.ageBuckets" />
+                    <section
+                        v-if="!recap"
+                        class="dashboard-chart-panel dashboard-age-panel"
+                    >
+                        <header>
+                            <h2>Distribusi Saran Menurut Sisa Waktu</h2>
+                        </header>
+                        <p>
+                            Penyelesaian saran dihitung berdasarkan hari
+                            kalender
+                        </p>
+                        <DashboardAgeChart
+                            :values="globalAnalytics.ageBuckets"
+                        />
                     </section>
                     <section class="dashboard-chart-panel dashboard-comparison">
-                        <header><h2>{{ filters?.unit ? 'Status Saran Pada Unit Terpilih' : 'Status Saran Per Unit Kerja' }}</h2></header>
-                        <p v-if="recapPending" class="recap-empty">Data belum tersedia</p>
-                        <DashboardUnitChart v-else :rows="sortedGlobalUnits" :labels="labels" :filters="filters" />
+                        <header>
+                            <h2>
+                                {{
+                                    filters?.unit
+                                        ? 'Status Saran Pada Unit Terpilih'
+                                        : 'Status Saran Per Unit Kerja'
+                                }}
+                            </h2>
+                        </header>
+                        <p v-if="recapPending" class="recap-empty">
+                            Data belum tersedia
+                        </p>
+                        <DashboardUnitChart
+                            v-else
+                            :rows="sortedGlobalUnits"
+                            :labels="labels"
+                            :filters="filters"
+                        />
                     </section>
                 </div>
             </section>
-            <section v-if="!isAuditedUnit" class="dashboard-panel dashboard-recap">
+            <section
+                v-if="!isAuditedUnit"
+                class="dashboard-panel dashboard-recap"
+            >
                 <header>
                     <div>
                         <h2>Rekap Temuan Dan Saran Per Tahun Audit</h2>
                     </div>
                 </header>
-                <p v-if="recapPending" class="recap-empty">Data belum tersedia</p>
+                <p v-if="recapPending" class="recap-empty">
+                    Data belum tersedia
+                </p>
                 <div
                     v-else
                     class="dashboard-table-scroll"
@@ -351,12 +560,32 @@ function apply() {
                         </caption>
                         <thead>
                             <tr>
-                                <th rowspan="2" scope="col" class="dashboard-table-center dashboard-col-index">No.</th>
-                                <th rowspan="2" scope="col" class="dashboard-table-center dashboard-col-year">Tahun audit</th>
-                                <th rowspan="2" scope="col" class="dashboard-table-center">
+                                <th
+                                    rowspan="2"
+                                    scope="col"
+                                    class="dashboard-table-center dashboard-col-index"
+                                >
+                                    No.
+                                </th>
+                                <th
+                                    rowspan="2"
+                                    scope="col"
+                                    class="dashboard-table-center dashboard-col-year"
+                                >
+                                    Tahun audit
+                                </th>
+                                <th
+                                    rowspan="2"
+                                    scope="col"
+                                    class="dashboard-table-center"
+                                >
                                     Jumlah<br />temuan
                                 </th>
-                                <th rowspan="2" scope="col" class="dashboard-table-center">
+                                <th
+                                    rowspan="2"
+                                    scope="col"
+                                    class="dashboard-table-center"
+                                >
                                     Jumlah<br />saran
                                 </th>
                                 <th rowspan="2" scope="col">
@@ -387,12 +616,21 @@ function apply() {
                                 v-for="(row, index) in analytics.rows"
                                 :key="row.year ?? 'unknown'"
                             >
-                                <td class="dashboard-table-center">{{ index + 1 }}</td>
-                                <th scope="row" class="dashboard-table-center dashboard-col-year">
+                                <td class="dashboard-table-center">
+                                    {{ index + 1 }}
+                                </td>
+                                <th
+                                    scope="row"
+                                    class="dashboard-table-center dashboard-col-year"
+                                >
                                     {{ row.year ?? 'Belum diisi' }}
                                 </th>
-                                <td class="dashboard-table-center">{{ row.findings }}</td>
-                                <td class="dashboard-table-center">{{ row.recommendations }}</td>
+                                <td class="dashboard-table-center">
+                                    {{ row.findings }}
+                                </td>
+                                <td class="dashboard-table-center">
+                                    {{ row.recommendations }}
+                                </td>
                                 <td>
                                     {{
                                         money(row.amount).replace(/^Rp\s*/, '')
@@ -401,7 +639,9 @@ function apply() {
                                 <template
                                     v-for="status in statuses"
                                     :key="status"
-                                    ><td class="dashboard-table-center">{{ row.statuses[status].count }}</td>
+                                    ><td class="dashboard-table-center">
+                                        {{ row.statuses[status].count }}
+                                    </td>
                                     <td>
                                         {{
                                             money(
@@ -421,8 +661,12 @@ function apply() {
                         <tfoot v-dashboard-motion="analytics.totals">
                             <tr>
                                 <th colspan="2" scope="row">Jumlah</th>
-                                <td class="dashboard-table-center">{{ analytics.totals.findings }}</td>
-                                <td class="dashboard-table-center">{{ total }}</td>
+                                <td class="dashboard-table-center">
+                                    {{ analytics.totals.findings }}
+                                </td>
+                                <td class="dashboard-table-center">
+                                    {{ total }}
+                                </td>
                                 <td>
                                     {{
                                         money(analytics.totals.amount).replace(
@@ -505,7 +749,9 @@ function apply() {
 }
 .recap-metadata {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1fr);
+    grid-template-columns:
+        minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 0.7fr)
+        minmax(0, 1fr);
     gap: 1.25rem;
     padding: 1.25rem;
 }
@@ -530,13 +776,22 @@ function apply() {
     font-size: 0.75rem;
     line-height: 1.7;
 }
-.recap-source-note { margin-top: 0.5rem; }
+.recap-source-note {
+    margin-top: 0.5rem;
+}
 @media (max-width: 64rem) {
-    .recap-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .recap-metadata {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 @media (max-width: 30rem) {
-    .recap-context-heading { flex-wrap: wrap; }
-    .recap-metadata { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .recap-context-heading {
+        flex-wrap: wrap;
+    }
+    .recap-metadata {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
 }
 .recap-back {
     padding: 0.625rem 0.875rem;
@@ -546,9 +801,15 @@ function apply() {
     font-size: 0.875rem;
     font-weight: 600;
 }
-.recap-back:hover { background: var(--muted); }
-.recap-back:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
-.dashboard-chart-panel > .recap-empty, .recap-empty {
+.recap-back:hover {
+    background: var(--muted);
+}
+.recap-back:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+}
+.dashboard-chart-panel > .recap-empty,
+.recap-empty {
     display: grid;
     place-items: center;
     min-height: 13rem;
@@ -611,7 +872,9 @@ function apply() {
     gap: 0.625rem;
     margin-bottom: 0.75rem;
 }
-.dashboard-summary-unit { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dashboard-summary-unit {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .dashboard-summary > div {
     min-width: 0;
     padding: 0.625rem 0.75rem;
@@ -712,9 +975,13 @@ function apply() {
     color: var(--foreground);
     font-size: 1rem;
 }
-.dashboard-comparison { grid-column: 1 / -1; }
+.dashboard-comparison {
+    grid-column: 1 / -1;
+}
 @container (width < 43rem) {
-    .dashboard-global-grid { grid-template-columns: minmax(0, 1fr); }
+    .dashboard-global-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 :global(.report-workspace:has(.dashboard-filters) .report-title-block h1) {
     font-size: clamp(1.65rem, 2.8vw, 2.5rem);
@@ -724,7 +991,9 @@ function apply() {
     margin-top: 0.25rem;
     font-size: 1rem;
 }
-.dashboard-pic-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+.dashboard-pic-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+}
 .dashboard-panel header {
     display: flex;
     justify-content: space-between;

@@ -33,31 +33,31 @@ Tidak termasuk: migrasi database, penggantian pustaka request, framework error b
 
 Graphify digunakan sebagai peta, lalu perilaku berikut diperiksa langsung pada source baseline:
 
-| Area | Source | Perilaku terverifikasi |
-|---|---|---|
-| Ekspor | [Reports/Index.vue](../../resources/js/pages/Reports/Index.vue) | Respons HTTP gagal pada antrean/status menjadi pesan umum. Respons sukses dengan `status: failed` juga memakai pesan tetap. ID ekspor disimpan untuk pemeriksaan lanjutan. |
-| Endpoint ekspor | [ExportController.php](../../app/Http/Controllers/ExportController.php) | Antrean JSON sukses memakai HTTP 202; status mengembalikan ID dan status. Validasi serta otorisasi dapat menolak request. |
-| Notifikasi | [NotificationBell.vue](../../resources/js/components/NotificationBell.vue) | Respons gagal menggunakan pesan lokal. Error menetap dengan `role="alert"`; tombol “Coba lagi” memuat ulang daftar, bukan mengulangi PATCH. |
-| Endpoint notifikasi | [NotificationController.php](../../app/Http/Controllers/NotificationController.php) | Penandaan dibaca dibatasi pada notifikasi pengguna; perubahan saat impersonasi ditolak. |
-| Ringkasan formulir | [WorkspaceValidation.vue](../../resources/js/components/shared/WorkspaceValidation.vue) | Sudah memiliki `role="alert"`, daftar kesalahan, serta fokus ke kolom/proxy kontrol. Tidak perlu membangun ulang fitur ini. |
-| Handler global | [flashToast.ts](../../resources/js/lib/flashToast.ts) | Menangani event Inertia, deduplikasi toast, dan hasil mutasi yang tidak pasti saat gangguan jaringan. Bukan handler otomatis untuk `fetch`. |
-| HTTP | [bootstrap/app.php](../../bootstrap/app.php) | Respons JSON tidak melewati penggantian halaman error. Halaman HTML/Inertia menggunakan teks standar; respons server error memiliki referensi. |
+| Area                | Source                                                                                  | Perilaku terverifikasi                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ekspor              | [Reports/Index.vue](../../resources/js/pages/Reports/Index.vue)                         | Respons HTTP gagal pada antrean/status menjadi pesan umum. Respons sukses dengan `status: failed` juga memakai pesan tetap. ID ekspor disimpan untuk pemeriksaan lanjutan. |
+| Endpoint ekspor     | [ExportController.php](../../app/Http/Controllers/ExportController.php)                 | Antrean JSON sukses memakai HTTP 202; status mengembalikan ID dan status. Validasi serta otorisasi dapat menolak request.                                                  |
+| Notifikasi          | [NotificationBell.vue](../../resources/js/components/NotificationBell.vue)              | Respons gagal menggunakan pesan lokal. Error menetap dengan `role="alert"`; tombol “Coba lagi” memuat ulang daftar, bukan mengulangi PATCH.                                |
+| Endpoint notifikasi | [NotificationController.php](../../app/Http/Controllers/NotificationController.php)     | Penandaan dibaca dibatasi pada notifikasi pengguna; perubahan saat impersonasi ditolak.                                                                                    |
+| Ringkasan formulir  | [WorkspaceValidation.vue](../../resources/js/components/shared/WorkspaceValidation.vue) | Sudah memiliki `role="alert"`, daftar kesalahan, serta fokus ke kolom/proxy kontrol. Tidak perlu membangun ulang fitur ini.                                                |
+| Handler global      | [flashToast.ts](../../resources/js/lib/flashToast.ts)                                   | Menangani event Inertia, deduplikasi toast, dan hasil mutasi yang tidak pasti saat gangguan jaringan. Bukan handler otomatis untuk `fetch`.                                |
+| HTTP                | [bootstrap/app.php](../../bootstrap/app.php)                                            | Respons JSON tidak melewati penggantian halaman error. Halaman HTML/Inertia menggunakan teks standar; respons server error memiliki referensi.                             |
 
 Referensi baris Graphify dapat tertinggal; source menjadi acuan implementasi. Dokumen ini tidak menyatakan seluruh alur telah diuji browser. Hasil 9 tes/86 assertions berasal dari laporan sebelumnya, bukan eksekusi ulang dalam penyusunan rencana ini.
 
 ## 3. Kebijakan pesan
 
-| Kondisi | Penyajian yang dituju | Tindakan pengguna |
-|---|---|---|
-| Validasi isian | Detail kolom yang aman, ditambah ringkasan bila relevan | Perbaiki kolom yang disebut |
-| Penolakan bisnis yang dikenal | Pesan aman sesuai kode error stabil | Ikuti instruksi spesifik |
-| 401 atau sesi berakhir/419 | Pesan sesi, tanpa menganggap aksi pasti belum terjadi | Masuk kembali; periksa hasil sebelum mengulang mutasi |
-| 403 | Pesan akses standar, atau alasan aman yang secara eksplisit disediakan | Hubungi pihak berwenang bila perlu; jangan membuka data/kepemilikan lain |
-| 404 | Pesan objek tidak tersedia; jangan mengungkap keberadaan objek milik pengguna lain | Muat ulang daftar/periksa pilihan |
-| 429 | Pesan pembatasan request; gunakan `Retry-After` bila valid | Tunggu sebelum mencoba lagi |
-| 500/503 atau kode tidak dikenal | Pesan umum per operasi; referensi gangguan bila tersedia dan aman | Coba lagi sesuai jenis operasi/hubungi dukungan |
-| Jaringan putus, timeout, HTML, atau JSON tidak valid | Fallback tetap terbaca dan sesuai operasi | GET dapat diperiksa ulang; hasil mutasi mungkin belum diketahui |
-| Komponen dilepas/request dibatalkan | Tidak menampilkan error baru dari request lama | Tidak ada |
+| Kondisi                                              | Penyajian yang dituju                                                              | Tindakan pengguna                                                        |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Validasi isian                                       | Detail kolom yang aman, ditambah ringkasan bila relevan                            | Perbaiki kolom yang disebut                                              |
+| Penolakan bisnis yang dikenal                        | Pesan aman sesuai kode error stabil                                                | Ikuti instruksi spesifik                                                 |
+| 401 atau sesi berakhir/419                           | Pesan sesi, tanpa menganggap aksi pasti belum terjadi                              | Masuk kembali; periksa hasil sebelum mengulang mutasi                    |
+| 403                                                  | Pesan akses standar, atau alasan aman yang secara eksplisit disediakan             | Hubungi pihak berwenang bila perlu; jangan membuka data/kepemilikan lain |
+| 404                                                  | Pesan objek tidak tersedia; jangan mengungkap keberadaan objek milik pengguna lain | Muat ulang daftar/periksa pilihan                                        |
+| 429                                                  | Pesan pembatasan request; gunakan `Retry-After` bila valid                         | Tunggu sebelum mencoba lagi                                              |
+| 500/503 atau kode tidak dikenal                      | Pesan umum per operasi; referensi gangguan bila tersedia dan aman                  | Coba lagi sesuai jenis operasi/hubungi dukungan                          |
+| Jaringan putus, timeout, HTML, atau JSON tidak valid | Fallback tetap terbaca dan sesuai operasi                                          | GET dapat diperiksa ulang; hasil mutasi mungkin belum diketahui          |
+| Komponen dilepas/request dibatalkan                  | Tidak menampilkan error baru dari request lama                                     | Tidak ada                                                                |
 
 Aturan kontrak yang diusulkan:
 
@@ -73,14 +73,14 @@ Aturan kontrak yang diusulkan:
 
 Prioritas P1 berarti celah inti yang dikerjakan pertama; P2 berarti penyempurnaan terarah. Tidak ada bukti dalam pemeriksaan ini yang menetapkan masalah P0.
 
-| ID | Prioritas | Pekerjaan | Ketergantungan | Kriteria penerimaan |
-|---|---|---|---|---|
-| T1 | P1 | Kunci matriks respons endpoint ekspor/notifikasi: sukses, validasi, autentikasi, akses, pembatasan, server error, serta middleware yang menghasilkan respons | Tidak ada | Setiap kasus memiliki status, sumber pesan, tingkat keamanan, dan tindakan pengguna yang jelas. Catat jalur redirect ke login bila ditemukan. |
-| T2 | P1 | Tetapkan kontrak pesan publik terbatas, lalu tambahkan pemilih/parsing pesan kecil bersama. Tambahkan respons publik hanya untuk penolakan bisnis yang membutuhkan detail | T1 | Pesan yang dikenal tampil; payload salah, HTML, JSON rusak, dan exception memakai fallback. HTTP umum tidak disamakan dengan hasil mutasi yang tidak pasti. |
-| T3 | P1 | Terapkan pada antrean dan pemeriksaan status ekspor di [Reports/Index.vue](../../resources/js/pages/Reports/Index.vue) | T2 | Penolakan pasti menjelaskan penyebab aman. Koneksi putus saat POST tetap menyatakan hasil belum diketahui. ID ekspor yang diketahui tetap dapat diperiksa. Tidak membuat ekspor baru otomatis. |
-| T4 | P1 | Terapkan pada refresh, tandai satu, dan tandai semua di [NotificationBell.vue](../../resources/js/components/NotificationBell.vue) | T2 | Pesan membedakan gagal memuat, gagal mengubah, dan status belum pasti. Daftar lama tidak dihapus saat refresh gagal. Retry tetap memuat ulang untuk rekonsiliasi, bukan mengulang mutasi diam-diam. |
-| T5 | P2 | Periksa aksesibilitas dan kepemilikan pesan pada komponen yang disentuh; perbaiki hanya celah yang terbukti | T3, T4 | Error menetap, terbaca pembaca layar, dapat dicapai keyboard, dan tidak berulang sebagai toast global. Mekanisme fokus formulir yang sudah ada tidak rusak. |
-| T6 | P1 | Jalankan tes terarah dan pemeriksaan browser, lalu lengkapi catatan hasil penerimaan | T3, T4, T5 | Seluruh kasus wajib di bagian 5 lulus; perilaku sukses, izin akses, dan mode hanya-baca tetap sama. |
+| ID  | Prioritas | Pekerjaan                                                                                                                                                                 | Ketergantungan | Kriteria penerimaan                                                                                                                                                                                 |
+| --- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | P1        | Kunci matriks respons endpoint ekspor/notifikasi: sukses, validasi, autentikasi, akses, pembatasan, server error, serta middleware yang menghasilkan respons              | Tidak ada      | Setiap kasus memiliki status, sumber pesan, tingkat keamanan, dan tindakan pengguna yang jelas. Catat jalur redirect ke login bila ditemukan.                                                       |
+| T2  | P1        | Tetapkan kontrak pesan publik terbatas, lalu tambahkan pemilih/parsing pesan kecil bersama. Tambahkan respons publik hanya untuk penolakan bisnis yang membutuhkan detail | T1             | Pesan yang dikenal tampil; payload salah, HTML, JSON rusak, dan exception memakai fallback. HTTP umum tidak disamakan dengan hasil mutasi yang tidak pasti.                                         |
+| T3  | P1        | Terapkan pada antrean dan pemeriksaan status ekspor di [Reports/Index.vue](../../resources/js/pages/Reports/Index.vue)                                                    | T2             | Penolakan pasti menjelaskan penyebab aman. Koneksi putus saat POST tetap menyatakan hasil belum diketahui. ID ekspor yang diketahui tetap dapat diperiksa. Tidak membuat ekspor baru otomatis.      |
+| T4  | P1        | Terapkan pada refresh, tandai satu, dan tandai semua di [NotificationBell.vue](../../resources/js/components/NotificationBell.vue)                                        | T2             | Pesan membedakan gagal memuat, gagal mengubah, dan status belum pasti. Daftar lama tidak dihapus saat refresh gagal. Retry tetap memuat ulang untuk rekonsiliasi, bukan mengulang mutasi diam-diam. |
+| T5  | P2        | Periksa aksesibilitas dan kepemilikan pesan pada komponen yang disentuh; perbaiki hanya celah yang terbukti                                                               | T3, T4         | Error menetap, terbaca pembaca layar, dapat dicapai keyboard, dan tidak berulang sebagai toast global. Mekanisme fokus formulir yang sudah ada tidak rusak.                                         |
+| T6  | P1        | Jalankan tes terarah dan pemeriksaan browser, lalu lengkapi catatan hasil penerimaan                                                                                      | T3, T4, T5     | Seluruh kasus wajib di bagian 5 lulus; perilaku sukses, izin akses, dan mode hanya-baca tetap sama.                                                                                                 |
 
 Tes ditulis bersama T2–T5; T6 merupakan verifikasi gabungan, bukan penundaan penulisan tes sampai akhir. T3 dan T4 dapat dikerjakan terpisah setelah T2. Handler global dan halaman HTTP hanya diubah jika T1/T5 membuktikan kebutuhan; jangan meneruskan semua exception sebagai alasan publik.
 
@@ -97,20 +97,20 @@ Gunakan tes dan runner proyek yang sudah ada. Tidak menambah framework hanya unt
 
 ### Skenario penerimaan browser
 
-| Skenario wajib | Hasil yang diharapkan |
-|---|---|
-| Ekspor sukses: antre, polling, selesai, unduh | Alur lama tetap berfungsi; tombol tidak macet |
-| Antrean ditolak dengan alasan publik dikenal | Alasan aman tampil dekat aksi ekspor |
-| POST ekspor putus setelah dikirim | Tidak mengklaim “belum dibuat”; tidak antre ulang otomatis |
-| Status ekspor gagal dimuat setelah ID diterima | ID tetap tersedia untuk pemeriksaan ulang |
-| Job ekspor berstatus `failed` | Pesan kegagalan aman; tidak membuka exception worker |
-| Notifikasi gagal dimuat lalu retry berhasil | Error pulih; daftar dan jumlah diperbarui |
-| PATCH notifikasi ditolak/putus lalu daftar dimuat ulang | Pesan sesuai kondisi; hasil akhir mengikuti server |
-| Sesi berakhir atau respons login HTML | Fallback sesi/operasi tampil, bukan error parsing mentah |
-| Respons 403, 429, 500, JSON rusak, atau kode tak dikenal | Fallback aman; tidak ada kebocoran atau error JavaScript yang tidak tertangani |
-| Navigasi keluar saat request berjalan | Tidak ada pesan usang dari operasi yang dibatalkan |
-| Keyboard, pembaca layar, layar sempit, tema yang tersedia | Error dan retry dapat diakses; pesan panjang tidak merusak layout; tidak ada toast ganda |
-| Formulir kosong dan error backend pada formulir representatif | Ringkasan, detail kolom, dan perpindahan fokus yang sudah ada tetap bekerja |
+| Skenario wajib                                                | Hasil yang diharapkan                                                                    |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Ekspor sukses: antre, polling, selesai, unduh                 | Alur lama tetap berfungsi; tombol tidak macet                                            |
+| Antrean ditolak dengan alasan publik dikenal                  | Alasan aman tampil dekat aksi ekspor                                                     |
+| POST ekspor putus setelah dikirim                             | Tidak mengklaim “belum dibuat”; tidak antre ulang otomatis                               |
+| Status ekspor gagal dimuat setelah ID diterima                | ID tetap tersedia untuk pemeriksaan ulang                                                |
+| Job ekspor berstatus `failed`                                 | Pesan kegagalan aman; tidak membuka exception worker                                     |
+| Notifikasi gagal dimuat lalu retry berhasil                   | Error pulih; daftar dan jumlah diperbarui                                                |
+| PATCH notifikasi ditolak/putus lalu daftar dimuat ulang       | Pesan sesuai kondisi; hasil akhir mengikuti server                                       |
+| Sesi berakhir atau respons login HTML                         | Fallback sesi/operasi tampil, bukan error parsing mentah                                 |
+| Respons 403, 429, 500, JSON rusak, atau kode tak dikenal      | Fallback aman; tidak ada kebocoran atau error JavaScript yang tidak tertangani           |
+| Navigasi keluar saat request berjalan                         | Tidak ada pesan usang dari operasi yang dibatalkan                                       |
+| Keyboard, pembaca layar, layar sempit, tema yang tersedia     | Error dan retry dapat diakses; pesan panjang tidak merusak layout; tidak ada toast ganda |
+| Formulir kosong dan error backend pada formulir representatif | Ringkasan, detail kolom, dan perpindahan fokus yang sudah ada tetap bekerja              |
 
 Gunakan data uji dan simulasi respons lokal, bukan mengganggu endpoint produksi. Tes otomatis dan browser dicatat terpisah; klaim lulus hanya setelah eksekusi nyata.
 

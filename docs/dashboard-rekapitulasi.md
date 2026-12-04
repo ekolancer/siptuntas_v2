@@ -1,11 +1,11 @@
 # Dashboard Rekapitulasi
 
-| Metadata | Nilai |
-|---|---|
-| Diperbarui | 2026-11-23 |
-| Status | Referensi turunan source; isi historis dataset dipertahankan dengan batas validitas |
-| Pemilik | TBD |
-| Terkait | [Dashboard](./dashboard-design.md), [UI verification historis](./dashboard-ui-verification.md), [Design system](./design-system.md) |
+| Metadata   | Nilai                                                                                                                               |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Diperbarui | 2026-11-23                                                                                                                          |
+| Status     | Referensi turunan source; isi historis dataset dipertahankan dengan batas validitas                                                 |
+| Pemilik    | TBD                                                                                                                                 |
+| Terkait    | [Dashboard](./dashboard-design.md), [UI verification historis](./dashboard-ui-verification.md), [Design system](./design-system.md) |
 
 Route `GET /dasbor/rekapitulasi` bernama `dashboard.recap`, dilayani `DashboardRecapController` dan merender komponen `Dashboard` yang sama dengan `/dasbor`. Data dipasok dari `config/dashboard_recap.php`; akses lewat middleware route terautentikasi. Halaman membedakan status data tersedia, sumber, dan tanggal posisi. Route operasional dashboard `/dasbor` memakai `DashboardController` dan bukan data rekap manual.
 

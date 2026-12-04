@@ -75,7 +75,7 @@ class SipTuntasBulkDeleteReports extends Command
         foreach ($reports as $report) {
             try {
                 $deletion->assertReportUnitConsistency($report->id);
-            } catch (\Illuminate\Validation\ValidationException $exception) {
+            } catch (ValidationException $exception) {
                 $this->error($exception->errors()['reason'][0] ?? 'Report unit assignment is inconsistent. Nothing deleted.');
 
                 return self::FAILURE;

@@ -14,8 +14,12 @@ function label(key: string) {
 </script>
 <template>
     <span v-if="value == null || value === ''">Belum tersedia</span>
-    <span v-else-if="field?.endsWith('_at') && typeof value === 'string'">{{ formatInstant(value) }}</span>
-    <span v-else-if="field?.endsWith('_date') && typeof value === 'string'">{{ formatCalendarDate(value) }}</span>
+    <span v-else-if="field?.endsWith('_at') && typeof value === 'string'">{{
+        formatInstant(value)
+    }}</span>
+    <span v-else-if="field?.endsWith('_date') && typeof value === 'string'">{{
+        formatCalendarDate(value)
+    }}</span>
     <span v-else-if="typeof value === 'boolean'">{{
         value ? 'Ya' : 'Tidak'
     }}</span>

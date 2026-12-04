@@ -29,9 +29,20 @@ function focus(control: Control) {
 function message(control: Control) {
     const state = control.validity;
     if (state.customError) return control.validationMessage;
-    if (state.valueMissing) return control.tagName === 'SELECT' ? 'Pilih salah satu pilihan.' : control.type === 'checkbox' ? 'Centang persetujuan ini untuk melanjutkan.' : control.type === 'file' ? 'Pilih berkas yang ingin diunggah.' : 'Lengkapi isian ini.';
+    if (state.valueMissing)
+        return control.tagName === 'SELECT'
+            ? 'Pilih salah satu pilihan.'
+            : control.type === 'checkbox'
+              ? 'Centang persetujuan ini untuk melanjutkan.'
+              : control.type === 'file'
+                ? 'Pilih berkas yang ingin diunggah.'
+                : 'Lengkapi isian ini.';
     if (state.typeMismatch)
-        return control.type === 'email' ? 'Masukkan alamat email yang lengkap, misalnya nama@instansi.go.id.' : control.type === 'url' ? 'Masukkan tautan lengkap yang diawali https://.' : 'Sesuaikan format isian dengan petunjuk.';
+        return control.type === 'email'
+            ? 'Masukkan alamat email yang lengkap, misalnya nama@instansi.go.id.'
+            : control.type === 'url'
+              ? 'Masukkan tautan lengkap yang diawali https://.'
+              : 'Sesuaikan format isian dengan petunjuk.';
     if (state.rangeUnderflow || state.rangeOverflow)
         return 'Nilai berada di luar rentang yang diizinkan.';
     if (state.tooShort || state.tooLong)
@@ -56,7 +67,14 @@ function invalid(event: Event) {
         'Isian formulir';
     issues.value = [
         ...issues.value.filter((issue) => issue.control !== control),
-        { control, label: label.replace(/\s*\*|\(wajib\)/gi, '').replace(/\s+/g, ' ').trim(), message: message(control) },
+        {
+            control,
+            label: label
+                .replace(/\s*\*|\(wajib\)/gi, '')
+                .replace(/\s+/g, ' ')
+                .trim(),
+            message: message(control),
+        },
     ];
     if (!focusPending) {
         focusPending = true;
@@ -83,10 +101,20 @@ function update(event: Event) {
         @change.capture="update"
         @submit.capture="issues = []"
     >
-        <ValidationSummary :issues="issues.map(issue => ({ label: issue.label, message: issue.message, activate: () => focus(issue.control) }))" />
+        <ValidationSummary
+            :issues="
+                issues.map((issue) => ({
+                    label: issue.label,
+                    message: issue.message,
+                    activate: () => focus(issue.control),
+                }))
+            "
+        />
         <slot />
     </div>
 </template>
 <style scoped>
-.workspace-validation { min-width: 0; }
+.workspace-validation {
+    min-width: 0;
+}
 </style>

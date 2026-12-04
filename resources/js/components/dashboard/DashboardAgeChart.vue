@@ -19,7 +19,9 @@ const maximum = computed(() =>
     <div class="age-chart">
         <div class="age-summary">
             <span>Total Saran Belum Selesai</span>
-            <strong v-dashboard-motion="total">{{ number.format(total) }}</strong>
+            <strong v-dashboard-motion="total">{{
+                number.format(total)
+            }}</strong>
         </div>
 
         <ul
@@ -27,24 +29,43 @@ const maximum = computed(() =>
             class="age-columns"
             role="list"
             aria-label="Rincian menurut sisa waktu"
-            :style="{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }"
+            :style="{
+                gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))`,
+            }"
         >
-            <li v-for="(bucket, index) in values" :key="index" class="age-column">
+            <li
+                v-for="(bucket, index) in values"
+                :key="index"
+                class="age-column"
+            >
                 <div class="age-plot">
                     <div class="age-scale">
                         <div
                             class="age-measure"
-                            :style="{ blockSize: `${(bucket.value / maximum) * 100}%` }"
+                            :style="{
+                                blockSize: `${(bucket.value / maximum) * 100}%`,
+                            }"
                         >
-                            <span v-if="bucket.value" v-dashboard-motion:vertical="bucket.value / maximum" class="age-bar" aria-hidden="true"></span>
-                            <strong class="age-value">{{ number.format(bucket.value) }}</strong>
+                            <span
+                                v-if="bucket.value"
+                                v-dashboard-motion:vertical="
+                                    bucket.value / maximum
+                                "
+                                class="age-bar"
+                                aria-hidden="true"
+                            ></span>
+                            <strong class="age-value">{{
+                                number.format(bucket.value)
+                            }}</strong>
                         </div>
                     </div>
                 </div>
 
                 <div class="age-category">
                     <strong>{{ bucket.name }}</strong>
-                    <span v-if="bucket.range">{{ bucket.range.replace(/\s+–\s+/g, '–') }}</span>
+                    <span v-if="bucket.range">{{
+                        bucket.range.replace(/\s+–\s+/g, '–')
+                    }}</span>
                 </div>
             </li>
         </ul>

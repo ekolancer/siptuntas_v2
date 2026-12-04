@@ -25,10 +25,16 @@ const handleLogout = () => {
 
 withDefaults(defineProps<Props>(), { readOnly: false });
 const { can } = useAccess();
-const canManageAppSettings = computed(() => [
-    'settings.site.manage', 'settings.theme.manage', 'settings.smtp.manage',
-    'security_policy.manage', 'log_retention.manage', 'monitoring.manage',
-].some((permission) => can(permission)));
+const canManageAppSettings = computed(() =>
+    [
+        'settings.site.manage',
+        'settings.theme.manage',
+        'settings.smtp.manage',
+        'security_policy.manage',
+        'log_retention.manage',
+        'monitoring.manage',
+    ].some((permission) => can(permission)),
+);
 </script>
 
 <template>
@@ -48,7 +54,11 @@ const canManageAppSettings = computed(() => [
     </DropdownMenuGroup>
     <DropdownMenuSeparator v-if="canManageAppSettings" />
     <DropdownMenuItem v-if="canManageAppSettings" :as-child="true">
-        <Link class="block w-full cursor-pointer" href="/pengaturan/aplikasi" prefetch>
+        <Link
+            class="block w-full cursor-pointer"
+            href="/pengaturan/aplikasi"
+            prefetch
+        >
             <Settings class="mr-2 h-4 w-4" />
             Pengaturan Aplikasi
         </Link>

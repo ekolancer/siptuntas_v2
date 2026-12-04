@@ -33,7 +33,15 @@ const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
                         >{{ number.format(row.completed_percent) }}% SS</strong
                     >
                 </div>
-                <div v-dashboard-motion:horizontal="statuses.map((status) => row.statuses[status].count).join(',')" class="unit-stack" aria-hidden="true">
+                <div
+                    v-dashboard-motion:horizontal="
+                        statuses
+                            .map((status) => row.statuses[status].count)
+                            .join(',')
+                    "
+                    class="unit-stack"
+                    aria-hidden="true"
+                >
                     <span
                         v-for="status in statuses"
                         :key="status"

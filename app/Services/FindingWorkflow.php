@@ -365,6 +365,7 @@ class FindingWorkflow
         });
     }
 
+    /** @param array<string, mixed> $data */
     public function reassign(User $user, Finding $finding, array $data): Finding
     {
         return $this->mutate($user, $finding, $data, 'findings.reassign', function (Finding $f) use ($user, $data) {

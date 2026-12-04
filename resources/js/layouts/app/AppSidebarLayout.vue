@@ -16,7 +16,18 @@ type Props = {
 withDefaults(defineProps<Props>(), {
     breadcrumbs: () => [],
 });
-const page = usePage<{ slaReminder?: { critical_label: string; rows: { eselon1: string; eselon2: string; critical: number; overdue: number }[]; totals: { critical: number; overdue: number } } | null }>();
+const page = usePage<{
+    slaReminder?: {
+        critical_label: string;
+        rows: {
+            eselon1: string;
+            eselon2: string;
+            critical: number;
+            overdue: number;
+        }[];
+        totals: { critical: number; overdue: number };
+    } | null;
+}>();
 </script>
 
 <template>

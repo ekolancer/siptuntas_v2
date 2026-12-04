@@ -47,19 +47,28 @@ function toggleGroup(id: string) {
 function isActive(href: NavItem['href']) {
     const path = String(href);
     if (path.startsWith('/laporan?source=')) {
-        const source = new URL(path, 'http://localhost').searchParams.get('source');
+        const source = new URL(path, 'http://localhost').searchParams.get(
+            'source',
+        );
         const current = new URL(page.url, 'http://localhost');
         const pageProps = page.props as Record<string, any>;
-        const activeSource = current.searchParams.get('source')
-            || pageProps.filters?.source
-            || pageProps.report?.source
-            || pageProps.finding?.report?.source
-            || pageProps.reports?.data?.[0]?.source;
-        return source === activeSource
-            && (current.pathname.startsWith('/laporan') || current.pathname.startsWith('/temuan/'));
+        const activeSource =
+            current.searchParams.get('source') ||
+            pageProps.filters?.source ||
+            pageProps.report?.source ||
+            pageProps.finding?.report?.source ||
+            pageProps.reports?.data?.[0]?.source;
+        return (
+            source === activeSource &&
+            (current.pathname.startsWith('/laporan') ||
+                current.pathname.startsWith('/temuan/'))
+        );
     }
     if (path === '/laporan')
-        return currentUrl.value.startsWith('/laporan') || currentUrl.value.startsWith('/temuan/');
+        return (
+            currentUrl.value.startsWith('/laporan') ||
+            currentUrl.value.startsWith('/temuan/')
+        );
     return isCurrentUrl(href);
 }
 const dashboardEntry = {
@@ -99,7 +108,12 @@ const entries = [
         icon: Users,
         permission: 'users.view',
     },
-    { title: 'Tim Verifikator', href: '/administrasi/tim-verif', icon: Users, permission: 'verifier_teams.view' },
+    {
+        title: 'Tim Verifikator',
+        href: '/administrasi/tim-verif',
+        icon: Users,
+        permission: 'verifier_teams.view',
+    },
     {
         title: 'Role dan Permission',
         href: '/administrasi/roles',
@@ -131,17 +145,18 @@ const navigationGroups = [
         label: 'Pengawasan Audit',
         description: 'Laporan dan temuan menurut sumber',
         icon: Compass,
-        paths: ['/laporan?source=APIP', '/laporan?source=BPK', '/laporan?source=BPKP'],
+        paths: [
+            '/laporan?source=APIP',
+            '/laporan?source=BPK',
+            '/laporan?source=BPKP',
+        ],
     },
     {
         id: 'organization',
         label: 'Organisasi',
         description: 'Unit kerja',
         icon: BriefcaseBusiness,
-        paths: [
-            '/administrasi/organizations',
-            '/administrasi/tim-verif',
-        ],
+        paths: ['/administrasi/organizations', '/administrasi/tim-verif'],
     },
     {
         id: 'access',
@@ -173,18 +188,40 @@ const visibleNavigationGroups = computed(() => {
 });
 </script>
 <template>
-    <Sidebar modern-mobile collapsible="icon" variant="inset" class="workspace-sidebar"
-        :class="{ 'workspace-sidebar-compact': compact }">
+    <Sidebar
+        modern-mobile
+        collapsible="icon"
+        variant="inset"
+        class="workspace-sidebar"
+        :class="{ 'workspace-sidebar-compact': compact }"
+    >
         <SidebarHeader class="workspace-sidebar-header">
             <div class="workspace-sidebar-brand-row">
-                <Link href="/dasbor" class="workspace-sidebar-brand" :aria-label="String(page.props.name ?? 'SIP-TUNTAS') + ' · Dashboard'
-                    ">
-                    <img class="workspace-sidebar-logo" src="/BNPB.png" alt="BNPB" width="42" height="42" />
-                    <span v-if="!compact" class="workspace-sidebar-brand-copy"><strong>{{ page.props.name ??
-                            'SIP-TUNTAS' }}</strong></span>
+                <Link
+                    href="/dasbor"
+                    class="workspace-sidebar-brand"
+                    :aria-label="
+                        String(page.props.name ?? 'SIP-TUNTAS') + ' · Dashboard'
+                    "
+                >
+                    <img
+                        class="workspace-sidebar-logo"
+                        src="/BNPB.png"
+                        alt="BNPB"
+                        width="42"
+                        height="42"
+                    />
+                    <span v-if="!compact" class="workspace-sidebar-brand-copy"
+                        ><strong>{{
+                            page.props.name ?? 'SIP-TUNTAS'
+                        }}</strong></span
+                    >
                 </Link>
             </div>
-            <div class="workspace-sidebar-search" :class="{ 'is-compact': compact }">
+            <div
+                class="workspace-sidebar-search"
+                :class="{ 'is-compact': compact }"
+            >
                 <CommandPalette />
             </div>
             <div v-if="!compact" class="workspace-sidebar-section-label">
@@ -192,54 +229,114 @@ const visibleNavigationGroups = computed(() => {
             </div>
         </SidebarHeader>
         <SidebarContent class="workspace-sidebar-content">
-            <nav aria-label="Navigasi utama" class="workspace-sidebar-nav" :class="{ 'is-compact': compact }">
-                <Link :href="dashboardEntry.href" :aria-current="isActive(dashboardEntry.href) ? 'page' : undefined"
+            <nav
+                aria-label="Navigasi utama"
+                class="workspace-sidebar-nav"
+                :class="{ 'is-compact': compact }"
+            >
+                <Link
+                    :href="dashboardEntry.href"
+                    :aria-current="
+                        isActive(dashboardEntry.href) ? 'page' : undefined
+                    "
                     :aria-label="compact ? dashboardEntry.title : undefined"
                     :title="compact ? dashboardEntry.title : undefined"
                     class="workspace-nav-trigger workspace-nav-direct"
-                    :class="{ 'is-active': isActive(dashboardEntry.href) }" @click="expandedGroup = null">
+                    :class="{ 'is-active': isActive(dashboardEntry.href) }"
+                    @click="expandedGroup = null"
+                >
                     <span class="workspace-nav-group-icon">
-                        <component :is="dashboardEntry.icon" :size="19" aria-hidden="true" />
+                        <component
+                            :is="dashboardEntry.icon"
+                            :size="19"
+                            aria-hidden="true"
+                        />
                     </span>
-                    <span v-if="!compact" class="workspace-nav-group-copy"><strong>{{ dashboardEntry.title
-                            }}</strong></span>
+                    <span v-if="!compact" class="workspace-nav-group-copy"
+                        ><strong>{{ dashboardEntry.title }}</strong></span
+                    >
                 </Link>
-                <section v-for="group in visibleNavigationGroups" :key="group.id" class="workspace-nav-group" :class="{
-                    'is-current': group.items.some((item) =>
-                        isActive(item.href),
-                    ),
-                    'is-expanded':
-                        expandedGroup === group.id && !compact,
-                }">
-                    <button :id="'workspace-nav-trigger-' + group.id" type="button" class="workspace-nav-trigger"
-                        :aria-expanded="expandedGroup === group.id && !compact
-                            " :aria-controls="'workspace-nav-panel-' + group.id"
-                        :aria-label="compact ? group.label : undefined" :title="compact ? group.label : undefined"
-                        @click="toggleGroup(group.id)">
+                <section
+                    v-for="group in visibleNavigationGroups"
+                    :key="group.id"
+                    class="workspace-nav-group"
+                    :class="{
+                        'is-current': group.items.some((item) =>
+                            isActive(item.href),
+                        ),
+                        'is-expanded': expandedGroup === group.id && !compact,
+                    }"
+                >
+                    <button
+                        :id="'workspace-nav-trigger-' + group.id"
+                        type="button"
+                        class="workspace-nav-trigger"
+                        :aria-expanded="expandedGroup === group.id && !compact"
+                        :aria-controls="'workspace-nav-panel-' + group.id"
+                        :aria-label="compact ? group.label : undefined"
+                        :title="compact ? group.label : undefined"
+                        @click="toggleGroup(group.id)"
+                    >
                         <span class="workspace-nav-group-icon">
-                            <component :is="group.icon" :size="19" aria-hidden="true" />
+                            <component
+                                :is="group.icon"
+                                :size="19"
+                                aria-hidden="true"
+                            />
                         </span>
-                        <span v-if="!compact" class="workspace-nav-group-copy"><strong>{{ group.label
-                                }}</strong>
-                                <!-- <small>{{ group.description }}</small> -->
-                            </span>
-                        <span v-if="
-                            group.items.some((item) => isActive(item.href))
-                        " class="sr-only">Memuat halaman aktif.</span>
-                        <ChevronDown v-if="!compact" :size="15" class="workspace-nav-chevron" aria-hidden="true" />
+                        <span v-if="!compact" class="workspace-nav-group-copy"
+                            ><strong>{{ group.label }}</strong>
+                            <!-- <small>{{ group.description }}</small> -->
+                        </span>
+                        <span
+                            v-if="
+                                group.items.some((item) => isActive(item.href))
+                            "
+                            class="sr-only"
+                            >Memuat halaman aktif.</span
+                        >
+                        <ChevronDown
+                            v-if="!compact"
+                            :size="15"
+                            class="workspace-nav-chevron"
+                            aria-hidden="true"
+                        />
                     </button>
                     <Transition name="workspace-nav-panel">
-                        <div v-if="expandedGroup === group.id && !compact" :id="'workspace-nav-panel-' + group.id"
-                            role="region" :aria-labelledby="'workspace-nav-trigger-' + group.id"
-                            class="workspace-nav-panel">
+                        <div
+                            v-if="expandedGroup === group.id && !compact"
+                            :id="'workspace-nav-panel-' + group.id"
+                            role="region"
+                            :aria-labelledby="
+                                'workspace-nav-trigger-' + group.id
+                            "
+                            class="workspace-nav-panel"
+                        >
                             <div class="workspace-nav-panel-inner">
                                 <ul>
-                                    <li v-for="item in group.items" :key="item.title">
-                                        <Link :href="item.href" :aria-current="isActive(item.href) ? 'page' : undefined
-                                            " class="workspace-nav-link" :class="{
-                                            'is-active': isActive(item.href),
-                                        }">
-                                            <component :is="item.icon" :size="17" aria-hidden="true" />
+                                    <li
+                                        v-for="item in group.items"
+                                        :key="item.title"
+                                    >
+                                        <Link
+                                            :href="item.href"
+                                            :aria-current="
+                                                isActive(item.href)
+                                                    ? 'page'
+                                                    : undefined
+                                            "
+                                            class="workspace-nav-link"
+                                            :class="{
+                                                'is-active': isActive(
+                                                    item.href,
+                                                ),
+                                            }"
+                                        >
+                                            <component
+                                                :is="item.icon"
+                                                :size="17"
+                                                aria-hidden="true"
+                                            />
                                             <span>{{ item.title }}</span>
                                         </Link>
                                     </li>
@@ -250,24 +347,44 @@ const visibleNavigationGroups = computed(() => {
                 </section>
             </nav>
         </SidebarContent>
-        <div class="workspace-sidebar-sticky-note" :class="{ 'is-compact': compact }">
-            <aside v-if="!compact" class="workspace-sidebar-note" aria-labelledby="sidebar-clinic-title">
+        <div
+            class="workspace-sidebar-sticky-note"
+            :class="{ 'is-compact': compact }"
+        >
+            <aside
+                v-if="!compact"
+                class="workspace-sidebar-note"
+                aria-labelledby="sidebar-clinic-title"
+            >
                 <div class="workspace-sidebar-note-copy">
-                    <h2 id="sidebar-clinic-title" class="workspace-sidebar-note-title">Klinik Katalis</h2>
+                    <h2
+                        id="sidebar-clinic-title"
+                        class="workspace-sidebar-note-title"
+                    >
+                        Klinik Katalis
+                    </h2>
                     <p>Layanan konsultasi tindak lanjut hasil audit.</p>
                 </div>
-                <a class="workspace-sidebar-note-phone" :href="'tel:' + clinicPhone">
+                <a
+                    class="workspace-sidebar-note-phone"
+                    :href="'tel:' + clinicPhone"
+                >
                     <Phone :size="16" aria-hidden="true" />
                     <span>
                         <strong>Hubungi</strong>
-                        <span class="workspace-sidebar-note-number">{{ clinicPhone }}</span>
+                        <span class="workspace-sidebar-note-number">{{
+                            clinicPhone
+                        }}</span>
                     </span>
                 </a>
             </aside>
-            <a v-else class="workspace-sidebar-note-shortcut"
+            <a
+                v-else
+                class="workspace-sidebar-note-shortcut"
                 :href="'tel:' + clinicPhone"
                 :aria-label="'Telepon Klinik Katalis di ' + clinicPhone"
-                :title="'Klinik Katalis · ' + clinicPhone">
+                :title="'Klinik Katalis · ' + clinicPhone"
+            >
                 <Phone :size="17" aria-hidden="true" />
             </a>
         </div>
@@ -347,7 +464,7 @@ const visibleNavigationGroups = computed(() => {
     font-size: 0.75rem;
 }
 
-.workspace-sidebar-section-label>span:first-child {
+.workspace-sidebar-section-label > span:first-child {
     font-weight: 650;
 }
 
@@ -435,14 +552,14 @@ const visibleNavigationGroups = computed(() => {
     transform: rotate(180deg);
 }
 
-.is-current>.workspace-nav-trigger .workspace-nav-group-icon {
+.is-current > .workspace-nav-trigger .workspace-nav-group-icon {
     color: var(--sidebar-primary);
     opacity: 1;
     background: var(--sidebar-accent);
     border-radius: 9px;
 }
 
-.is-current>.workspace-nav-trigger .workspace-nav-group-copy strong {
+.is-current > .workspace-nav-trigger .workspace-nav-group-copy strong {
     color: var(--sidebar-primary);
 }
 
@@ -472,7 +589,10 @@ const visibleNavigationGroups = computed(() => {
 .workspace-nav-panel-enter-active,
 .workspace-nav-panel-leave-active {
     overflow: hidden;
-    transition: grid-template-rows 220ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 180ms ease, transform 220ms ease;
+    transition:
+        grid-template-rows 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        opacity 180ms ease,
+        transform 220ms ease;
 }
 
 .workspace-nav-panel-enter-from,
@@ -508,7 +628,7 @@ const visibleNavigationGroups = computed(() => {
     white-space: nowrap;
 }
 
-.workspace-nav-link>svg {
+.workspace-nav-link > svg {
     display: grid;
     width: 30px;
     height: 30px;
@@ -518,7 +638,7 @@ const visibleNavigationGroups = computed(() => {
     opacity: 0.65;
 }
 
-.workspace-nav-link>span:first-of-type {
+.workspace-nav-link > span:first-of-type {
     flex: 1;
 }
 
@@ -532,7 +652,7 @@ const visibleNavigationGroups = computed(() => {
     font-weight: 650;
 }
 
-.workspace-nav-link.is-active>svg {
+.workspace-nav-link.is-active > svg {
     color: var(--inverse-foreground);
     opacity: 1;
     background: color-mix(in srgb, var(--inverse-foreground) 24%, transparent);
@@ -557,7 +677,11 @@ const visibleNavigationGroups = computed(() => {
     width: 100%;
     min-height: 44px;
     justify-content: flex-start;
-    border-color: color-mix(in srgb, var(--sidebar-foreground) 22%, transparent);
+    border-color: color-mix(
+        in srgb,
+        var(--sidebar-foreground) 22%,
+        transparent
+    );
     background: color-mix(in srgb, var(--sidebar-foreground) 7%, transparent);
     color: var(--sidebar-foreground);
     box-shadow: 0 1px 2px color-mix(in srgb, var(--inverse) 18%, transparent);
@@ -659,7 +783,11 @@ const visibleNavigationGroups = computed(() => {
 
 .workspace-sidebar-note-phone:hover,
 .workspace-sidebar-note-shortcut:hover {
-    background: color-mix(in srgb, var(--primary-light) 88%, var(--sidebar-background));
+    background: color-mix(
+        in srgb,
+        var(--primary-light) 88%,
+        var(--sidebar-background)
+    );
 }
 
 .workspace-sidebar-account {
@@ -701,7 +829,8 @@ const visibleNavigationGroups = computed(() => {
     min-height: 42px;
     padding: 0;
     justify-content: center;
-    border: 1px solid color-mix(in srgb, var(--sidebar-foreground) 22%, transparent);
+    border: 1px solid
+        color-mix(in srgb, var(--sidebar-foreground) 22%, transparent);
     border-radius: 11px;
 }
 
@@ -744,12 +873,20 @@ const visibleNavigationGroups = computed(() => {
     padding: 0;
 }
 
-:global(.workspace-sidebar-compact .workspace-sidebar-account [data-sidebar='menu-item']) {
+:global(
+    .workspace-sidebar-compact
+        .workspace-sidebar-account
+        [data-sidebar='menu-item']
+) {
     display: flex;
     justify-content: center;
 }
 
-:global(.workspace-sidebar-compact .workspace-sidebar-account [data-sidebar='menu-button']) {
+:global(
+    .workspace-sidebar-compact
+        .workspace-sidebar-account
+        [data-sidebar='menu-button']
+) {
     display: flex;
     justify-content: center;
     width: 100%;
@@ -757,13 +894,28 @@ const visibleNavigationGroups = computed(() => {
     padding: 0;
 }
 
-:global(.workspace-sidebar-compact .workspace-sidebar-account [data-sidebar='menu-button'] > [data-slot='avatar']) {
+:global(
+    .workspace-sidebar-compact
+        .workspace-sidebar-account
+        [data-sidebar='menu-button']
+        > [data-slot='avatar']
+) {
     flex: 0 0 2rem;
     margin: 0;
 }
 
-:global(.workspace-sidebar-compact .workspace-sidebar-account [data-sidebar='menu-button'] > .grid),
-:global(.workspace-sidebar-compact .workspace-sidebar-account [data-sidebar='menu-button'] > svg) {
+:global(
+    .workspace-sidebar-compact
+        .workspace-sidebar-account
+        [data-sidebar='menu-button']
+        > .grid
+),
+:global(
+    .workspace-sidebar-compact
+        .workspace-sidebar-account
+        [data-sidebar='menu-button']
+        > svg
+) {
     display: none;
 }
 

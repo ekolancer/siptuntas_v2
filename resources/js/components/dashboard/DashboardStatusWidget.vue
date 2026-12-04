@@ -49,7 +49,11 @@ const compactMoney = (value: number) =>
                     :active-index="active"
                 />
                 <div v-else class="status-ring-empty" aria-hidden="true"></div>
-                <div v-dashboard-motion="total" class="status-center" aria-hidden="true">
+                <div
+                    v-dashboard-motion="total"
+                    class="status-center"
+                    aria-hidden="true"
+                >
                     <strong>{{
                         mode === 'amount' ? compactMoney(total) : total
                     }}</strong

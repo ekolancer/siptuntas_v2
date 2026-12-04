@@ -16,7 +16,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -151,10 +150,10 @@ class AdministrationController extends Controller
                         'organizations' => 'organizational_units',
                         default => null,
                     };
-                    $sub->orWhere($qualifiedTable ? $qualifiedTable.'.'.$col : $col, 'ilike', $search);
+                    $sub->orWhereLike($qualifiedTable ? $qualifiedTable.'.'.$col : $col, $search);
                 }
                 if ($resource === 'organizations') {
-                    $sub->orWhere('parent_unit.name', 'ilike', $search);
+                    $sub->orWhereLike('parent_unit.name', $search);
                 }
             });
         }
@@ -245,8 +244,8 @@ class AdministrationController extends Controller
                 $ancestor = $hierarchy->get($unit->id);
                 $visited = [];
                 $depth = 0;
-                while ($ancestor?->parent_id !== null) {
-                    if (! $ancestor || isset($visited[$ancestor->id])) {
+                while ($ancestor !== null && $ancestor->parent_id !== null) {
+                    if (isset($visited[$ancestor->id])) {
                         $depth = -1;
                         break;
                     }
@@ -254,7 +253,7 @@ class AdministrationController extends Controller
                     $ancestor = $hierarchy->get($ancestor->parent_id);
                     $depth++;
                 }
-                $unit->tree_depth = $depth;
+                $unit->tree_depth = $ancestor === null ? -1 : $depth;
             });
         }
         $options = ['units' => $units, 'roles' => [], 'permissions' => []];
@@ -437,7 +436,7 @@ class AdministrationController extends Controller
         $data = $request->validate(['confirmation' => 'required|in:HAPUS', 'reason' => 'nullable|string|max:2000']);
         DB::transaction(function () use ($id, $data) {
             $team = DB::table('verifier_teams')->where('id', $id)->lockForUpdate()->first();
-            abort_unless($team, 404);
+            abort_unless($team !== null, 404);
             $members = DB::table('verifier_team_members')->where('verifier_team_id', $id)->pluck('user_id')->map(fn ($userId) => (int) $userId)->all();
             $units = DB::table('verifier_team_units')->where('verifier_team_id', $id)->pluck('organizational_unit_id')->map(fn ($unitId) => (int) $unitId)->all();
             $this->audit->record('verifier_teams.deleted', 'verifier_teams', $id, ['code' => $team->code, 'members' => $members, 'units' => $units], $data['reason'] ?? 'Penghapusan permanen tim verifikator.');
@@ -490,70 +489,63 @@ class AdministrationController extends Controller
         };
         $data = $request->validate($rules + ['reason' => ['nullable', 'string', 'max:2000']]);
         $data['reason'] ??= 'Pembaruan data administrasi.';
-        $storedPath = null;
-        try {
-            DB::transaction(function () use ($request, $resource, $id, $table, $columns, $data, &$storedPath) {
-                if ($resource === 'organizations') {
-                    DB::table('organizational_units')->orderBy('id')->select('id')->lockForUpdate()->get();
+        DB::transaction(function () use ($request, $resource, $id, $table, $columns, $data) {
+            if ($resource === 'organizations') {
+                DB::table('organizational_units')->orderBy('id')->select('id')->lockForUpdate()->get();
+            }
+            $old = $id ? $this->query($request, $resource)->where('id', $id)->lockForUpdate()->first() : null;
+            if ($id) {
+                abort_unless($old !== null, 404);
+            }
+            $units = $this->unitIds($request);
+            $unit = $data['organizational_unit_id'] ?? null;
+            if ($units !== null && $unit) {
+                abort_unless(in_array((int) $unit, $units, true), 403);
+            }
+            if ($resource === 'organizations') {
+                $this->validateOrganization($id, $data);
+            }
+            if ($resource === 'roles' && $id && ! ($data['is_active'])) {
+                $this->protectManagers('role', $id);
+            }
+            if ($resource === 'users' && $id && ! ($data['is_active'])) {
+                $this->protectManagers('user', $id);
+            }
+            $write = array_intersect_key($data, array_flip($columns));
+            if ($resource === 'users' && ! empty($data['password'])) {
+                $write['password'] = Hash::make($data['password']);
+            }
+            $write['updated_at'] = now();
+            if ($id) {
+                DB::table($table)->where('id', $id)->update($write);
+                if ($resource === 'users') {
+                    DB::table('users')->where('id', $id)->increment('auth_version');
                 }
-                $old = $id ? $this->query($request, $resource)->where('id', $id)->lockForUpdate()->first() : null;
-                if ($id) {
-                    abort_unless($old !== null, 404);
-                }
-                $units = $this->unitIds($request);
-                $unit = $data['organizational_unit_id'] ?? null;
-                if ($units !== null && $unit) {
-                    abort_unless(in_array((int) $unit, $units, true), 403);
-                }
-                if ($resource === 'organizations') {
-                    $this->validateOrganization($id, $data);
-                }
-                if ($resource === 'roles' && $id && ! ($data['is_active'])) {
-                    $this->protectManagers('role', $id);
-                }
-                if ($resource === 'users' && $id && ! ($data['is_active'])) {
-                    $this->protectManagers('user', $id);
-                }
-                $write = array_intersect_key($data, array_flip($columns));
-                if ($resource === 'users' && ! empty($data['password'])) {
-                    $write['password'] = Hash::make($data['password']);
-                }
-                $write['updated_at'] = now();
-                if ($id) {
-                    DB::table($table)->where('id', $id)->update($write);
-                    if ($resource === 'users') {
-                        DB::table('users')->where('id', $id)->increment('auth_version');
+            } else {
+                $write['created_at'] = now();
+                $id = DB::table($table)->insertGetId($write);
+            }
+            $auditChanges = array_diff_key($write, array_flip(['password', 'created_at', 'updated_at']));
+            if ($old) {
+                $before = [];
+                $after = [];
+                foreach ($auditChanges as $key => $value) {
+                    $previous = $old->{$key} ?? null;
+                    $same = $previous === $value;
+                    if (! $same && $previous !== null && $value !== null) {
+                        $same = $key === 'is_active'
+                            ? (bool) $previous === (bool) $value
+                            : (string) $previous === (string) $value;
                     }
-                } else {
-                    $write['created_at'] = now();
-                    $id = DB::table($table)->insertGetId($write);
-                }
-                $auditChanges = array_diff_key($write, array_flip(['password', 'created_at', 'updated_at']));
-                if ($old) {
-                    $before = [];
-                    $after = [];
-                    foreach ($auditChanges as $key => $value) {
-                        $previous = $old->{$key} ?? null;
-                        $same = $previous === $value;
-                        if (! $same && $previous !== null && $value !== null) {
-                            $same = $key === 'is_active'
-                                ? (bool) $previous === (bool) $value
-                                : (string) $previous === (string) $value;
-                        }
-                        if (! $same) {
-                            $before[$key] = $previous;
-                            $after[$key] = $value;
-                        }
+                    if (! $same) {
+                        $before[$key] = $previous;
+                        $after[$key] = $value;
                     }
-                    $auditChanges = ['before' => $before, 'after' => $after];
                 }
-                $this->audit->record($resource.($old ? '.updated' : '.created'), $table, $id, $auditChanges, $data['reason'] ?? null);
-            });
-        } catch (\Throwable $e) {
-            if ($storedPath) {
-                Storage::disk('local')->delete($storedPath);
-            }throw $e;
-        }
+                $auditChanges = ['before' => $before, 'after' => $after];
+            }
+            $this->audit->record($resource.($old ? '.updated' : '.created'), $table, $id, $auditChanges, $data['reason'] ?? null);
+        });
 
         return back()->with('success', 'Data berhasil disimpan.');
     }

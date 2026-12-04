@@ -13,8 +13,8 @@ const page = usePage();
         <span class="truncate leading-tight font-bold">{{
             page.props.name ?? 'SIP-TUNTAS'
         }}</span
-        ><span class="mt-0.5 truncate text-xs opacity-75"
-            >{{ page.props.siteDescription }}</span
-        >
+        ><span class="mt-0.5 truncate text-xs opacity-75">{{
+            page.props.siteDescription
+        }}</span>
     </div>
 </template>

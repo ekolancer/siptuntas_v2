@@ -50,7 +50,9 @@ defineProps<{
                     <Input
                         id="email"
                         :aria-invalid="errors.email ? true : undefined"
-                        :aria-describedby="errors.email ? 'login-email-error' : undefined"
+                        :aria-describedby="
+                            errors.email ? 'login-email-error' : undefined
+                        "
                         type="text"
                         name="email"
                         required
@@ -60,7 +62,11 @@ defineProps<{
                         class="login-input"
                     />
                 </div>
-                <InputError id="login-email-error" :message="errors.email" class="login-form-error" />
+                <InputError
+                    id="login-email-error"
+                    :message="errors.email"
+                    class="login-form-error"
+                />
             </div>
 
             <div class="login-field">
@@ -79,7 +85,9 @@ defineProps<{
                     <PasswordInput
                         id="password"
                         :aria-invalid="errors.password ? true : undefined"
-                        :aria-describedby="errors.password ? 'login-password-error' : undefined"
+                        :aria-describedby="
+                            errors.password ? 'login-password-error' : undefined
+                        "
                         name="password"
                         required
                         autocomplete="current-password"

@@ -58,8 +58,11 @@ export function checkSource(source, path = '') {
         /['"]?(--[\w-]+)['"]?\s*[:=]|setProperty\(\s*['"](--[\w-]+)['"]/g,
     )) {
         const variable = match[1] ?? match[2];
-        const sidebarLayoutToken = ['resources/js/components/ui/sidebar/Sidebar.vue', 'resources/js/components/ui/sidebar/SidebarProvider.vue'].includes(path)
-            && /^--sidebar-width(?:-icon)?$/.test(variable);
+        const sidebarLayoutToken =
+            [
+                'resources/js/components/ui/sidebar/Sidebar.vue',
+                'resources/js/components/ui/sidebar/SidebarProvider.vue',
+            ].includes(path) && /^--sidebar-width(?:-icon)?$/.test(variable);
         if (!sidebarLayoutToken && tokens.has(variable))
             report(match.index, 'global token override', match[0]);
     }

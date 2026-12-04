@@ -8,7 +8,12 @@ import FormInput from '@/components/shared/FormInput.vue';
 import FileUpload from '@/components/shared/FileUpload.vue';
 import FormTextarea from '@/components/shared/FormTextarea.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { ClipboardPen, ListPlus, LockKeyhole, LockKeyholeOpen } from '@lucide/vue';
+import {
+    ClipboardPen,
+    ListPlus,
+    LockKeyhole,
+    LockKeyholeOpen,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ReportPage from '@/components/shared/ReportPage.vue';
 import StatusBadge from '@/components/shared/StatusBadge.vue';
@@ -56,7 +61,12 @@ const props = defineProps<{
         report_number?: string;
         issuer?: string;
         lifecycle_status: string;
-        historical_import: { cutoff_date: string; imported_at: string; source_report_id: string; source_metadata: { source_report_id: string; note: string }[] } | null;
+        historical_import: {
+            cutoff_date: string;
+            imported_at: string;
+            source_report_id: string;
+            source_metadata: { source_report_id: string; note: string }[];
+        } | null;
         lock_version: number;
         findings: Finding[];
         lifecycle_events?: Event[];
@@ -153,33 +163,43 @@ function submitAction() {
                 :version="report.lock_version"
                 impact="Laporan beserta seluruh temuan, saran, bukti, penilaian, validasi, dan surat Pernyataan Tuntas akan dihapus."
             />
-            <ActionTooltip label="Koreksi laporan" v-if="
+            <ActionTooltip
+                label="Koreksi laporan"
+                v-if="
                     can('reports.correct') &&
                     covers_report &&
                     report.lifecycle_status === 'open'
-                "><button
-                type="button"
-                class="sip-tuntas-button secondary report-action-icon"
-                aria-label="Koreksi laporan"
-
-                @click="router.get(`/laporan/${report.public_id}/correct`)"
-            >
-                <ClipboardPen :size="18" aria-hidden="true" /></button
-            ></ActionTooltip><ActionTooltip label="Tutup laporan" v-if="
+                "
+                ><button
+                    type="button"
+                    class="sip-tuntas-button secondary report-action-icon"
+                    aria-label="Koreksi laporan"
+                    @click="router.get(`/laporan/${report.public_id}/correct`)"
+                >
+                    <ClipboardPen
+                        :size="18"
+                        aria-hidden="true"
+                    /></button></ActionTooltip
+            ><ActionTooltip
+                label="Tutup laporan"
+                v-if="
                     can('reports.close') &&
                     covers_report &&
                     report.lifecycle_status === 'open'
-                "><button
-                type="button"
-                class="sip-tuntas-button report-action-icon"
-                aria-label="Tutup laporan"
-
-                aria-haspopup="dialog"
-                :disabled="!eligible"
-                @click="openAction('close')"
-            >
-                <LockKeyhole :size="18" aria-hidden="true" /></button
-            ></ActionTooltip><button
+                "
+                ><button
+                    type="button"
+                    class="sip-tuntas-button report-action-icon"
+                    aria-label="Tutup laporan"
+                    aria-haspopup="dialog"
+                    :disabled="!eligible"
+                    @click="openAction('close')"
+                >
+                    <LockKeyhole
+                        :size="18"
+                        aria-hidden="true"
+                    /></button></ActionTooltip
+            ><button
                 v-if="
                     can('reports.reopen') &&
                     covers_report &&
@@ -237,7 +257,8 @@ function submitAction() {
                 v-if="
                     can('reports.statement_upload') &&
                     report.lifecycle_status === 'open' &&
-                    all_complete && !historical_closure
+                    all_complete &&
+                    !historical_closure
                 "
                 class="mt-4"
                 @submit.prevent="uploadStatement"
@@ -249,12 +270,24 @@ function submitAction() {
                         id="completion-statement"
                         accept=".pdf"
                         :max-mi-b="10"
-                        :files="statement.statement ? [statement.statement] : []"
+                        :files="
+                            statement.statement ? [statement.statement] : []
+                        "
                         :busy="statement.processing"
                         :progress="statement.progress?.percentage"
-                        :error="statement.errors.statement || statement.errors.lock_version"
-                        :status="statement.recentlySuccessful && !statement.statement ? 'Pernyataan Tuntas berhasil diunggah.' : undefined"
-                        @update:files="statement.clearErrors(); statement.statement = $event[0] ?? null"
+                        :error="
+                            statement.errors.statement ||
+                            statement.errors.lock_version
+                        "
+                        :status="
+                            statement.recentlySuccessful && !statement.statement
+                                ? 'Pernyataan Tuntas berhasil diunggah.'
+                                : undefined
+                        "
+                        @update:files="
+                            statement.clearErrors();
+                            statement.statement = $event[0] ?? null;
+                        "
                     />
                 </div>
                 <button
@@ -312,7 +345,11 @@ function submitAction() {
                     <dt>Temuan Perlu Tindak Lanjut</dt>
                     <dd>
                         {{ financialSummary.needs_followup
-                        }}<small>{{ financialSummary.needs_followup }} dari {{ financialSummary.total_findings }} total temuan dalam cakupan tugas</small>
+                        }}<small
+                            >{{ financialSummary.needs_followup }} dari
+                            {{ financialSummary.total_findings }} total temuan
+                            dalam cakupan tugas</small
+                        >
                     </dd>
                 </div>
             </dl>
@@ -340,7 +377,10 @@ function submitAction() {
             </p>
             <dl
                 class="report-identity-data"
-                :class="{ 'report-identity-data--historical': report.historical_import }"
+                :class="{
+                    'report-identity-data--historical':
+                        report.historical_import,
+                }"
             >
                 <div>
                     <dt>Sumber</dt>
@@ -358,7 +398,11 @@ function submitAction() {
                 </div>
                 <div>
                     <dt>Tanggal Laporan</dt>
-                    <dd><time :datetime="report.report_date">{{ reportDate(report.report_date) }}</time></dd>
+                    <dd>
+                        <time :datetime="report.report_date">{{
+                            reportDate(report.report_date)
+                        }}</time>
+                    </dd>
                 </div>
                 <div>
                     <dt>Penerbit</dt>
@@ -367,8 +411,13 @@ function submitAction() {
                 <div v-if="report.historical_import">
                     <dt>Tanggal Acuan Data</dt>
                     <dd>
-                        <time class="report-source-mark" :datetime="report.historical_import.cutoff_date">
-                            {{ reportDate(report.historical_import.cutoff_date) }}
+                        <time
+                            class="report-source-mark"
+                            :datetime="report.historical_import.cutoff_date"
+                        >
+                            {{
+                                reportDate(report.historical_import.cutoff_date)
+                            }}
                         </time>
                     </dd>
                 </div>
@@ -389,10 +438,23 @@ function submitAction() {
                         lainnya.
                     </p>
                 </div>
-                <ActionTooltip v-if="can('findings.create') && report.lifecycle_status === 'open'" label="Tambah temuan">
-                    <button type="button" class="sip-tuntas-button report-action-icon"
+                <ActionTooltip
+                    v-if="
+                        can('findings.create') &&
+                        report.lifecycle_status === 'open'
+                    "
+                    label="Tambah temuan"
+                >
+                    <button
+                        type="button"
+                        class="sip-tuntas-button report-action-icon"
                         aria-label="Tambah temuan"
-                        @click="router.get(`/laporan/${report.public_id}/temuan/tambah`)">
+                        @click="
+                            router.get(
+                                `/laporan/${report.public_id}/temuan/tambah`,
+                            )
+                        "
+                    >
                         <ListPlus :size="18" aria-hidden="true" />
                     </button>
                 </ActionTooltip>
@@ -424,16 +486,17 @@ function submitAction() {
                                     rekomendasi<span v-if="item.workflow_stage">
                                         ·
                                         {{
-                                            item.historically_complete ? 'Selesai berdasarkan data historis' : stageNames[item.workflow_stage] ??
-                                            item.workflow_stage
+                                            item.historically_complete
+                                                ? 'Selesai berdasarkan data historis'
+                                                : (stageNames[
+                                                      item.workflow_stage
+                                                  ] ?? item.workflow_stage)
                                         }}</span
                                     >
                                 </p>
                             </div>
                         </div>
-                        <StatusBadge
-                            :status="item.business_status"
-                        />
+                        <StatusBadge :status="item.business_status" />
                     </div>
                     <dl class="report-record-details">
                         <div>
@@ -493,72 +556,141 @@ function submitAction() {
                     :key="event.id"
                     class="report-lifecycle-event"
                 >
-                    <span class="report-lifecycle-marker" :data-action="event.action" aria-hidden="true">
-                        <LockKeyhole v-if="event.action === 'closed'" :size="16" />
+                    <span
+                        class="report-lifecycle-marker"
+                        :data-action="event.action"
+                        aria-hidden="true"
+                    >
+                        <LockKeyhole
+                            v-if="event.action === 'closed'"
+                            :size="16"
+                        />
                         <LockKeyholeOpen v-else :size="16" />
                     </span>
                     <div class="report-lifecycle-content">
                         <div class="report-lifecycle-event-heading">
-                            <h3>{{
-                                event.action === 'closed'
-                                    ? 'Laporan ditutup'
-                                    : event.action === 'reopened'
-                                      ? 'Laporan dibuka kembali'
-                                      : event.action
-                            }}</h3>
-                            <time :datetime="event.created_at">{{ reportDate(event.created_at, true) }}</time>
+                            <h3>
+                                {{
+                                    event.action === 'closed'
+                                        ? 'Laporan ditutup'
+                                        : event.action === 'reopened'
+                                          ? 'Laporan dibuka kembali'
+                                          : event.action
+                                }}
+                            </h3>
+                            <time :datetime="event.created_at">{{
+                                reportDate(event.created_at, true)
+                            }}</time>
                         </div>
-                        <p class="report-lifecycle-actor">Oleh {{ event.actor_name || 'Akun tidak tersedia' }}</p>
+                        <p class="report-lifecycle-actor">
+                            Oleh {{ event.actor_name || 'Akun tidak tersedia' }}
+                        </p>
                         <dl class="report-lifecycle-reason">
-                            <dt>Alasan {{ event.action === 'closed' ? 'penutupan' : 'pembukaan kembali' }}</dt>
-                            <dd>{{ event.reason || 'Alasan tidak tersedia.' }}</dd>
+                            <dt>
+                                Alasan
+                                {{
+                                    event.action === 'closed'
+                                        ? 'penutupan'
+                                        : 'pembukaan kembali'
+                                }}
+                            </dt>
+                            <dd>
+                                {{ event.reason || 'Alasan tidak tersedia.' }}
+                            </dd>
                         </dl>
                     </div>
                 </li>
             </ol>
         </section>
-        <WorkspaceDialog ref="dialog" :title="operation === 'close' ? 'Tutup Laporan' : 'Buka Kembali Laporan'" compact>
-            <template #icon><LockKeyhole v-if="operation === 'close'" :size="20" aria-hidden="true" /><LockKeyholeOpen v-else :size="20" aria-hidden="true" /></template>
-            <form class="report-entry-form" :aria-busy="lifecycle.processing" @submit.prevent="submitAction">
-                <p class="sip-tuntas-notice">{{ operation === 'close'
-                    ? 'Seluruh perubahan bisnis akan dikunci. Sistem memeriksa ulang seluruh temuan dan Pernyataan Tuntas saat penyimpanan.'
-                    : 'Pilih temuan terdampak. Penilaiannya perlu diulang, sedangkan hasil temuan lainnya dipertahankan. Pernyataan Tuntas baru wajib diunggah sebelum penutupan berikutnya.' }}</p>
+        <WorkspaceDialog
+            ref="dialog"
+            :title="
+                operation === 'close' ? 'Tutup Laporan' : 'Buka Kembali Laporan'
+            "
+            compact
+        >
+            <template #icon
+                ><LockKeyhole
+                    v-if="operation === 'close'"
+                    :size="20"
+                    aria-hidden="true" /><LockKeyholeOpen
+                    v-else
+                    :size="20"
+                    aria-hidden="true"
+            /></template>
+            <form
+                class="report-entry-form"
+                :aria-busy="lifecycle.processing"
+                @submit.prevent="submitAction"
+            >
+                <p class="sip-tuntas-notice">
+                    {{
+                        operation === 'close'
+                            ? 'Seluruh perubahan bisnis akan dikunci. Sistem memeriksa ulang seluruh temuan dan Pernyataan Tuntas saat penyimpanan.'
+                            : 'Pilih temuan terdampak. Penilaiannya perlu diulang, sedangkan hasil temuan lainnya dipertahankan. Pernyataan Tuntas baru wajib diunggah sebelum penutupan berikutnya.'
+                    }}
+                </p>
                 <fieldset :disabled="lifecycle.processing">
-                    <legend class="sr-only">Alasan perubahan status laporan</legend>
-                <fieldset v-if="operation === 'reopen'" class="mb-4">
-                    <legend class="sip-tuntas-label">Temuan terdampak</legend>
-                    <label
-                        v-for="item in report.findings"
-                        :key="item.id"
-                        class="sip-tuntas-check"
-                        ><FormInput
-                            v-model="lifecycle.affected_finding_ids"
-                            type="checkbox"
-                            :value="item.id"
-                        />{{ item.title }}</label
-                    >
-                </fieldset>
-                <div class="sip-tuntas-field">
-                    <label for="lifecycle-reason"
-                        >Alasan
-                        {{
-                            operation === 'close'
-                                ? 'penutupan'
-                                : 'pembukaan kembali'
-                        }}</label
-                    ><FormTextarea
-                        id="lifecycle-reason"
-                        v-model="lifecycle.reason"
-                        required
-                        maxlength="2000"
-                    />
-                </div>
+                    <legend class="sr-only">
+                        Alasan perubahan status laporan
+                    </legend>
+                    <fieldset v-if="operation === 'reopen'" class="mb-4">
+                        <legend class="sip-tuntas-label">
+                            Temuan terdampak
+                        </legend>
+                        <label
+                            v-for="item in report.findings"
+                            :key="item.id"
+                            class="sip-tuntas-check"
+                            ><FormInput
+                                v-model="lifecycle.affected_finding_ids"
+                                type="checkbox"
+                                :value="item.id"
+                            />{{ item.title }}</label
+                        >
+                    </fieldset>
+                    <div class="sip-tuntas-field">
+                        <label for="lifecycle-reason"
+                            >Alasan
+                            {{
+                                operation === 'close'
+                                    ? 'penutupan'
+                                    : 'pembukaan kembali'
+                            }}</label
+                        ><FormTextarea
+                            id="lifecycle-reason"
+                            v-model="lifecycle.reason"
+                            required
+                            maxlength="2000"
+                        />
+                    </div>
                 </fieldset>
                 <ValidationSummary :errors="lifecycle.errors" />
                 <footer class="report-entry-actions">
-                    <button type="button" class="sip-tuntas-button secondary" :disabled="lifecycle.processing" @click="dialog?.close()">Batal</button>
-                    <button type="submit" class="sip-tuntas-button" :disabled="lifecycle.processing || (operation === 'reopen' && !lifecycle.affected_finding_ids.length)">
-                        {{ lifecycle.processing ? 'Menyimpan…' : operation === 'close' ? 'Tutup laporan' : 'Buka kembali laporan' }}
+                    <button
+                        type="button"
+                        class="sip-tuntas-button secondary"
+                        :disabled="lifecycle.processing"
+                        @click="dialog?.close()"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="submit"
+                        class="sip-tuntas-button"
+                        :disabled="
+                            lifecycle.processing ||
+                            (operation === 'reopen' &&
+                                !lifecycle.affected_finding_ids.length)
+                        "
+                    >
+                        {{
+                            lifecycle.processing
+                                ? 'Menyimpan…'
+                                : operation === 'close'
+                                  ? 'Tutup laporan'
+                                  : 'Buka kembali laporan'
+                        }}
                     </button>
                 </footer>
             </form>
@@ -836,9 +968,16 @@ function submitAction() {
 </style>
 
 <style scoped>
-.report-finding-form { display: grid; gap: 1rem; }
-.report-finding-form > fieldset { min-width: 0; }
-.report-finding-form :deep(.sip-tuntas-form-grid) { gap: 0.875rem; }
+.report-finding-form {
+    display: grid;
+    gap: 1rem;
+}
+.report-finding-form > fieldset {
+    min-width: 0;
+}
+.report-finding-form :deep(.sip-tuntas-form-grid) {
+    gap: 0.875rem;
+}
 .report-finding-form :deep(.sip-tuntas-item) {
     margin-top: 1.25rem;
     padding: 1rem 0 0;
@@ -847,7 +986,9 @@ function submitAction() {
     border-radius: 0;
     background: transparent;
 }
-.report-finding-form :deep(.sip-tuntas-heading) { margin-bottom: 0.75rem; }
+.report-finding-form :deep(.sip-tuntas-heading) {
+    margin-bottom: 0.75rem;
+}
 .report-finding-form-actions {
     display: flex;
     justify-content: flex-end;

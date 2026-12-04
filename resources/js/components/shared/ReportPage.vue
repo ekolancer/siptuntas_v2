@@ -42,7 +42,11 @@ onUnmounted(() => {
                     'page-heading-card': headerSurface,
                     'report-title-row--footer-actions': footerActions,
                 }"
-                :style="hideContext && !headerSurface ? { paddingTop: 0 } : undefined"
+                :style="
+                    hideContext && !headerSurface
+                        ? { paddingTop: 0 }
+                        : undefined
+                "
             >
                 <div class="report-title-block">
                     <h1>{{ title }}</h1>

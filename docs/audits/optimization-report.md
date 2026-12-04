@@ -6,16 +6,16 @@ This is a source-grounded review, not a new full security audit or benchmark. No
 
 ## Current implementation map
 
-| Area | Current source evidence | What source establishes |
-|---|---|---|
-| PHP/runtime | `composer.json`, `composer.lock` | Composer constraint is PHP `^8.3`; lockfile is dependency resolution, not installed/runtime proof. |
-| Frontend | `package.json`, `package-lock.json` | `npm ci`; `npm run build` runs color-token checks then `vp build`; `npm run check`, `npm run types:check`, `npm run build:ssr` are defined. |
-| CI | `.github/workflows/tests.yml` | Push to `main` and PR use PHP 8.3, Node 22; runs `composer setup` then `composer ci:check`. Setup includes migrations, so this CI job is not a production deployment recipe. |
-| Database/environment | `.env.example`, `config/database.php`, `config/queue.php`, `config/cache.php` | Template defaults to PostgreSQL, database queue, file cache, local filesystem, debug enabled and log mailer. Production values must be independently configured. |
-| HTTP | `routes/web.php`, `bootstrap/app.php` | Business routes are inside `auth`; sensitive actions have route middleware. Route declarations do not prove complete authorization or deployed proxy/TLS configuration. |
-| Scheduling | `routes/console.php`, `config/sip-tuntas.php` | Health command every minute, SLA notifications daily at 08:00, retention daily at 02:00 only when retention execution is enabled. Retention env default is false. |
-| Queue | `config/queue.php`, `app/Jobs/BuildReportExport.php` | Database queue default; `retry_after` default 90 seconds. Configure persistent worker and timeout below retry-after. |
-| Tests | `phpunit.xml`, `phpunit.postgres.xml`, `tests/Feature/*OptimizationTest.php` | SQLite/default and explicit PostgreSQL configurations and focused optimization tests exist. Presence of tests does not mean they were run for this update. |
+| Area                 | Current source evidence                                                       | What source establishes                                                                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PHP/runtime          | `composer.json`, `composer.lock`                                              | Composer constraint is PHP `^8.3`; lockfile is dependency resolution, not installed/runtime proof.                                                                           |
+| Frontend             | `package.json`, `package-lock.json`                                           | `npm ci`; `npm run build` runs color-token checks then `vp build`; `npm run check`, `npm run types:check`, `npm run build:ssr` are defined.                                  |
+| CI                   | `.github/workflows/tests.yml`                                                 | Push to `main` and PR use PHP 8.3, Node 22; runs `composer setup` then `composer ci:check`. Setup includes migrations, so this CI job is not a production deployment recipe. |
+| Database/environment | `.env.example`, `config/database.php`, `config/queue.php`, `config/cache.php` | Template defaults to PostgreSQL, database queue, file cache, local filesystem, debug enabled and log mailer. Production values must be independently configured.             |
+| HTTP                 | `routes/web.php`, `bootstrap/app.php`                                         | Business routes are inside `auth`; sensitive actions have route middleware. Route declarations do not prove complete authorization or deployed proxy/TLS configuration.      |
+| Scheduling           | `routes/console.php`, `config/sip-tuntas.php`                                 | Health command every minute, SLA notifications daily at 08:00, retention daily at 02:00 only when retention execution is enabled. Retention env default is false.            |
+| Queue                | `config/queue.php`, `app/Jobs/BuildReportExport.php`                          | Database queue default; `retry_after` default 90 seconds. Configure persistent worker and timeout below retry-after.                                                         |
+| Tests                | `phpunit.xml`, `phpunit.postgres.xml`, `tests/Feature/*OptimizationTest.php`  | SQLite/default and explicit PostgreSQL configurations and focused optimization tests exist. Presence of tests does not mean they were run for this update.                   |
 
 ## Source-reviewed optimization areas
 
@@ -52,13 +52,13 @@ Record target commit, runtime versions, command, exit status, skipped tests, and
 
 Prior dated work recorded these local fixture query counts; they are not production measurements and have not been rerun for this review:
 
-| Operation | Historical before | Historical after |
-|---|---:|---:|
-| Finalized-finding export, 10 / 100 / 1,000 findings | 45 / 315 / 3,015 SELECT | 18 / 18 / 31 SELECT |
-| Return notifications, 10 / 100 / 1,000 candidates | 91 / 902 / 9,011 SELECT | 5 / 6 / 51 SELECT |
-| Finding-event notifications | 82 / 892 / 9,001 SELECT | 5 / 5 / 50 SELECT |
-| Management notifications | 111 / 1,102 / 11,011 SELECT | 5 / 6 / 51 SELECT |
-| SLA notification command | 101 / 912 / 9,021 SELECT | 15 / 16 / 61 SELECT |
+| Operation                                           |           Historical before |    Historical after |
+| --------------------------------------------------- | --------------------------: | ------------------: |
+| Finalized-finding export, 10 / 100 / 1,000 findings |     45 / 315 / 3,015 SELECT | 18 / 18 / 31 SELECT |
+| Return notifications, 10 / 100 / 1,000 candidates   |     91 / 902 / 9,011 SELECT |   5 / 6 / 51 SELECT |
+| Finding-event notifications                         |     82 / 892 / 9,001 SELECT |   5 / 5 / 50 SELECT |
+| Management notifications                            | 111 / 1,102 / 11,011 SELECT |   5 / 6 / 51 SELECT |
+| SLA notification command                            |    101 / 912 / 9,021 SELECT | 15 / 16 / 61 SELECT |
 
 The prior report also recorded local dashboard SQLite measurements, test counts, static analysis, advisory-feed checks, and dependency updates. Those are deliberately not promoted to current pass claims: test runs are commit/dependency/environment-specific, advisory feeds change, and local timing is not a deployment benchmark. Refer to version history/CI evidence for the original run details if needed.
 

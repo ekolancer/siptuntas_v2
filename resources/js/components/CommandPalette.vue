@@ -16,7 +16,9 @@ import { useSidebar } from '@/components/ui/sidebar';
 
 const { can } = useAccess();
 const { isMobile, state } = useSidebar();
-const compactSidebar = computed(() => !isMobile.value && state.value === 'collapsed');
+const compactSidebar = computed(
+    () => !isMobile.value && state.value === 'collapsed',
+);
 const open = ref(false);
 const query = ref('');
 
@@ -63,7 +65,13 @@ const destinations = [
         icon: Users,
         permission: 'users.view',
     },
-    { title: 'Tim Verifikator', href: '/administrasi/tim-verif', group: 'Administrasi sistem', icon: FileText, permission: 'verifier_teams.view' },
+    {
+        title: 'Tim Verifikator',
+        href: '/administrasi/tim-verif',
+        group: 'Administrasi sistem',
+        icon: FileText,
+        permission: 'verifier_teams.view',
+    },
     {
         title: 'Role dan permission',
         href: '/administrasi/roles',
@@ -133,7 +141,8 @@ function openSearch() {
 }
 
 function handleShortcut(event: KeyboardEvent) {
-    if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+    if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k')
+        return;
 
     event.preventDefault();
     if (event.repeat) return;

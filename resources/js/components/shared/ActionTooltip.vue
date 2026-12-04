@@ -1,17 +1,39 @@
 <script setup lang="ts">
-import { TooltipArrow, TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from 'reka-ui';
+import {
+    TooltipArrow,
+    TooltipContent,
+    TooltipPortal,
+    TooltipProvider,
+    TooltipRoot,
+    TooltipTrigger,
+} from 'reka-ui';
 
-withDefaults(defineProps<{ label: string; enabled?: boolean }>(), { enabled: true });
+withDefaults(defineProps<{ label: string; enabled?: boolean }>(), {
+    enabled: true,
+});
 </script>
 
 <template>
-    <TooltipProvider v-if="enabled !== false" :delay-duration="240" :skip-delay-duration="100">
+    <TooltipProvider
+        v-if="enabled !== false"
+        :delay-duration="240"
+        :skip-delay-duration="100"
+    >
         <TooltipRoot>
             <TooltipTrigger as-child><slot /></TooltipTrigger>
             <TooltipPortal>
-                <TooltipContent class="report-action-tooltip" side="top" :side-offset="8" :collision-padding="12">
+                <TooltipContent
+                    class="report-action-tooltip"
+                    side="top"
+                    :side-offset="8"
+                    :collision-padding="12"
+                >
                     {{ label }}
-                    <TooltipArrow class="report-action-tooltip-arrow" :width="10" :height="5" />
+                    <TooltipArrow
+                        class="report-action-tooltip-arrow"
+                        :width="10"
+                        :height="5"
+                    />
                 </TooltipContent>
             </TooltipPortal>
         </TooltipRoot>
@@ -37,16 +59,30 @@ withDefaults(defineProps<{ label: string; enabled?: boolean }>(), { enabled: tru
 .report-action-tooltip[data-state='closed'] {
     animation: report-tooltip-exit 100ms ease-out;
 }
-.report-action-tooltip-arrow { fill: var(--foreground); }
+.report-action-tooltip-arrow {
+    fill: var(--foreground);
+}
 @keyframes report-tooltip-enter {
-    from { opacity: 0; transform: translateY(3px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(3px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 @keyframes report-tooltip-exit {
-    from { opacity: 1; }
-    to { opacity: 0; }
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
 }
 @media (prefers-reduced-motion: reduce) {
-    .report-action-tooltip { animation: none; }
+    .report-action-tooltip {
+        animation: none;
+    }
 }
 </style>

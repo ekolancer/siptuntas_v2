@@ -74,7 +74,6 @@ const sortedRows = computed(() => {
         return comparison * (order.descending ? -1 : 1);
     });
 });
-
 </script>
 
 <template>
@@ -83,19 +82,25 @@ const sortedRows = computed(() => {
             <DashboardStatusWidget
                 title="Distribusi Saran Per Status"
                 mode="count"
-                :items="statuses.map((status) => ({
-                    count: statusCounts[status].count,
-                    amount: '0',
-                }))"
+                :items="
+                    statuses.map((status) => ({
+                        count: statusCounts[status].count,
+                        amount: '0',
+                    }))
+                "
             />
 
             <section class="eselon-panel">
-                <h2 class="dashboard-widget-title">Distribusi Saran Menurut Sisa Waktu</h2>
+                <h2 class="dashboard-widget-title">
+                    Distribusi Saran Menurut Sisa Waktu
+                </h2>
                 <DashboardAgeChart :values="ages" />
             </section>
         </div>
         <section class="eselon-panel">
-            <h2 class="dashboard-widget-title">Progres Tindak Lanjut Per Unit Kerja</h2>
+            <h2 class="dashboard-widget-title">
+                Progres Tindak Lanjut Per Unit Kerja
+            </h2>
             <div
                 class="eselon-table-scroll"
                 tabindex="0"
@@ -109,7 +114,10 @@ const sortedRows = computed(() => {
                                 v-for="column in columns"
                                 :key="column.key"
                                 scope="col"
-                                :class="{ 'eselon-table-centered': column.key !== 'unit' }"
+                                :class="{
+                                    'eselon-table-centered':
+                                        column.key !== 'unit',
+                                }"
                                 :aria-sort="
                                     sort?.key === column.key
                                         ? sort.descending
@@ -136,8 +144,14 @@ const sortedRows = computed(() => {
                             <th scope="row">
                                 <span>{{ row.unit }}</span>
                             </th>
-                            <td class="eselon-table-centered">{{ count.format(row.recommendations) }}</td>
-                            <td v-for="status in statuses" :key="status" class="eselon-table-centered">
+                            <td class="eselon-table-centered">
+                                {{ count.format(row.recommendations) }}
+                            </td>
+                            <td
+                                v-for="status in statuses"
+                                :key="status"
+                                class="eselon-table-centered"
+                            >
                                 {{ count.format(row.statuses[status].count) }}
                             </td>
                             <td class="eselon-table-centered">

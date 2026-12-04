@@ -29,30 +29,47 @@ function label(value: string) {
                     :aria-label="label(link.label)"
                     preserve-scroll
                 >
-                    <ChevronLeft v-if="index === 0" :size="16" aria-hidden="true" />
-                    <ChevronRight v-else-if="index === links.length - 1" :size="16" aria-hidden="true" />
+                    <ChevronLeft
+                        v-if="index === 0"
+                        :size="16"
+                        aria-hidden="true"
+                    />
+                    <ChevronRight
+                        v-else-if="index === links.length - 1"
+                        :size="16"
+                        aria-hidden="true"
+                    />
                     <template v-else>{{ label(link.label) }}</template>
                 </Link>
-                <button v-else-if="index === 0 || index === links.length - 1" type="button" disabled :aria-label="label(link.label)">
-                    <ChevronLeft v-if="index === 0" :size="16" aria-hidden="true" />
+                <button
+                    v-else-if="index === 0 || index === links.length - 1"
+                    type="button"
+                    disabled
+                    :aria-label="label(link.label)"
+                >
+                    <ChevronLeft
+                        v-if="index === 0"
+                        :size="16"
+                        aria-hidden="true"
+                    />
                     <ChevronRight v-else :size="16" aria-hidden="true" />
                 </button>
                 <span v-else>{{ label(link.label) }}</span>
             </template>
         </template>
         <template v-else>
-        <template v-for="(link, index) in links" :key="index"
-            ><Link
-                v-if="link.url"
-                :href="link.url"
-                :aria-current="link.active ? 'page' : undefined"
-                :class="['sip-tuntas-button', { secondary: !link.active }]"
-                preserve-scroll
-                >{{ label(link.label) }}</Link
-            ><span v-else class="sip-tuntas-muted">{{
-                label(link.label)
-            }}</span></template
-        >
+            <template v-for="(link, index) in links" :key="index"
+                ><Link
+                    v-if="link.url"
+                    :href="link.url"
+                    :aria-current="link.active ? 'page' : undefined"
+                    :class="['sip-tuntas-button', { secondary: !link.active }]"
+                    preserve-scroll
+                    >{{ label(link.label) }}</Link
+                ><span v-else class="sip-tuntas-muted">{{
+                    label(link.label)
+                }}</span></template
+            >
         </template>
     </nav>
 </template>
@@ -91,5 +108,7 @@ function label(value: string) {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
 }
-.pagination-compact button:disabled { opacity: 0.5; }
+.pagination-compact button:disabled {
+    opacity: 0.5;
+}
 </style>

@@ -62,18 +62,18 @@ Kriteria penerimaan: perpindahan anggota, penggantian nama tim, dan penghapusan 
 
 ## Tahap 6 — Validasi dan smoke test
 
-| Area | Skenario wajib | Hasil yang diharapkan |
-| --- | --- | --- |
-| Onboarding | Akun baru melalui endpoint dan browser | Role dapat diberikan; akses kosong sebelum tim, aktif setelah tim sah |
-| Scope | Eselon I dan anak, Eselon II eksplisit, beberapa tim, laporan kosong | Hanya unit sah yang terlihat |
-| Isolasi | Tim A meminta laporan/temuan/rekomendasi/lampiran/surat tim B; mencoba review | Ditolak tanpa metadata atau perubahan data tim B |
-| Agregasi | Pencarian, dashboard, notifikasi, CSV, job ekspor dan unduhan | Tidak mengandung laporan tim lain |
-| Pencabutan | Anggota keluar, tim nonaktif/dihapus, role dicabut, unit dipindah/nonaktif | Request dan job berikutnya menolak cakupan lama |
-| Legacy | Auditor global/inspektorat tersimpan langsung sebagai fixture | Query interaktif dan batch sama-sama menolak |
-| Konflik | Unit sama, induk–anak lintas tim, rangkap dalam tim, reservasi lintas halaman | Ditolak dengan penjelasan yang sesuai |
-| Transaksi | Dua admin mengalokasikan unit yang berkonflik; pencabutan bersamaan review | Tidak ada alokasi tumpang tindih; urutan otorisasi dan commit konsisten |
-| Riwayat | Review lalu pindah/hapus tim | Pemeriksa dan snapshot kewenangan tetap tersimpan |
-| Regresi | APIP/BPK/BPKP, validasi admin, penilaian eksternal, surat tuntas dan penutupan | Alur tetap mengikuti permission dan SOP |
+| Area       | Skenario wajib                                                                 | Hasil yang diharapkan                                                   |
+| ---------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Onboarding | Akun baru melalui endpoint dan browser                                         | Role dapat diberikan; akses kosong sebelum tim, aktif setelah tim sah   |
+| Scope      | Eselon I dan anak, Eselon II eksplisit, beberapa tim, laporan kosong           | Hanya unit sah yang terlihat                                            |
+| Isolasi    | Tim A meminta laporan/temuan/rekomendasi/lampiran/surat tim B; mencoba review  | Ditolak tanpa metadata atau perubahan data tim B                        |
+| Agregasi   | Pencarian, dashboard, notifikasi, CSV, job ekspor dan unduhan                  | Tidak mengandung laporan tim lain                                       |
+| Pencabutan | Anggota keluar, tim nonaktif/dihapus, role dicabut, unit dipindah/nonaktif     | Request dan job berikutnya menolak cakupan lama                         |
+| Legacy     | Auditor global/inspektorat tersimpan langsung sebagai fixture                  | Query interaktif dan batch sama-sama menolak                            |
+| Konflik    | Unit sama, induk–anak lintas tim, rangkap dalam tim, reservasi lintas halaman  | Ditolak dengan penjelasan yang sesuai                                   |
+| Transaksi  | Dua admin mengalokasikan unit yang berkonflik; pencabutan bersamaan review     | Tidak ada alokasi tumpang tindih; urutan otorisasi dan commit konsisten |
+| Riwayat    | Review lalu pindah/hapus tim                                                   | Pemeriksa dan snapshot kewenangan tetap tersimpan                       |
+| Regresi    | APIP/BPK/BPKP, validasi admin, penilaian eksternal, surat tuntas dan penutupan | Alur tetap mengikuti permission dan SOP                                 |
 
 Jalankan tes terarah setelah setiap tahap. Setelah integrasi, jalankan `php artisan test`, `npm run types:check`, `npm run build`, dan `git diff --check`. Jalankan tes transaksi/migrasi pada database PostgreSQL khusus pengujian, bukan `migrate:fresh` pada database dev pengguna.
 

@@ -1,12 +1,12 @@
 # Dokumentasi SIP-TUNTAS
 
-| Metadata | Keterangan |
-| --- | --- |
-| Jenis dokumen | Portal dokumentasi |
-| Status | Referensi implementasi, bukan persetujuan bisnis atau sertifikasi produksi |
-| Pemilik | [TBD: penanggung jawab dokumentasi] |
-| Terakhir diperbarui | 23 November 2026 |
-| Dokumen terkait | [README proyek](../README.md), [Indeks bisnis dan data](rancangan/README.md) |
+| Metadata            | Keterangan                                                                   |
+| ------------------- | ---------------------------------------------------------------------------- |
+| Jenis dokumen       | Portal dokumentasi                                                           |
+| Status              | Referensi implementasi, bukan persetujuan bisnis atau sertifikasi produksi   |
+| Pemilik             | [TBD: penanggung jawab dokumentasi]                                          |
+| Terakhir diperbarui | 23 November 2026                                                             |
+| Dokumen terkait     | [README proyek](../README.md), [Indeks bisnis dan data](rancangan/README.md) |
 
 Dokumen diselaraskan dengan sumber implementasi. Nama berkas bertanggal atau bernama rancangan lama dipertahankan agar tautan tetap bekerja; isinya kini menjelaskan kondisi saat ini, bukan bukti bahwa pemeriksaan lama dijalankan ulang. Hasil pengujian berlaku hanya untuk perintah, waktu, dan lingkungan yang disebutkan.
 
@@ -41,3 +41,5 @@ Dokumen diselaraskan dengan sumber implementasi. Nama berkas bertanggal atau ber
 - [Tinjauan antarmuka](audits/2026-11-04-ui-audit.md): kondisi kode dan pemeriksaan visual yang masih diperlukan.
 - [Status verifikasi](archive/verification-status-2026-10-28.md): cakupan pengujian dan batas kesimpulan.
 - [Kontrak tanggal, waktu, dan SLA](date-time-contract.md)
+
+- [Penuntasan 24 tes yang dilewati](audits/skipped-tests-2026-12-04.md)
