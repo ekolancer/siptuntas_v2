@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { wibDateKey } from '@/lib/dateTime';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 const page = usePage();
@@ -101,7 +102,7 @@ function resetTilt() {
                     </div>
                 </div>
 
-                <p class="auth-footnote">&copy; {{ new Date().getFullYear() }} Badan Nasional Penanggulangan Bencana</p>
+                <p class="auth-footnote">&copy; {{ wibDateKey().slice(0, 4) }} Badan Nasional Penanggulangan Bencana</p>
             </section>
 
             <!-- Panel formulir -->

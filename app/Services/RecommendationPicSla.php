@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Recommendation;
+use App\Support\DateTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -19,14 +20,14 @@ class RecommendationPicSla
         if (! $ids) {
             return [];
         }
-        $today ??= CarbonImmutable::now('Asia/Jakarta')->startOfDay();
+        $today = DateTime::day($today);
         $recs = DB::table('recommendations as r')->join('findings as f', 'f.id', '=', 'r.finding_id')
             ->whereIn('r.id', $ids)->get(['r.id', 'r.created_at', 'r.finding_id', 'r.current_finalization_id', 'r.business_status'])->keyBy('id');
         $events = DB::table('submission_items as si')->join('evidence_submissions as es', 'es.id', '=', 'si.submission_id')
-            ->whereIn('si.recommendation_id', $ids)->where('es.status', 'submitted')
+            ->whereIn('si.recommendation_id', $ids)->where('es.status', 'submitted')->where('es.submitted_at', '<', $today->addDay())
             ->get(['si.recommendation_id as recommendation_id', 'es.submitted_at as at', DB::raw("'submitted' as action")]);
         $returnRows = DB::table('finding_returns')->whereIn('finding_id', $recs->pluck('finding_id')->unique())
-            ->where('destination', 'pic')->get(['finding_id', 'recommendation_ids', 'created_at as at']);
+            ->where('destination', 'pic')->where('created_at', '<', $today->addDay())->get(['finding_id', 'recommendation_ids', 'created_at as at']);
         foreach ($returnRows as $return) {
             foreach (array_map('intval', json_decode($return->recommendation_ids, true) ?: []) as $id) {
                 if (in_array($id, $ids, true)) {
@@ -36,11 +37,11 @@ class RecommendationPicSla
         }
         $snapshots = DB::table('finalization_items as fi')->join('finalization_batches as fb', 'fb.id', '=', 'fi.finalization_batch_id')
             ->join('recommendations as r', 'r.id', '=', 'fi.recommendation_id')->whereColumn('r.current_finalization_id', 'fb.id')->whereColumn('fi.recommendation_version', 'r.content_version')
-            ->whereIn('fi.recommendation_id', $ids)->where('fi.final_status', 'SS')->where('fb.finalized_at', '<=', $today->endOfDay())
+            ->whereIn('fi.recommendation_id', $ids)->where('fi.final_status', 'SS')->where('fb.finalized_at', '<', $today->addDay())
             ->orderBy('fb.finalized_at')->get(['fi.recommendation_id', 'fi.sla_pic_days', 'fi.sla_thresholds']);
         $finals = DB::table('finalization_items as fi')->join('finalization_batches as fb', 'fb.id', '=', 'fi.finalization_batch_id')
             ->join('recommendations as r', 'r.id', '=', 'fi.recommendation_id')->whereColumn('r.current_finalization_id', 'fb.id')->whereColumn('fi.recommendation_version', 'r.content_version')
-            ->whereIn('fi.recommendation_id', $ids)->where('fi.final_status', 'SS')->where('fb.finalized_at', '<=', $today->endOfDay())
+            ->whereIn('fi.recommendation_id', $ids)->where('fi.final_status', 'SS')->where('fb.finalized_at', '<', $today->addDay())
             ->orderBy('fb.finalized_at')->get(['fi.recommendation_id', 'fb.finalized_at'])->groupBy('recommendation_id');
         $grouped = $events->groupBy('recommendation_id');
         $results = [];
@@ -56,16 +57,18 @@ class RecommendationPicSla
                     'days' => $dayCount, 'paused' => false, 'finished' => $rec->business_status === 'SS',
                     'running' => $rec->business_status !== 'SS', 'days_remaining' => 0,
                     'finished_at' => $rec->business_status === 'SS' ? $imported->cutoff_date : null,
+                    'days_overdue' => $rec->business_status === 'SS' ? 0 : $dayCount,
+                    'category' => $rec->business_status === 'SS' ? ['key' => 'completed', 'name' => 'Sesuai data pada tanggal acuan'] : ['key' => 'overdue', 'name' => 'Lewat SLA'],
                     'thresholds' => $currentSettings, 'historical' => true, 'cutoff_date' => $imported->cutoff_date,
                 ];
 
                 continue;
             }
-            $start = CarbonImmutable::parse($rec->created_at)->setTimezone('Asia/Jakarta')->startOfDay();
+            $start = DateTime::day(DateTime::instant($rec->created_at));
             $days = [];
             $running = true;
-            foreach (($grouped->get($rec->id) ?? collect())->sortBy(fn ($event) => CarbonImmutable::parse($event->at)->getTimestamp().':'.($event->action === 'submitted' ? '0' : '1')) as $event) {
-                $date = CarbonImmutable::parse($event->at)->setTimezone('Asia/Jakarta')->startOfDay();
+            foreach (($grouped->get($rec->id) ?? collect())->sortBy(fn ($event) => DateTime::instant($event->at)->getTimestamp().':'.($event->action === 'submitted' ? '0' : '1')) as $event) {
+                $date = DateTime::day(DateTime::instant($event->at));
                 if ($event->action === 'submitted' && $running) {
                     $this->includeDates($days, $start, $date);
                     $running = false;
@@ -77,14 +80,14 @@ class RecommendationPicSla
             $final = $finals->get($rec->id)?->last();
             $finished = $final !== null;
             if ($finished) {
-                $finishedAt = CarbonImmutable::parse($final->finalized_at)->setTimezone('Asia/Jakarta')->startOfDay();
-                $events = ($grouped->get($rec->id) ?? collect())->filter(fn ($event) => CarbonImmutable::parse($event->at)->setTimezone('Asia/Jakarta')->startOfDay()->lessThanOrEqualTo($finishedAt));
-                $start = CarbonImmutable::parse($rec->created_at)->setTimezone('Asia/Jakarta')->startOfDay();
+                $finishedAt = DateTime::day(DateTime::instant($final->finalized_at));
+                $events = ($grouped->get($rec->id) ?? collect())->filter(fn ($event) => DateTime::day(DateTime::instant($event->at))->lessThanOrEqualTo($finishedAt));
+                $start = DateTime::day(DateTime::instant($rec->created_at));
                 $days = [];
                 $running = true;
                 $cutoff = $finishedAt;
-                foreach ($events->sortBy(fn ($event) => CarbonImmutable::parse($event->at)->getTimestamp().':'.($event->action === 'submitted' ? '0' : '1')) as $event) {
-                    $date = CarbonImmutable::parse($event->at)->setTimezone('Asia/Jakarta')->startOfDay();
+                foreach ($events->sortBy(fn ($event) => DateTime::instant($event->at)->getTimestamp().':'.($event->action === 'submitted' ? '0' : '1')) as $event) {
+                    $date = DateTime::day(DateTime::instant($event->at));
                     if ($event->action === 'submitted' && $running) {
                         $this->includeDates($days, $start, $date);
                         $running = false;
@@ -102,10 +105,13 @@ class RecommendationPicSla
             $running = $running && ! $finished;
             $snapshot = $snapshots->where('recommendation_id', $rec->id)->last();
             $dayCount = $finished && $snapshot?->sla_pic_days !== null ? (int) $snapshot->sla_pic_days : count($days);
+            $thresholds = $snapshot ? (json_decode($snapshot->sla_thresholds ?? 'null', true) ?? $currentSettings) : $currentSettings;
             $results[$rec->id] = ['days' => $dayCount, 'paused' => ! $running && ! $finished, 'finished' => $finished,
-                'running' => $running, 'days_remaining' => max(0, (int) (json_decode($snapshot->sla_thresholds ?? 'null', true)['sla.critical_days'] ?? RecommendationAgeSla::DEFAULTS['sla.critical_days']) - $dayCount),
-                'finished_at' => $final?->finalized_at,
-                'thresholds' => $snapshot ? json_decode($snapshot->sla_thresholds, true) : $currentSettings];
+                'running' => $running, 'days_remaining' => $finished ? 0 : max(0, (int) $thresholds['sla.critical_days'] - $dayCount),
+                'days_overdue' => max(0, $dayCount - (int) $thresholds['sla.critical_days']),
+                'category' => RecommendationAgeSla::classify($dayCount, $thresholds),
+                'finished_at' => $final ? DateTime::instant($final->finalized_at)->utc()->toISOString() : null,
+                'thresholds' => $thresholds];
         }
 
         return $results;
@@ -117,9 +123,9 @@ class RecommendationPicSla
      */
     public function snapshot(Recommendation $recommendation, array $settings, ?CarbonImmutable $at = null): array
     {
-        $result = $this->evaluate($recommendation, $at?->startOfDay());
+        $result = $this->evaluate($recommendation, $at);
         $result['thresholds'] = $settings;
-        $result['category'] = RecommendationAgeSla::classify($result['days'], $settings);
+        $result['category'] = ($result['historical'] ?? false) ? $result['category'] : RecommendationAgeSla::classify($result['days'], $settings);
 
         return $result;
     }

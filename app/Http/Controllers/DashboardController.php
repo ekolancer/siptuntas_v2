@@ -7,6 +7,7 @@ use App\Services\FindingWorkflow;
 use App\Services\RecommendationAgeSla;
 use App\Services\RecommendationPicSla;
 use App\Services\SettingsService;
+use App\Support\DateTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -22,7 +23,7 @@ class DashboardController extends Controller
             $slaReminder = $this->slaReminderSummary();
         }
         if (! $access->permissionAllowed($request->user(), 'dashboards.view')) {
-            return Inertia::render('Dashboard', ['accessPending' => $access->assignment($request->user()) === null, 'slaReminder' => $slaReminder]);
+            return Inertia::render('Dashboard', DateTime::payload(['accessPending' => $access->assignment($request->user()) === null, 'slaReminder' => $slaReminder]));
         }
 
         $filters = $request->validate([
@@ -152,9 +153,8 @@ class DashboardController extends Controller
                     }
                 }
                 if ($tracksAge || $scope === 'audited_eselon2') {
-                    $sla = $slaResults[$item->recommendation_id] ?? ['days' => 0, 'paused' => false, 'running' => false, 'finished' => false, 'days_remaining' => 60];
-                    $ageDays = $sla['days'];
-                    $ageCategory = ($sla['historical'] ?? false) ? 'overdue' : RecommendationAgeSla::classify($ageDays, $sla['thresholds'] ?? $slaSettings)['key'];
+                    $sla = $slaResults[$item->recommendation_id] ?? ['days' => 0, 'paused' => false, 'running' => false, 'finished' => false, 'days_remaining' => 0, 'days_overdue' => 0, 'category' => ['name' => 'Belum tersedia', 'key' => 'normal']];
+                    $ageCategory = $sla['category']['key'];
                     if ($tracksAge) {
                         foreach ($slaBuckets as $index => $bucket) {
                             if ($bucket['key'] === $ageCategory) {
@@ -167,11 +167,11 @@ class DashboardController extends Controller
                         $slaCounts[$sla['paused'] ? 'paused' : $ageCategory]++;
                     }
                     if ($scope === 'audited_eselon2') {
-                        $picSla[$sla['paused'] ? 'paused' : RecommendationAgeSla::classify($ageDays, $slaSettings)['key']]++;
+                        $picSla[$sla['paused'] ? 'paused' : $sla['category']['key']]++;
                     }
                 }
                 if ($scope === 'audited_eselon2' && isset($picStages[$item->workflow_stage]) && $queued) {
-                    $picSlaDetail = $slaResults[$item->recommendation_id] ?? ['days' => 0, 'paused' => false, 'running' => false, 'finished' => false, 'days_remaining' => 60];
+                    $picSlaDetail = $slaResults[$item->recommendation_id] ?? ['days' => 0, 'paused' => false, 'running' => false, 'finished' => false, 'days_remaining' => 0, 'days_overdue' => 0, 'category' => ['name' => 'Belum tersedia', 'key' => 'normal']];
                     $picGroup = $picStages[$item->workflow_stage];
                     if ($picShown[$picGroup] < 10) {
                         $picShown[$picGroup]++;
@@ -179,8 +179,8 @@ class DashboardController extends Controller
                             'report_number' => $item->report_number,
                             'source' => $item->source, 'stage' => $item->workflow_stage, 'group' => $picStages[$item->workflow_stage],
                             'sla_days' => $picSlaDetail['days'], 'days_remaining' => $picSlaDetail['days_remaining'],
-                            'days_overdue' => max(0, $picSlaDetail['days'] - (int) ($slaSettings['sla.critical_days'] ?? 60)),
-                            'sla_status' => $picSlaDetail['paused'] ? 'Dijeda' : RecommendationAgeSla::classify($picSlaDetail['days'], $slaSettings)['name'],
+                            'days_overdue' => $picSlaDetail['days_overdue'],
+                            'sla_status' => $picSlaDetail['paused'] ? 'Dijeda' : $picSlaDetail['category']['name'],
                             'sla_paused' => $picSlaDetail['paused']];
                     }
                 }
@@ -233,7 +233,7 @@ class DashboardController extends Controller
         unset($unitRow);
         $analytics = ['rows' => array_values($rows), 'totals' => $totals];
 
-        return Inertia::render('Dashboard', [
+        return Inertia::render('Dashboard', DateTime::payload([
             'analytics' => $analytics,
             'slaReminder' => $slaReminder,
             'scope' => $scope,
@@ -257,7 +257,7 @@ class DashboardController extends Controller
                 'sources' => $options->pluck('source')->unique()->sort()->values(),
                 'units' => $filterUnits,
             ],
-        ]);
+        ]));
     }
 
     private function completedPercent(int $completed, int $total): float
@@ -289,7 +289,7 @@ class DashboardController extends Controller
             if (! $picHasItem || ! $age || $age['paused'] || $age['finished']) {
                 continue;
             }
-            $category = ($age['historical'] ?? false) ? 'overdue' : RecommendationAgeSla::classify($age['days'], $settings)['key'];
+            $category = $age['category']['key'];
             if (! in_array($category, ['critical', 'overdue'], true)) {
                 continue;
             }

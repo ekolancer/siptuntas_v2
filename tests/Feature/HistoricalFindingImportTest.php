@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\HistoricalFindingWorkbook;
 use App\Services\RecommendationPicSla;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -193,6 +194,37 @@ class HistoricalFindingImportTest extends TestCase
         $this->assertSame('closed', DB::table('audit_reports')->value('lifecycle_status'));
         $this->assertDatabaseHas('report_lifecycle_events', ['to_status' => 'closed']);
         unlink($path);
+    }
+
+    public function test_cutoff_status_and_sla_are_independent_of_reference_timezone(): void
+    {
+        $path = $this->workbook();
+        try {
+            $preview = app(HistoricalFindingWorkbook::class)->preview($path, '2026-11-16');
+            $this->postJson('/laporan/impor-historis', [
+                'file' => new UploadedFile($path, 'history.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
+                'cutoff_date' => '2026-11-16', 'digest' => $preview['digest'], 'confirm' => true,
+            ])->assertOk();
+        } finally {
+            unlink($path);
+        }
+        $recommendations = DB::table('recommendations')->orderBy('id')->get();
+        $sla = app(RecommendationPicSla::class);
+        $at = CarbonImmutable::parse('2026-11-16T17:00:00Z');
+        foreach ($recommendations as $recommendation) {
+            $result = $sla->evaluate($recommendation->id, $at);
+            $this->assertSame($result, $sla->evaluate($recommendation->id, $at->setTimezone('America/Los_Angeles')));
+            $this->assertSame(0, $result['days_remaining']);
+            if ($recommendation->business_status === 'SS') {
+                $this->assertTrue($result['finished']);
+                $this->assertSame('2026-11-16', $result['finished_at']);
+                $this->assertSame(0, $result['days_overdue']);
+            } else {
+                $this->assertFalse($result['finished']);
+                $this->assertSame('overdue', $result['category']['key']);
+                $this->assertSame(1, $result['days_overdue']);
+            }
+        }
     }
 
     public function test_historical_details_apply_evidence_and_finalization_permissions(): void

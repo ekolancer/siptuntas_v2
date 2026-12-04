@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Services\AccessService;
 use App\Services\SettingsService;
+use App\Support\DateTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Middleware;
@@ -60,11 +61,11 @@ class HandleInertiaRequests extends Middleware
             ],
             'security' => fn () => ['totp_required' => $request->user() ? (bool) app(SettingsService::class)->get('security.totp_required', false) : false],
             'auth' => [
-                'user' => $request->user(),
+                'user' => DateTime::payload($request->user()),
                 'permissions' => $request->user() ? app(AccessService::class)->permissions($request->user()) : [],
-                'assignment' => $request->user() ? app(AccessService::class)->assignment($request->user()) : null,
+                'assignment' => $request->user() ? DateTime::payload(app(AccessService::class)->assignment($request->user())) : null,
             ],
-            'impersonation' => $impersonation,
+            'impersonation' => DateTime::payload($impersonation),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

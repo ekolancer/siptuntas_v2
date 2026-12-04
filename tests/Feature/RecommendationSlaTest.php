@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\RecommendationAgeSla;
 use App\Services\RecommendationPicSla;
 use App\Services\ReportSla;
+use App\Services\SettingsService;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -129,6 +130,52 @@ class RecommendationSlaTest extends TestCase
             ->where('finding.recommendations.0.sla.days', 1)
             ->where('finding.recommendations.0.sla.category', 'Normal')
             ->where('finding.recommendations.0.sla.paused', false));
+    }
+
+    public function test_sla_uses_the_wib_day_when_the_reference_instant_is_utc(): void
+    {
+        $report = $this->report();
+        $recommendation = $report->findings()->firstOrFail()->recommendations()->firstOrFail();
+        $recommendation->update(['created_at' => '2026-12-31 23:59:00']);
+        $report->update(['created_at' => '2026-12-31 23:59:00']);
+        $sla = app(RecommendationPicSla::class);
+        $before = CarbonImmutable::parse('2026-12-31T16:59:59Z');
+        $after = CarbonImmutable::parse('2026-12-31T17:00:00Z');
+        $this->assertSame(1, $sla->evaluate($recommendation, $before)['days']);
+        $this->assertSame(2, $sla->evaluate($recommendation, $after)['days']);
+        $this->assertSame($sla->evaluate($recommendation, $after), $sla->evaluate($recommendation, $after->setTimezone('America/Los_Angeles')));
+        $this->assertSame(1, app(ReportSla::class)->days($report, $before));
+        $this->assertSame(2, app(ReportSla::class)->days($report, $after));
+    }
+
+    public function test_future_submissions_do_not_pause_an_earlier_sla_day(): void
+    {
+        $report = $this->report();
+        $finding = $report->findings()->firstOrFail();
+        $recommendation = $finding->recommendations()->firstOrFail();
+        $recommendation->update(['created_at' => '2026-11-01 10:00:00']);
+        $submission = DB::table('evidence_submissions')->insertGetId(['finding_id' => $finding->id, 'revision_no' => 1,
+            'finding_content_version' => 1, 'status' => 'submitted', 'submitted_at' => '2026-11-03 00:00:00',
+            'created_at' => '2026-11-03 00:00:00', 'updated_at' => '2026-11-03 00:00:00']);
+        DB::table('submission_items')->insert(['submission_id' => $submission, 'recommendation_id' => $recommendation->id,
+            'recommendation_version' => 1, 'followup_description' => 'Future evidence']);
+        $result = app(RecommendationPicSla::class)->evaluate($recommendation, CarbonImmutable::parse('2026-11-02', 'Asia/Jakarta'));
+        $this->assertSame(2, $result['days']);
+        $this->assertTrue($result['running']);
+    }
+
+    public function test_remaining_days_follow_configured_sla_instead_of_the_default_sixty_days(): void
+    {
+        $recommendation = $this->report()->findings()->firstOrFail()->recommendations()->firstOrFail();
+        $recommendation->update(['created_at' => '2026-11-01 10:00:00']);
+        app(SettingsService::class)->put('sla.recommendation_age', [
+            'sla.normal_days' => 40, 'sla.urgent_days' => 70, 'sla.critical_days' => 90,
+        ], null);
+        $result = app(RecommendationPicSla::class)->evaluate($recommendation, CarbonImmutable::parse('2026-11-10', 'Asia/Jakarta'));
+        $this->assertSame(10, $result['days']);
+        $this->assertSame(80, $result['days_remaining']);
+        $this->assertSame('normal', $result['category']['key']);
+        $this->assertSame(0, $result['days_overdue']);
     }
 
     private function report(): AuditReport

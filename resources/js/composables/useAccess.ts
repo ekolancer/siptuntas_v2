@@ -20,11 +20,4 @@ export function money(value: unknown): string {
     const [whole, decimal] = raw.split('.');
     return `Rp${whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${decimal && decimal !== '00' ? ',' + decimal : ''}`;
 }
-export function dateTime(value: unknown): string {
-    if (!value || (typeof value !== 'string' && typeof value !== 'number'))
-        return 'Belum tersedia';
-    const date = new Date(String(value));
-    return Number.isNaN(date.getTime())
-        ? String(value)
-        : date.toLocaleString('id-ID');
-}
+export { formatInstant as dateTime } from '@/lib/dateTime';

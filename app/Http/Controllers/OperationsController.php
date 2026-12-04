@@ -8,6 +8,7 @@ use App\Services\AuditService;
 use App\Services\GlobalPalette;
 use App\Services\RecommendationAgeSla;
 use App\Services\SettingsService;
+use App\Support\DateTime;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,7 +48,7 @@ class OperationsController extends Controller
         $applicationErrors = DB::table('monitoring_checks')->where('check_code', 'application_errors')->latest('checked_at')->first();
         $checks[] = ['name' => 'Ambang error aplikasi', 'status' => $applicationErrors->status ?? 'pending', 'checked_at' => $applicationErrors->checked_at ?? null, 'details' => 'Pemeriksaan terjadwal terhadap maksimal 1 MiB log terbaru hari ini.'];
 
-        return Inertia::render('Operations/Index', ['checks' => $checks, 'metrics' => ['failed_jobs' => DB::table('failed_jobs')->count(), 'queue_pending' => DB::table('jobs')->count(), 'audit_events' => DB::table('audit_logs')->where('occurred_at', '>=', now()->startOfDay())->count()]]);
+        return Inertia::render('Operations/Index', DateTime::payload(['checks' => $checks, 'metrics' => ['failed_jobs' => DB::table('failed_jobs')->count(), 'queue_pending' => DB::table('jobs')->count(), 'audit_events' => DB::table('audit_logs')->where('occurred_at', '>=', now()->startOfDay())->count()]]));
     }
 
     private function auditQuery(Request $request): Builder
@@ -77,12 +78,12 @@ class OperationsController extends Controller
                 });
             });
         }
-        $v = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from', 'action' => 'nullable|string|max:100', 'module' => 'nullable|string|max:100', 'result' => 'nullable|in:succeeded,failed,denied', 'actor' => 'nullable|integer', 'request_id' => 'nullable|uuid', 'search' => 'nullable|string|max:100']);
+        $v = $request->validate(['from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d|after_or_equal:from', 'action' => 'nullable|string|max:100', 'module' => 'nullable|string|max:100', 'result' => 'nullable|in:succeeded,failed,denied', 'actor' => 'nullable|integer', 'request_id' => 'nullable|uuid', 'search' => 'nullable|string|max:100']);
         if (! empty($v['from'])) {
-            $q->where('occurred_at', '>=', $v['from'].' 00:00:00');
+            $q->where('occurred_at', '>=', DateTime::cutoff($v['from'])->startOfDay());
         }
         if (! empty($v['to'])) {
-            $q->where('occurred_at', '<=', $v['to'].' 23:59:59');
+            $q->where('occurred_at', '<', DateTime::cutoff($v['to'])->addDay()->startOfDay());
         }
         foreach (['action', 'module', 'result', 'request_id'] as $k) {
             if (! empty($v[$k])) {
@@ -103,7 +104,7 @@ class OperationsController extends Controller
     {
         $this->access->authorize($request->user(), 'audit_logs.view');
 
-        return Inertia::render('Admin/Index', ['resource' => 'audit_logs', 'title' => 'Audit aktivitas', 'baseUrl' => '/operasional/audit', 'fields' => [], 'options' => [], 'records' => $this->auditQuery($request)->orderByDesc('id')->paginate(30)->withQueryString(), 'permissions' => ['create' => false, 'update' => false, 'archive' => false, 'export' => $this->access->permissionAllowed($request->user(), 'audit_logs.export')], 'filters' => $request->only(['search', 'from', 'to', 'action', 'module', 'result', 'actor', 'request_id'])]);
+        return Inertia::render('Admin/Index', DateTime::payload(['resource' => 'audit_logs', 'title' => 'Audit aktivitas', 'baseUrl' => '/operasional/audit', 'fields' => [], 'options' => [], 'records' => $this->auditQuery($request)->orderByDesc('id')->paginate(30)->withQueryString(), 'permissions' => ['create' => false, 'update' => false, 'archive' => false, 'export' => $this->access->permissionAllowed($request->user(), 'audit_logs.export')], 'filters' => $request->only(['search', 'from', 'to', 'action', 'module', 'result', 'actor', 'request_id'])]));
     }
 
     public function exportAudit(Request $request): StreamedResponse
@@ -118,9 +119,9 @@ class OperationsController extends Controller
             if ($out === false) {
                 throw new \RuntimeException('Cannot open export stream.');
             }
-            fputcsv($out, ['Waktu', 'Pelaksana', 'Modul', 'Aksi', 'Hasil', 'Objek', 'ID objek', 'Request ID']);
+            fputcsv($out, ['Waktu (WIB)', 'Pelaksana', 'Modul', 'Aksi', 'Hasil', 'Objek', 'ID objek', 'Request ID']);
             foreach ($query->orderBy('id')->cursor() as $row) {
-                $cells = [$row->occurred_at, $row->actor_user_id, $row->module, $row->action, $row->result, $row->resource_type, $row->resource_id, $row->request_id];
+                $cells = [DateTime::display($row->occurred_at), $row->actor_user_id, $row->module, $row->action, $row->result, $row->resource_type, $row->resource_id, $row->request_id];
                 fputcsv($out, array_map(fn ($s) => preg_match('/^[\s]*[=+@\-]/u', (string) $s) ? "'".$s : $s, $cells));
             }fclose($out);
         }, 'sip-tuntas-audit-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'no-store']);
@@ -155,7 +156,11 @@ class OperationsController extends Controller
             if (! is_array($r)) {
                 continue;
             }
-            $time = substr((string) ($r['datetime'] ?? ''), 0, 10);
+            try {
+                $time = DateTime::instant($r['datetime'] ?? '')->setTimezone(DateTime::ZONE)->toDateString();
+            } catch (\Throwable) {
+                continue;
+            }
             if (! empty($v['from']) && $time < $v['from']) {
                 continue;
             }
@@ -188,7 +193,7 @@ class OperationsController extends Controller
         $page = max(1, (int) $request->input('page', 1));
         $pagination = new LengthAwarePaginator(array_slice($rows, ($page - 1) * 25, 25), count($rows), 25, $page, ['path' => $request->url(), 'query' => $request->query()]);
 
-        return Inertia::render('Admin/Index', ['resource' => 'system_logs', 'title' => 'Log Operasional', 'baseUrl' => '/operasional/log', 'fields' => [], 'options' => [], 'records' => $pagination, 'permissions' => ['create' => false, 'update' => false, 'archive' => false, 'export' => $this->access->permissionAllowed($request->user(), 'system_logs.export')], 'filters' => $request->only(['search', 'from', 'to', 'level', 'request_id'])]);
+        return Inertia::render('Admin/Index', DateTime::payload(['resource' => 'system_logs', 'title' => 'Log Operasional', 'baseUrl' => '/operasional/log', 'fields' => [], 'options' => [], 'records' => $pagination, 'permissions' => ['create' => false, 'update' => false, 'archive' => false, 'export' => $this->access->permissionAllowed($request->user(), 'system_logs.export')], 'filters' => $request->only(['search', 'from', 'to', 'level', 'request_id'])]));
     }
 
     public function exportSystemLogs(Request $request): StreamedResponse
@@ -245,7 +250,7 @@ class OperationsController extends Controller
         }
         $values = array_filter($values, fn ($key) => in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
 
-        return Inertia::render('Settings/Platform', ['settings' => $values, 'paletteFields' => $paletteFields, 'smtp_password_configured' => in_array('smtp', $allowed, true) && $this->settings->get('smtp.password') !== null, 'allowedGroups' => $allowed, 'canTestSmtp' => $this->access->permissionAllowed($request->user(), 'settings.smtp.test')]);
+        return Inertia::render('Settings/Platform', DateTime::payload(['settings' => $values, 'paletteFields' => $paletteFields, 'smtp_password_configured' => in_array('smtp', $allowed, true) && $this->settings->get('smtp.password') !== null, 'allowedGroups' => $allowed, 'canTestSmtp' => $this->access->permissionAllowed($request->user(), 'settings.smtp.test')]));
     }
 
     public function updateSettings(Request $request): RedirectResponse

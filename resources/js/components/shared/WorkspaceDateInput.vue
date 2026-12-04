@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCalendarDate, wibDateKey, wibDateTimeInput } from '@/lib/dateTime';
 import {
     computed,
     nextTick,
@@ -20,29 +21,22 @@ const calendarOpen = ref(false);
 provide('sip-tuntas-dialog-container', dialog);
 const monthOptions = Array.from({ length: 12 }, (_, index) => ({
     value: index,
-    label: new Date(2026, index, 1).toLocaleDateString('id-ID', {
-        month: 'long',
+    label: new Date(Date.UTC(2026, index, 1)).toLocaleDateString('id-ID', {
+        month: 'long', timeZone: 'UTC',
     }),
 }));
 const yearOptions = computed(() =>
     Array.from({ length: 121 }, (_, index) => year.value - 60 + index),
 );
-const selectedLabel = computed(() =>
-    selected.value
-        ? new Date(selected.value + 'T12:00:00').toLocaleDateString('id-ID', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-          })
-        : 'Pilih tanggal pada kalender',
-);
+const selectedLabel = computed(() => selected.value
+    ? formatCalendarDate(selected.value, { weekday: 'long', month: 'long' })
+    : 'Pilih tanggal pada kalender');
 const input = ref<InstanceType<typeof Input>>();
 const generatedId = useId();
 const headingId = computed(() => `${attrs.id ?? generatedId}-calendar-title`);
-const now = new Date();
-const month = ref(now.getMonth());
-const year = ref(now.getFullYear());
+const now = new Date(wibDateKey() + 'T00:00:00Z');
+const month = ref(now.getUTCMonth());
+const year = ref(now.getUTCFullYear());
 const selected = ref('');
 const hours = ref('00');
 const minutes = ref('00');
@@ -51,19 +45,19 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (day: number) =>
     `${year.value}-${pad(month.value + 1)}-${pad(day)}`;
 const monthName = computed(() =>
-    new Date(year.value, month.value).toLocaleDateString('id-ID', {
+    new Date(Date.UTC(year.value, month.value)).toLocaleDateString('id-ID', {
         month: 'long',
-        year: 'numeric',
+        year: 'numeric', timeZone: 'UTC',
     }),
 );
 const offset = computed(
-    () => (new Date(year.value, month.value, 1).getDay() + 6) % 7,
+    () => (new Date(Date.UTC(year.value, month.value, 1)).getUTCDay() + 6) % 7,
 );
 const dayCount = computed(() =>
-    new Date(year.value, month.value + 1, 0).getDate(),
+    new Date(Date.UTC(year.value, month.value + 1, 0)).getUTCDate(),
 );
 const value = computed(() =>
-    String(model.value ?? '')
+    (props.withTime ? wibDateTimeInput(String(model.value ?? '')) : String(model.value ?? ''))
         .replace(' ', 'T')
         .slice(0, props.withTime ? 16 : 10),
 );
@@ -80,15 +74,11 @@ watchEffect(
         );
         let message = '';
         if (match) {
-            const date = new Date(
-                Number(match[1]),
-                Number(match[2]) - 1,
-                Number(match[3]),
-            );
+            const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
             if (
-                date.getFullYear() !== Number(match[1]) ||
-                date.getMonth() !== Number(match[2]) - 1 ||
-                date.getDate() !== Number(match[3]) ||
+                date.getUTCFullYear() !== Number(match[1]) ||
+                date.getUTCMonth() !== Number(match[2]) - 1 ||
+                date.getUTCDate() !== Number(match[3]) ||
                 (props.withTime &&
                     (Number(match[4]) > 23 || Number(match[5]) > 59))
             )
@@ -110,9 +100,9 @@ function open() {
         Number(parsed[2]) <= 12 &&
         Number(parsed[3]) >= 1 &&
         Number(parsed[3]) <=
-            new Date(Number(parsed[1]), Number(parsed[2]), 0).getDate();
-    year.value = valid ? Number(parsed[1]) : now.getFullYear();
-    month.value = valid ? Number(parsed[2]) - 1 : now.getMonth();
+            new Date(Date.UTC(Number(parsed[1]), Number(parsed[2]), 0)).getUTCDate();
+    year.value = valid ? Number(parsed[1]) : now.getUTCFullYear();
+    month.value = valid ? Number(parsed[2]) - 1 : now.getUTCMonth();
     selected.value = valid ? value.value.slice(0, 10) : '';
     hours.value = value.value.slice(11, 13) || '00';
     minutes.value = value.value.slice(14, 16) || '00';
@@ -125,9 +115,9 @@ function open() {
     );
 }
 function moveMonth(delta: number) {
-    const next = new Date(year.value, month.value + delta, 1);
-    year.value = next.getFullYear();
-    month.value = next.getMonth();
+    const next = new Date(Date.UTC(year.value, month.value + delta, 1));
+    year.value = next.getUTCFullYear();
+    month.value = next.getUTCMonth();
 }
 function choose(day: number) {
     selected.value = iso(day);
@@ -147,12 +137,12 @@ function navigate(event: KeyboardEvent, day: number) {
     ];
     if (delta === undefined) return;
     event.preventDefault();
-    const next = new Date(year.value, month.value, day + delta);
-    year.value = next.getFullYear();
-    month.value = next.getMonth();
+    const next = new Date(Date.UTC(year.value, month.value, day + delta));
+    year.value = next.getUTCFullYear();
+    month.value = next.getUTCMonth();
     void nextTick(() =>
         dialog.value
-            ?.querySelector<HTMLButtonElement>(`[data-day="${next.getDate()}"]`)
+            ?.querySelector<HTMLButtonElement>(`[data-day="${next.getUTCDate()}"]`)
             ?.focus(),
     );
 }
@@ -198,7 +188,7 @@ function onEnter(event: KeyboardEvent) {
         >
             <header>
                 <h2 :id="headingId">
-                    {{ withTime ? 'Pilih tanggal dan waktu' : 'Pilih tanggal' }}
+                    {{ withTime ? 'Pilih tanggal dan waktu (WIB)' : 'Pilih tanggal' }}
                 </h2>
                 <button
                     type="button"
@@ -212,7 +202,7 @@ function onEnter(event: KeyboardEvent) {
                 <CalendarDays :size="22" aria-hidden="true" />
                 <div>
                     <span>{{
-                        withTime ? 'Tanggal & waktu' : 'Tanggal pilihan'
+                        withTime ? 'Tanggal & waktu (WIB)' : 'Tanggal pilihan'
                     }}</span
                     ><strong>{{ selectedLabel }}</strong>
                 </div>
@@ -316,13 +306,13 @@ function onEnter(event: KeyboardEvent) {
                     class="sip-tuntas-button secondary"
                     :disabled="
                         outsideBounds(
-                            `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+                            `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())}`,
                         )
                     "
                     @click="
-                        selected = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-                        year = now.getFullYear();
-                        month = now.getMonth();
+                        selected = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())}`;
+                        year = now.getUTCFullYear();
+                        month = now.getUTCMonth();
                     "
                 >
                     Hari ini</button

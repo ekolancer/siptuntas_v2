@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Jobs\BuildReportExport;
 use App\Services\AccessService;
 use App\Services\AuditService;
+use App\Support\DateTime;
 use App\Support\PublicId;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,12 +17,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportController extends Controller
 {
-    /** @return LengthAwarePaginator<int, \stdClass> */
-    public function index(Request $request, AccessService $access): LengthAwarePaginator
+    /** @return array<string, mixed> */
+    public function index(Request $request, AccessService $access): array
     {
         $access->authorize($request->user(), 'reports.export');
 
-        return DB::table('export_jobs')->where('requested_by', $request->user()->id)->latest()->paginate(20);
+        return DateTime::payload(DB::table('export_jobs')->where('requested_by', $request->user()->id)->latest()->paginate(20));
     }
 
     public function store(Request $request, AccessService $access, AuditService $audit): RedirectResponse|JsonResponse

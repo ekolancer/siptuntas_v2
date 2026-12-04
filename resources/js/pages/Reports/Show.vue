@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCalendarDate, formatInstant } from '@/lib/dateTime';
 import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
 import ActionTooltip from '@/components/shared/ActionTooltip.vue';
@@ -77,27 +78,8 @@ const props = defineProps<{
     units: Unit[];
 }>();
 const { can } = useAccess();
-const dateFormatter = new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-});
-const timeFormatter = new Intl.DateTimeFormat('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone: 'Asia/Jakarta',
-});
 function reportDate(value: string, withTime = false) {
-    // Database timestamps without an offset are stored in UTC.
-    const normalized = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(value)
-        ? value.replace(' ', 'T') + 'Z'
-        : value;
-    const date = new Date(normalized);
-    if (Number.isNaN(date.getTime())) return 'Belum tersedia';
-    const formatted = dateFormatter.format(date);
-    return withTime ? `${formatted} · ${timeFormatter.format(date).replace(':', '.')} WIB` : formatted;
+    return withTime ? formatInstant(value) : formatCalendarDate(value);
 }
 const historicalNote = computed(() => {
     const historical = props.report.historical_import;

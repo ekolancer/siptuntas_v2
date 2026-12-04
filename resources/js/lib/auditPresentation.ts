@@ -1,3 +1,4 @@
+import { formatCalendarDate, formatInstantPart } from '@/lib/dateTime';
 function scalar(value: unknown): string {
     return typeof value === 'string' ||
         typeof value === 'number' ||
@@ -228,24 +229,9 @@ export function auditResult(value: unknown): string {
 }
 export function auditDate(value: unknown, time = false): string {
     if (!value) return 'Tidak tercatat';
-    const raw = scalar(value);
-    const normalized =
-        /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(raw)
-            ? raw.replace(' ', 'T') + '+07:00'
-            : raw;
-    const date = new Date(normalized);
-    if (Number.isNaN(date.getTime())) return scalar(value);
-    return new Intl.DateTimeFormat('id-ID', {
-        timeZone: 'Asia/Jakarta',
-        ...(time
-            ? {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                  hour12: false,
-              }
-            : { day: 'numeric', month: 'short', year: 'numeric' }),
-    }).format(date);
+    return formatInstantPart(value, time
+        ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }
+        : { day: 'numeric', month: 'short', year: 'numeric' });
 }
 export function auditRoute(value: unknown): string {
     const routes: Record<string, string> = {
@@ -318,6 +304,7 @@ export function auditValue(value: unknown, key = ''): string {
             : value
               ? 'Ya'
               : 'Tidak';
+    if (key.endsWith('_date') && typeof value === 'string') return formatCalendarDate(value);
     if (key.endsWith('_at') && typeof value === 'string')
         return `${auditDate(value)}, ${auditDate(value, true)} WIB`;
     if (key === 'scope_type')

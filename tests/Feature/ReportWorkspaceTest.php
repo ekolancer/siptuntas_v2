@@ -36,6 +36,23 @@ class ReportWorkspaceTest extends TestCase
         $this->actingAs($this->actor);
     }
 
+    public function test_report_payload_preserves_calendar_dates_and_serializes_event_times_as_utc(): void
+    {
+        $report = app(FindingWorkflow::class)->createReport($this->actor, [
+            'source' => 'APIP', 'report_date' => '2020-11-19', 'audit_year' => 2020, 'title' => 'Date contract',
+            'findings' => [['title' => 'Temuan', 'audited_unit_id' => $this->unit, 'handling_unit_id' => $this->inspectorate,
+                'recommendations' => [['content' => 'Saran', 'kind' => 'nonfinancial']]]],
+        ]);
+        DB::table('report_lifecycle_events')->insert([
+            'audit_report_id' => $report->id, 'action' => 'reopened', 'from_status' => 'closed', 'to_status' => 'open',
+            'reason' => 'Contract test', 'report_version' => 1, 'request_id' => (string) Str::uuid(), 'created_at' => '2026-11-16 23:59:59',
+        ]);
+        $this->get('/laporan/'.$report->public_id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('report.report_date', '2020-11-19')
+            ->where('report.audit_year', 2020)
+            ->where('report.lifecycle_events.0.created_at', '2026-11-16T16:59:59.000000Z'));
+    }
+
     public function test_report_and_finding_titles_accept_512_characters_and_reject_513(): void
     {
         $data = [

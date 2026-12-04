@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { formatCalendarDate, formatInstant } from '@/lib/dateTime';
 defineProps<{
     value: unknown;
     labels?: Record<string, string>;
     depth?: number;
+    field?: string;
 }>();
 function label(key: string) {
     return key
@@ -12,6 +14,8 @@ function label(key: string) {
 </script>
 <template>
     <span v-if="value == null || value === ''">Belum tersedia</span>
+    <span v-else-if="field?.endsWith('_at') && typeof value === 'string'">{{ formatInstant(value) }}</span>
+    <span v-else-if="field?.endsWith('_date') && typeof value === 'string'">{{ formatCalendarDate(value) }}</span>
     <span v-else-if="typeof value === 'boolean'">{{
         value ? 'Ya' : 'Tidak'
     }}</span>
@@ -34,6 +38,7 @@ function label(key: string) {
             <dd>
                 <WorkspaceValue
                     :value="item"
+                    :field="String(key)"
                     :labels="labels"
                     :depth="(depth ?? 0) + 1"
                 />

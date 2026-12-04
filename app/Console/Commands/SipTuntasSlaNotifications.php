@@ -35,24 +35,24 @@ class SipTuntasSlaNotifications extends Command
                     if (! $result['running']) {
                         continue;
                     }
-                    $category = RecommendationAgeSla::classify($result['days'], $thresholds);
-                    $threshold = match ($category['key']) {
+                    $category = $result['category'];
+                    $threshold = ($result['historical'] ?? false) ? 1 : match ($category['key']) {
                         'urgent' => (int) $thresholds['sla.normal_days'] + 1,
                         'critical' => (int) $thresholds['sla.urgent_days'] + 1,
                         'overdue' => (int) $thresholds['sla.critical_days'] + 1,
                         default => 0,
                     };
-                    $remaining = max(0, (int) $thresholds['sla.critical_days'] - $result['days']);
-                    $kind = $result['days'] === (int) $thresholds['sla.critical_days'] - 2 ? 'remaining_3' : ($threshold ? 'entered_'.$category['key'] : null);
+                    $remaining = $result['days_remaining'];
+                    $kind = ! ($result['historical'] ?? false) && $result['days'] === (int) $thresholds['sla.critical_days'] - 2 ? 'remaining_3' : ($threshold ? 'entered_'.$category['key'] : null);
                     if ($kind === null || ($kind !== 'remaining_3' && $result['days'] !== $threshold)) {
-                        if ($category['key'] === 'overdue' && $result['days'] === (int) $thresholds['sla.critical_days'] + 1) {
+                        if ($category['key'] === 'overdue' && $result['days'] === $threshold) {
                             $managementOverdue[] = ['recommendation' => $recommendation, 'days' => $result['days']];
                         }
 
                         continue;
                     }
                     $picEvents[$kind.':'.$result['days']][] = ['recommendation' => $recommendation, 'category' => $category, 'remaining' => $remaining, 'days' => $result['days']];
-                    if ($category['key'] === 'overdue' && $result['days'] === (int) $thresholds['sla.critical_days'] + 1) {
+                    if ($category['key'] === 'overdue' && $result['days'] === $threshold) {
                         $managementOverdue[] = ['recommendation' => $recommendation, 'days' => $result['days']];
                     }
                 }

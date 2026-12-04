@@ -10,6 +10,7 @@ use App\Services\CompletionStatementService;
 use App\Services\FindingWorkflow;
 use App\Services\PermanentDeletionService;
 use App\Services\ReportSla;
+use App\Support\DateTime;
 use App\Support\PublicId;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -46,7 +47,7 @@ class ReportController extends Controller
         $this->access->authorize($request->user(), 'reports.create');
         $this->access->authorize($request->user(), 'findings.create');
 
-        return Inertia::render('Reports/Form', ['report' => null, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+        return Inertia::render('Reports/Form', DateTime::payload(['report' => null, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]));
     }
 
     public function edit(Request $request, AuditReport $report): Response
@@ -54,7 +55,7 @@ class ReportController extends Controller
         $this->access->authorize($request->user(), 'reports.correct');
         abort_unless($this->access->coversReport($request->user(), $report->id) && $report->lifecycle_status === 'open', 403);
 
-        return Inertia::render('Reports/Form', ['report' => $report, 'units' => []]);
+        return Inertia::render('Reports/Form', DateTime::payload(['report' => $report, 'units' => []]));
     }
 
     public function index(Request $request): Response
@@ -97,11 +98,11 @@ class ReportController extends Controller
                 ->whereIn('list_findings.id', (clone $visible)->select('id'))])
             ->orderBy('audit_year', $dateOrder)->orderBy('report_date', $dateOrder)->orderBy('id', $dateOrder)->paginate(20)->withQueryString();
 
-        return Inertia::render('Reports/Index', [
+        return Inertia::render('Reports/Index', DateTime::payload([
             'reports' => $reports, 'summary' => $summary, 'years' => $years,
             'filters' => ['source' => $filter['source'] ?? '', 'q' => $filter['q'] ?? '', 'unit' => (string) ($filter['unit'] ?? ''), 'status' => $filter['status'] ?? '', 'year' => (string) ($year ?? ''), 'date_order' => $dateOrder],
             'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get(),
-        ]);
+        ]));
     }
 
     public function destroy(Request $request, AuditReport $report): RedirectResponse
@@ -213,12 +214,12 @@ class ReportController extends Controller
                 return $item;
             }) : [];
 
-        return Inertia::render('Reports/Show', [
+        return Inertia::render('Reports/Show', DateTime::payload([
             'report' => $payload, 'financialSummary' => $financialSummary, 'covers_report' => $covers,
             'eligible' => $covers ? ($report->lifecycle_status === 'open' && $allComplete && ($historicalClosure || $statement !== null)) : null,
             'all_complete' => $allComplete, 'historical_closure' => $historicalClosure, 'statement_current' => $statement !== null, 'statements' => $statementHistory,
             'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get(),
-        ]);
+        ]));
     }
 
     public function uploadStatement(Request $request, AuditReport $report): RedirectResponse

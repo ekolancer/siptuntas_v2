@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInstant, formatInstantPart, wibDayOffset } from '@/lib/dateTime';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Bell } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
@@ -54,27 +55,19 @@ function requestError(response: Response, operation: 'load' | 'update') {
     return undefined;
 }
 
-const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-
 function dayOffset(iso: string) {
-    const date = new Date(iso);
-    const today = new Date(now.value);
-    if (sameDay(date, today)) return 0;
-    if (sameDay(date, new Date(now.value - 86400000))) return 1;
-    return 2;
+    const days = wibDayOffset(iso, now.value);
+    return days === 0 ? 0 : days === 1 ? 1 : 2;
 }
-
 function groupLabel(iso: string) {
     return ['Hari ini', 'Kemarin', 'Sebelumnya'][dayOffset(iso)];
 }
-
 function clock(iso: string) {
-    const date = new Date(iso);
-    if (dayOffset(iso) < 2) return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    return dayOffset(iso) < 2
+        ? `${formatInstantPart(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} WIB`
+        : formatInstantPart(iso, { day: 'numeric', month: 'short' });
 }
-
-const fullDate = (iso: string) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+const fullDate = (iso: string) => formatInstant(iso);
 
 async function refresh() {
     try {

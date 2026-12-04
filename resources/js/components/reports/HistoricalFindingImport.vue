@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCalendarDate } from '@/lib/dateTime';
 import { router } from '@inertiajs/vue3';
 import { CalendarDays, CircleAlert, CircleCheck, Copy, FileSpreadsheet, LoaderCircle, ShieldCheck } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
@@ -44,7 +45,7 @@ async function post(url: string, confirm = false) {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) { error.value = data.errors?.file?.[0] ?? data.errors?.cutoff_date?.[0] ?? data.message ?? 'Impor tidak dapat diproses. Periksa file dan koneksi, lalu coba lagi.'; return; }
         if (confirm) {
-            toast.success('Impor selesai', { description: `${data.reports} laporan, ${data.findings} temuan dan saran masuk dengan tanggal acuan data ${data.cutoff_date}.` });
+            toast.success('Impor selesai', { description: `${data.reports} laporan, ${data.findings} temuan dan saran masuk dengan tanggal acuan data ${formatCalendarDate(data.cutoff_date)}.` });
             file.value = []; preview.value = undefined; dialog.value?.close(); router.reload({ only: ['reports', 'summary'] });
         } else { sheetFilter.value = ''; preview.value = data; }
     } catch { error.value = 'Koneksi terputus sebelum server memberi hasil. Jalankan pratinjau kembali untuk memastikan status berkas.'; }
@@ -70,8 +71,7 @@ const statusPill = computed(() => {
 });
 
 function formatDate(value: string) {
-    const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    return formatCalendarDate(value, { month: 'long' });
 }
 const closedPercent = computed(() => {
     const summary = preview.value?.summary;
@@ -152,7 +152,7 @@ async function copyIssues() {
             <section v-if="preview" class="hi-preview" aria-live="polite">
                 <header class="hi-preview-head">
                     <h3>Pratinjau</h3>
-                    <span class="hi-chip"><CalendarDays aria-hidden="true" /> Tanggal Acuan Data: {{ preview.cutoff_date }}</span>
+                    <span class="hi-chip"><CalendarDays aria-hidden="true" /> Tanggal Acuan Data: {{ formatDate(preview.cutoff_date) }}</span>
                 </header>
 
                 <dl class="hi-stats">

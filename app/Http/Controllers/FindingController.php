@@ -7,9 +7,8 @@ use App\Models\Finding;
 use App\Services\AccessService;
 use App\Services\FindingWorkflow;
 use App\Services\PermanentDeletionService;
-use App\Services\RecommendationAgeSla;
 use App\Services\RecommendationPicSla;
-use App\Services\SettingsService;
+use App\Support\DateTime;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,7 +43,7 @@ class FindingController extends Controller
         $this->access->authorize($request->user(), 'reports.view');
         abort_unless($this->access->coversReport($request->user(), $report->id) && $report->lifecycle_status === 'open', 403);
 
-        return Inertia::render('Findings/Form', ['report' => $report, 'finding' => null, 'mode' => 'finding-create', 'recommendation' => null, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+        return Inertia::render('Findings/Form', DateTime::payload(['report' => $report, 'finding' => null, 'mode' => 'finding-create', 'recommendation' => null, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]));
     }
 
     private function correctionPage(Request $request, Finding $finding, string $mode, ?int $recommendationId = null): Response
@@ -54,7 +53,7 @@ class FindingController extends Controller
         abort_unless($finding->report->lifecycle_status === 'open', 403);
         $rec = $recommendationId === null ? null : $finding->recommendations()->whereKey($recommendationId)->firstOrFail();
 
-        return Inertia::render('Findings/Form', ['report' => $finding->report, 'finding' => $finding, 'mode' => $mode, 'recommendation' => $rec, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+        return Inertia::render('Findings/Form', DateTime::payload(['report' => $finding->report, 'finding' => $finding, 'mode' => $mode, 'recommendation' => $rec, 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]));
     }
 
     public function edit(Request $request, Finding $finding): Response
@@ -166,7 +165,6 @@ class FindingController extends Controller
         $submission = $canEvidence ? $this->batch('evidence_submissions', $finding->current_submission_id, 'submission_items', 'submission_id') : null;
         $review = $canReview ? $this->batch('review_batches', $finding->current_review_id, 'review_items', 'review_batch_id') : null;
         $finalization = $canFinal ? $this->batch('finalization_batches', $finding->current_finalization_id, 'finalization_items', 'finalization_batch_id') : null;
-        $slaSettings = app(SettingsService::class)->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
         $slaResults = app(RecommendationPicSla::class)->evaluateMany($finding->recommendations
             ->map(fn ($recommendation) => (object) ['recommendation_id' => $recommendation->id])->all());
         $financialSummary = ['recognized' => '0.00', 'remaining' => '0.00', 'unfinalized' => 0];
@@ -191,14 +189,13 @@ class FindingController extends Controller
             $recommendation->setAttribute('historical_followup_amount', $historical?->followup_amount);
             $recommendation->setAttribute('historical_cutoff_date', $historical?->cutoff_date);
             $sla = $slaResults[$recommendation->id] ?? null;
-            $thresholds = $sla['thresholds'] ?? $slaSettings;
             $recommendation->setAttribute('sla', $sla ? [
                 'days' => $sla['days'],
-                'category' => ($sla['historical'] ?? false) && ! $sla['finished'] ? 'Lewat SLA' : (($sla['historical'] ?? false) ? 'Sesuai data pada tanggal acuan' : RecommendationAgeSla::classify($sla['days'], $thresholds)['name']),
+                'category' => $sla['category']['name'],
                 'paused' => $sla['paused'],
                 'finished' => $sla['finished'],
-                'days_remaining' => max(0, (int) $thresholds['sla.critical_days'] - $sla['days']),
-                'days_overdue' => max(0, $sla['days'] - (int) $thresholds['sla.critical_days']),
+                'days_remaining' => $sla['days_remaining'],
+                'days_overdue' => $sla['days_overdue'],
                 'finished_at' => $sla['finished_at'],
                 'historical' => $sla['historical'] ?? false,
                 'cutoff_date' => $sla['cutoff_date'] ?? null,
@@ -244,7 +241,7 @@ class FindingController extends Controller
             $version->snapshot = json_decode($version->snapshot, true);
         }
 
-        return Inertia::render('Findings/Show', ['finding' => $finding, 'submission' => $submission, 'review' => $review, 'finalization' => $finalization, 'history' => $history, 'recommendationProgress' => ['total' => $finding->recommendations->count(), 'BTL' => $finding->recommendations->where('business_status', 'BTL')->count(), 'BSS' => $finding->recommendations->where('business_status', 'BSS')->count(), 'SS' => $finding->recommendations->where('business_status', 'SS')->count()], 'financialSummary' => $canFinal ? $financialSummary : null, 'historicalImport' => $historicalImportPayload, 'historicallyComplete' => $this->workflow->isHistoricallyComplete($finding), 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]);
+        return Inertia::render('Findings/Show', DateTime::payload(['finding' => $finding, 'submission' => $submission, 'review' => $review, 'finalization' => $finalization, 'history' => $history, 'recommendationProgress' => ['total' => $finding->recommendations->count(), 'BTL' => $finding->recommendations->where('business_status', 'BTL')->count(), 'BSS' => $finding->recommendations->where('business_status', 'BSS')->count(), 'SS' => $finding->recommendations->where('business_status', 'SS')->count()], 'financialSummary' => $canFinal ? $financialSummary : null, 'historicalImport' => $historicalImportPayload, 'historicallyComplete' => $this->workflow->isHistoricallyComplete($finding), 'units' => DB::table('organizational_units')->where('is_active', true)->orderBy('name')->get()]));
     }
 
     public function correct(Request $request, Finding $finding): RedirectResponse

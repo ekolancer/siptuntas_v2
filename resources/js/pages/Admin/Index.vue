@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCalendarDate, formatInstantPart } from '@/lib/dateTime';
 import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import FileUpload from '@/components/shared/FileUpload.vue';
 import FormInput from '@/components/shared/WorkspaceInput.vue';
@@ -435,6 +436,7 @@ function display(row: Row, key: string) {
         return 'Belum diisi';
     if (typeof value === 'boolean') return value ? 'Ya' : 'Tidak';
     if (key.endsWith('_at')) return dateTime(value);
+    if (key.endsWith('_date')) return formatCalendarDate(value);
     if (typeof value === 'object') return JSON.stringify(value);
     const field = props.fields.find((f) => f.name === key);
     return (
@@ -489,28 +491,8 @@ function systemLogLevelClass(row: Row) {
     return 'is-informational';
 }
 function formatSystemLogTime(value: unknown) {
-    if (!value || (typeof value !== 'string' && typeof value !== 'number')) {
-        return 'Belum tersedia';
-    }
-
-    const date = new Date(String(value));
-    if (Number.isNaN(date.getTime())) return String(value);
-
-    const datePart = new Intl.DateTimeFormat('id-ID', {
-        timeZone: 'Asia/Jakarta',
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-    }).format(date);
-    const timePart = new Intl.DateTimeFormat('id-ID', {
-        timeZone: 'Asia/Jakarta',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23',
-    }).format(date);
-
-    return `${datePart}|${timePart} WIB`;
+    if (!value) return 'Belum tersedia';
+    return `${formatInstantPart(value, { day: '2-digit', month: 'short', year: 'numeric' })}|${formatInstantPart(value, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })} WIB`;
 }
 function organizationIsActive(row: Row) {
     return (

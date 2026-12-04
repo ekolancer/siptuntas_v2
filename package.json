@@ -10,6 +10,7 @@
         "check": "npm run colors:check && vp check",
         "check:fix": "vp check --fix",
         "types:check": "vue-tsc --noEmit",
+        "test:dates": "node --test scripts/date-time.test.mjs",
         "colors:check": "node --test scripts/check-color-tokens.test.mjs scripts/global-palette.test.mjs && node scripts/check-color-tokens.mjs"
     },
     "dependencies": {

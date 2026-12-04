@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\AccessService;
 use App\Services\AuditService;
 use App\Services\UnusedAssetCleanup;
+use App\Support\DateTime;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -293,7 +293,7 @@ class AdministrationController extends Controller
                 ->get(['id', 'name']);
         }
 
-        return Inertia::render('Admin/Index', compact('resource', 'title', 'records', 'fields', 'options') + [
+        return Inertia::render('Admin/Index', DateTime::payload(compact('resource', 'title', 'records', 'fields', 'options') + [
             'baseUrl' => '/administrasi/'.$resource, 'filters' => [
                 'search' => $request->input('search', ''),
                 'role_id' => $request->input('role_id', ''),
@@ -310,7 +310,7 @@ class AdministrationController extends Controller
                 'resetPassword' => $this->access->permissionAllowed($request->user(), 'users.reset_password'),
                 'resetTotp' => $this->access->permissionAllowed($request->user(), 'users.reset_totp'),
             ],
-        ]);
+        ]));
     }
 
     private function verifierTeams(Request $request): Response
@@ -333,12 +333,12 @@ class AdministrationController extends Controller
         $units = DB::table('organizational_units')->where('is_active', true)->whereIn('organization_level', ['eselon1', 'eselon2'])->orderBy('name')
             ->get(['id', 'parent_id', 'code', 'name', 'organization_level']);
 
-        return Inertia::render('Admin/VerifierTeams', [
+        return Inertia::render('Admin/VerifierTeams', DateTime::payload([
             'teams' => $teams, 'users' => $users, 'units' => $units, 'unitReservations' => $unitReservations,
             'permissions' => ['create' => $this->access->permissionAllowed($request->user(), 'verifier_teams.manage'),
                 'update' => $this->access->permissionAllowed($request->user(), 'verifier_teams.manage'),
                 'delete' => $this->access->permissionAllowed($request->user(), 'verifier_teams.delete')],
-        ]);
+        ]));
     }
 
     public function saveVerifierTeam(Request $request, ?int $id = null): RedirectResponse
@@ -356,7 +356,7 @@ class AdministrationController extends Controller
         if ($unitIds === []) {
             throw ValidationException::withMessages(['units' => 'Pilih minimal satu unit kerja untuk tim.']);
         }
-        DB::transaction(function () use ($request, $id, $data, $unitIds) {
+        DB::transaction(function () use ($id, $data, $unitIds) {
             DB::table('organizational_units')->orderBy('id')->select('id')->lockForUpdate()->get();
             if ($id !== null) {
                 DB::table('verifier_teams')->where('id', $id)->lockForUpdate()->firstOrFail();
@@ -435,7 +435,7 @@ class AdministrationController extends Controller
         $this->access->authorize($request->user(), 'verifier_teams.delete');
         abort_unless($this->assignment($request)?->scope_type === 'global', 403);
         $data = $request->validate(['confirmation' => 'required|in:HAPUS', 'reason' => 'nullable|string|max:2000']);
-        DB::transaction(function () use ($request, $id, $data) {
+        DB::transaction(function () use ($id, $data) {
             $team = DB::table('verifier_teams')->where('id', $id)->lockForUpdate()->first();
             abort_unless($team, 404);
             $members = DB::table('verifier_team_members')->where('verifier_team_id', $id)->pluck('user_id')->map(fn ($userId) => (int) $userId)->all();

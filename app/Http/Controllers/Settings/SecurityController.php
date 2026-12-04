@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\Services\AuditService;
+use App\Support\DateTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
@@ -55,7 +56,7 @@ class SecurityController extends Controller
         }
         /* @end-chisel-2fa */
 
-        return Inertia::render('Settings/Security', $props);
+        return Inertia::render('Settings/Security', DateTime::payload($props));
     }
 
     /**

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCalendarDate, formatInstant } from '@/lib/dateTime';
 import ValidationSummary from '@/components/shared/ValidationSummary.vue';
 import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
 import ActionTooltip from '@/components/shared/ActionTooltip.vue';
@@ -305,7 +306,7 @@ const sectionNames: Record<string, string> = {
                                     </div>
                                     <div>
                                         <dt>Status tenggat</dt>
-                                        <dd v-if="rec.sla.finished" class="fd-sla fd-sla--done">Selesai{{ rec.sla.finished_at ? ` · ${new Date(rec.sla.finished_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}` : '' }}</dd>
+                                        <dd v-if="rec.sla.finished" class="fd-sla fd-sla--done">Selesai{{ rec.sla.finished_at ? ` · ${(rec.sla.historical ? formatCalendarDate(rec.sla.finished_at) : formatInstant(rec.sla.finished_at))}` : '' }}</dd>
                                         <dd v-else-if="rec.sla.historical" class="fd-sla fd-sla--bad">Lewat tenggat per tanggal acuan data</dd>
                                         <dd v-else-if="rec.sla.paused" class="fd-sla fd-sla--warn">Waktu dijeda · {{ rec.sla.days_remaining > 0 ? `Sisa ${rec.sla.days_remaining} hari` : rec.sla.days_remaining === 0 ? 'Tenggat hari ini' : `Terlambat ${rec.sla.days_overdue} hari` }}</dd>
                                         <dd v-else-if="rec.sla.days_overdue > 0" class="fd-sla fd-sla--bad">Terlambat {{ rec.sla.days_overdue }} hari</dd>
@@ -365,7 +366,7 @@ const sectionNames: Record<string, string> = {
                             </div>
                             <div>
                                 <dt>Tanggal Acuan Data</dt>
-                                <dd><time :datetime="snapshot.cutoff_date">{{ snapshot.cutoff_date }}</time></dd>
+                                <dd><time :datetime="snapshot.cutoff_date">{{ formatCalendarDate(snapshot.cutoff_date) }}</time></dd>
                             </div>
                             <div v-if="snapshot.followup_amount != null">
                                 <dt>Nilai tindak lanjut per tanggal acuan data</dt>

@@ -40,3 +40,4 @@ Dokumen diselaraskan dengan sumber implementasi. Nama berkas bertanggal atau ber
 - [Tinjauan optimasi](audits/optimization-report.md): bukti sumber dan pekerjaan verifikasi lanjutan.
 - [Tinjauan antarmuka](audits/2026-11-04-ui-audit.md): kondisi kode dan pemeriksaan visual yang masih diperlukan.
 - [Status verifikasi](archive/verification-status-2026-10-28.md): cakupan pengujian dan batas kesimpulan.
+- [Kontrak tanggal, waktu, dan SLA](date-time-contract.md)

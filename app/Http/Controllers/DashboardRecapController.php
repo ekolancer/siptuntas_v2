@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\DateTime;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -21,7 +22,7 @@ class DashboardRecapController extends Controller
         $global['queues'] ??= [];
         $global['ageBuckets'] ??= [];
 
-        return Inertia::render('Dashboard', [
+        return Inertia::render('Dashboard', DateTime::payload([
             'scope' => 'global',
             'recap' => [
                 'asOf' => config('dashboard_recap.as_of'),
@@ -34,6 +35,6 @@ class DashboardRecapController extends Controller
             'analytics' => config('dashboard_recap.analytics') ?? ['rows' => [], 'totals' => $empty],
             'globalAnalytics' => $global,
             'filterOptions' => ['years' => [], 'sources' => [], 'units' => []],
-        ]);
+        ]));
     }
 }
