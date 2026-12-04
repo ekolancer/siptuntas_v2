@@ -39,16 +39,65 @@ class OperationsController extends Controller
             $checks[] = ['name' => 'PostgreSQL', 'status' => 'failed', 'checked_at' => $now, 'details' => 'Koneksi gagal. Periksa log operasional.'];
         }
         $checks[] = ['name' => 'Penyimpanan', 'status' => is_writable(storage_path('app/private')) ? 'ok' : 'failed', 'checked_at' => $now, 'details' => 'Pemeriksaan hak tulis penyimpanan privat.'];
-        foreach (['worker', 'scheduler'] as $name) {
-            $last = Cache::get('sip-tuntas.heartbeat.'.$name);
-            $fresh = $last && Carbon::parse($last)->gt(now()->subMinutes(5));
-            $checks[] = ['name' => ucfirst($name), 'status' => $fresh ? 'ok' : 'stale', 'checked_at' => $last, 'details' => $fresh ? 'Heartbeat tersedia.' : 'Heartbeat belum tersedia atau lebih lama dari lima menit.'];
+        foreach (['worker' => 'Worker', 'scheduler' => 'Scheduler', 'queue_probe' => 'Probe antrean'] as $name => $label) {
+            $last = null;
+            try {
+                $last = Cache::get('sip-tuntas.heartbeat.'.$name);
+                $fresh = is_string($last) && Carbon::parse($last)->gt(now()->subMinutes(5)) && Carbon::parse($last)->lte(now());
+                $status = $fresh ? 'ok' : 'stale';
+                $details = $fresh ? 'Heartbeat tersedia.' : 'Heartbeat belum tersedia atau lebih lama dari lima menit.';
+            } catch (\Throwable) {
+                $status = 'unknown';
+                $last = null;
+                $details = 'Heartbeat tidak dapat dibaca. Periksa layanan cache.';
+            }
+            if ($name === 'queue_probe') {
+                $details = 'Waktu terakhir job probe selesai melalui worker. '.$details;
+                if (in_array(config('queue.connections.'.config('queue.default').'.driver'), ['sync', 'null', 'deferred', 'background'], true)) {
+                    $status = 'unknown';
+                    $details = 'Probe memerlukan koneksi antrean asinkron, bukan sync atau null.';
+                }
+            }
+            $checks[] = ['name' => $label, 'status' => $status, 'checked_at' => $last, 'details' => $details];
         }
 
-        $applicationErrors = DB::table('monitoring_checks')->where('check_code', 'application_errors')->latest('checked_at')->first();
-        $checks[] = ['name' => 'Ambang error aplikasi', 'status' => $applicationErrors->status ?? 'pending', 'checked_at' => $applicationErrors->checked_at ?? null, 'details' => 'Pemeriksaan terjadwal terhadap maksimal 1 MiB log terbaru hari ini.'];
+        $applicationErrors = null;
+        $metrics = ['failed_jobs' => null, 'queue_pending' => null, 'audit_events' => null, 'oldest_job_age_seconds' => null, 'latest_failed_at' => null];
+        $databaseAvailable = $checks[0]['status'] === 'ok';
+        if ($databaseAvailable) {
+            try {
+                $applicationErrors = DB::table('monitoring_checks')->where('check_code', 'application_errors')->latest('checked_at')->first();
+                $metrics['failed_jobs'] = DB::table('failed_jobs')->count();
+                $metrics['latest_failed_at'] = DB::table('failed_jobs')->max('failed_at');
+                $queueConfig = config('queue.connections.'.config('queue.default'), []);
+                if (($queueConfig['driver'] ?? null) === 'database') {
+                    $connection = $queueConfig['connection'] ?? null;
+                    $jobs = DB::connection($connection)->table($queueConfig['table'] ?? 'jobs');
+                    $metrics['queue_pending'] = (clone $jobs)->count();
+                    $oldest = $jobs->min('created_at');
+                    $metrics['oldest_job_age_seconds'] = $oldest === null ? null : max(0, now()->timestamp - (int) $oldest);
+                }
+                $metrics['audit_events'] = DB::table('audit_logs')->where('occurred_at', '>=', now()->startOfDay())->count();
+            } catch (\Throwable) {
+                $databaseAvailable = false;
+                $applicationErrors = null;
+                $metrics = array_fill_keys(array_keys($metrics), null);
+                $checks[0]['status'] = 'failed';
+                $checks[0]['details'] = 'Pembacaan data monitoring gagal. Periksa log operasional.';
+            }
+        }
+        $errorStatus = 'unknown';
+        if ($databaseAvailable && $applicationErrors) {
+            try {
+                $errorStatus = $applicationErrors->expires_at && Carbon::parse($applicationErrors->expires_at)->gt(now())
+                    ? $applicationErrors->status : 'stale';
+            } catch (\Throwable) {
+                $errorStatus = 'unknown';
+            }
+        }
+        $checks[] = ['name' => 'Ambang error aplikasi', 'status' => $errorStatus, 'checked_at' => $applicationErrors->checked_at ?? null, 'details' => 'Hasil hanya berlaku hingga waktu kedaluwarsa. Pemeriksaan membaca maksimal 1 MiB log terbaru hari ini.'];
 
-        return Inertia::render('Operations/Index', DateTime::payload(['checks' => $checks, 'metrics' => ['failed_jobs' => DB::table('failed_jobs')->count(), 'queue_pending' => DB::table('jobs')->count(), 'audit_events' => DB::table('audit_logs')->where('occurred_at', '>=', now()->startOfDay())->count()]]));
+        return Inertia::render('Operations/Index', DateTime::payload(['checks' => $checks, 'metrics' => $metrics]));
     }
 
     private function auditQuery(Request $request): Builder

@@ -61,7 +61,7 @@ Build menjalankan pemeriksaan token warna lalu `vp build`. Pastikan `public/buil
 
 ## Queue worker
 
-`QUEUE_CONNECTION=database` adalah default; tabel jobs harus tersedia dari migration. `BuildReportExport` menetapkan timeout job 120 detik. Contoh worker berikut memakai timeout 150 detik; atur konfigurasi `.env` agar `DB_QUEUE_RETRY_AFTER=180` (default di `config/queue.php` adalah 90 detik):
+`QUEUE_CONNECTION=database` adalah default; tabel jobs harus tersedia dari migration. `BuildReportExport` menetapkan timeout job 120 detik. Contoh worker berikut memakai timeout 150 detik; atur konfigurasi `.env` agar `DB_QUEUE_RETRY_AFTER=180` (default di `config/queue.php` adalah 180 detik):
 
 ```dotenv
 DB_QUEUE_RETRY_AFTER=180
@@ -120,6 +120,25 @@ php artisan queue:failed
 ```
 
 Lakukan UAT dengan akun/role uji untuk login, scope akses, bukti privat, ekspor dan penyelesaian job. Periksa status worker, scheduler, log aplikasi/PHP-FPM/Nginx, HTTPS/cookie, email jika dikonfigurasi, serta kebijakan backup/restore. `sip-tuntas:health` dan command di atas bukan pengganti UAT atau restore drill. Belum ada bukti di dokumen ini bahwa langkah-langkah tersebut telah dijalankan pada host tertentu.
+
+## Monitoring kesehatan dan alert
+
+Health command mengirim `QueueHealthProbe` ke koneksi/queue default. Worker harus memproses queue tersebut. Lock unik cache membatasi probe menunggu menjadi satu per lima menit; job yang baru dijalankan setelah lima menit tidak membuat heartbeat sehat. Cache web, worker dan scheduler harus persisten serta sama. `sync`, `null`, `deferred` dan `background` bukan bukti worker antrean dan menghasilkan status probe tidak tersedia/gagal. Pemanggilan health pertama dapat gagal sampai probe pertama selesai; jalankan lagi setelah worker bekerja.
+
+Halaman `/operasional` membedakan heartbeat loop worker dan penyelesaian probe. Hasil ambang error yang melewati `expires_at` menjadi `stale`; cache/hasil yang tidak dapat dibaca menjadi `unknown`. Statistik yang gagal dibaca tampil “Tidak tersedia”, bukan nol. Umur job tertua tersedia untuk backend database dan mencakup job terjadwal maupun sedang diproses, bukan waktu tunggu murni. Timestamp kegagalan terbaru tidak memuat exception/payload job.
+
+Otorisasi halaman tetap diperiksa melalui DB. Bila DB gagal sebelum autentikasi/otorisasi selesai, halaman mungkin tetap tidak dapat dibuka; jangan menggantinya dengan akses tanpa otorisasi. Gunakan monitoring eksternal:
+
+- Pantau HTTPS `GET /up` setiap menit dengan timeout 10 detik; alert setelah tiga kegagalan berurutan. HTTP 200 membuktikan boot aplikasi, bukan seluruh dependency sehat.
+- Pantau sertifikat TLS, PHP-FPM/Nginx, Supervisor/cron, kapasitas disk dan inodes dari agent infrastruktur.
+- Pantau waktu dan JSON/exit code keluaran health terjadwal dari agent lokal. Alert bila output lebih lama dari lima menit atau probe terus gagal sesudah pemanasan. Jangan menjalankan health command tambahan terus-menerus dari monitor eksternal.
+- Tentukan ambang umur antrean serta kenaikan failed jobs berdasarkan beban dan durasi bisnis. Jangan mengirim exception, kredensial, atau payload bisnis ke layanan pihak ketiga.
+
+Konfigurasi Supervisor/cron/logrotate dan langkah penerapan: [panduan layanan](../deploy/README.md). Server tujuan, penerima alert dan penyedia monitoring ditetapkan operator. Tidak ada layanan host atau integrasi alert eksternal yang otomatis dipasang oleh perubahan kode ini.
+
+Di staging, hentikan hanya worker proyek, tunggu lebih dari lima menit, periksa status `stale`, lalu hidupkan kembali dan pastikan probe baru selesai. Uji scheduler terpisah dengan menonaktifkan hanya entri proyek, bukan daemon cron global. Jangan mengaktifkan retensi demi status sehat.
+
+Verifikasi kode: `php artisan test tests/Feature/OperationsHealthTest.php tests/Feature/HttpErrorResponseTest.php` lulus 17 tes/127 assertions. Tes mencakup expiry, DB/cache gagal, statistik gagal setelah koneksi berhasil, umur antrean, penolakan sync sebagai worker, deduplikasi probe dan penyelesaian melalui worker database. Type-check, build produksi dan Pint lulus. Browser tanpa login memverifikasi `/operasional` dialihkan ke login; tampilan terautentikasi serta simulasi layanan mati pada host belum diverifikasi. Health endpoint lokal `/up` merespons HTTP 200. Ini bukan pengesahan deployment produksi.
 
 ## Diagnosis kegagalan
 
