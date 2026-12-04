@@ -34,6 +34,7 @@ Dokumen diselaraskan dengan sumber implementasi. Nama berkas bertanggal atau ber
 
 ## Operasi dan pemeriksaan
 
+- [Rencana pemeriksaan dan optimasi keamanan](security-check-plan.md): minimum requirement, skenario verifikasi, roadmap P0–P3, dan kriteria rilis; bukan hasil audit.
 - [Deployment server dev](deployment-dev.md): instalasi, worker, scheduler, dan pembaruan.
 - [Worker Supervisor dan cron produksi](../deploy/README.md): konfigurasi, instalasi, rotasi log dan verifikasi untuk `/var/www/html/siptuntas_v2`.
 - [Nginx produksi sip-tuntas.bnpb.go.id](../deploy/nginx/README.md): virtual host HTTPS, PHP-FPM, batas unggahan dan aktivasi.

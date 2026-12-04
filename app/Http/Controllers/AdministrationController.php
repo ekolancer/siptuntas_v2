@@ -483,7 +483,7 @@ class AdministrationController extends Controller
         }
         $rules = match ($resource) {
             'organizations' => ['code' => ['required', 'string', 'max:100', Rule::unique($table, 'code')->ignore($id)], 'name' => 'required|string|max:255', 'parent_id' => 'nullable|integer|exists:organizational_units,id', 'organization_level' => 'required|in:eselon1,eselon2', 'classification' => 'required|in:general,inspectorate', 'is_active' => 'required|boolean'],
-            'users' => ['name' => 'required|string|max:255', 'username' => ['required', 'alpha_dash', 'max:100', Rule::unique('users', 'username')->ignore($id)], 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)], 'is_active' => 'required|boolean', 'password' => [$id ? 'nullable' : 'required', 'string', 'min:12', 'confirmed']],
+            'users' => ['name' => 'required|string|max:255', 'username' => ['required', 'alpha_dash', 'max:100', Rule::unique('users', 'username')->ignore($id)], 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)], 'is_active' => 'required|boolean', 'password' => [$id ? 'prohibited' : 'required', 'string', 'min:12', 'confirmed']],
             'roles' => ['code' => ['required', 'alpha_dash', 'max:100', Rule::unique($table, 'code')->ignore($id)], 'name' => 'required|string|max:255', 'description' => 'nullable|string|max:2000', 'is_active' => 'required|boolean'],
             default => abort(404),
         };

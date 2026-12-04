@@ -66,6 +66,24 @@ class AdministrationTest extends TestCase
         $this->assertStringNotContainsString('Synthetic-password-42', json_encode(DB::table('audit_logs')->get()));
     }
 
+    public function test_generic_user_update_cannot_change_password(): void
+    {
+        $actor = $this->actor(['users.manage', 'users.view']);
+        $target = User::factory()->create(['is_active' => true]);
+        $originalPassword = $target->password;
+
+        $this->actingAs($actor)->putJson('/administrasi/users/'.$target->id, [
+            'name' => $target->name,
+            'email' => $target->email,
+            'username' => $target->username,
+            'is_active' => true,
+            'password' => 'Synthetic-password-42',
+            'password_confirmation' => 'Synthetic-password-42',
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+
+        $this->assertSame($originalPassword, $target->fresh()->password);
+    }
+
     public function test_last_effective_access_manager_cannot_be_disabled_after_renaming(): void
     {
         $actor = $this->actor(['users.manage', 'users.view', 'roles.manage', 'access_assignments.manage'], 'Renamed role');
