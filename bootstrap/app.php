@@ -1,16 +1,20 @@
 <?php
 
 use App\Http\Middleware\AccountSecurity;
+use App\Http\Middleware\ConfigureAuthentication;
 use App\Http\Middleware\EffectiveImpersonatedUser;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ReadOnlyImpersonation;
 use App\Http\Middleware\RequestAudit;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Inertia\ResponseFactory;
@@ -23,8 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->prependToPriorityList(EncryptCookies::class, ConfigureAuthentication::class);
 
-        $middleware->web(append: [
+        $middleware->web(prepend: [ConfigureAuthentication::class], append: [
             RequestAudit::class,
             AccountSecurity::class,
             ReadOnlyImpersonation::class,
@@ -35,6 +40,18 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            $message = 'Sesi login tidak tersedia atau sudah berakhir. Silakan masuk kembali.';
+            if ($request->expectsJson() || $request->is('api/*')) {
+                if ($request->hasSession()) {
+                    $request->session()->flash('status', $message);
+                }
+
+                return response()->json(['message' => $message], 401);
+            }
+
+            return redirect()->guest(route('login'))->with('status', $message);
+        });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
@@ -44,6 +61,18 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             $status = $response->getStatusCode();
+            if ($status === 429 && $request->routeIs('login.store')) {
+                return $response;
+            }
+            if ($status === 419 && ($exception instanceof TokenMismatchException || $exception->getPrevious() instanceof TokenMismatchException)) {
+                if (! $request->user()) {
+                    return redirect()->route('login')->with('status', 'Sesi halaman sudah berakhir. Silakan masuk kembali. Permintaan sebelumnya tidak diproses.');
+                }
+
+                $message = 'Sesi halaman sudah berakhir. Muat ulang halaman sebelum mencoba lagi. Permintaan sebelumnya tidak diproses.';
+
+                return back()->with('warning', $message)->withErrors(['session' => $message]);
+            }
             if (! in_array($status, [403, 404, 413, 419, 422, 429, 500, 503], true)) {
                 return $response;
             }

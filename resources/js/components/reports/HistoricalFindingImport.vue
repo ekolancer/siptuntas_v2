@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatCalendarDate } from '@/lib/dateTime';
+import { csrfHeaders } from '@/lib/csrf';
 import { router } from '@inertiajs/vue3';
 import {
     CalendarDays,
@@ -49,9 +50,6 @@ const error = ref('');
 const pending = ref<'preview' | 'import'>();
 const busy = computed(() => pending.value !== undefined);
 const sheetFilter = ref('');
-const csrf = () =>
-    document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
-        ?.content ?? '';
 
 function resetPreview() {
     preview.value = undefined;
@@ -75,7 +73,7 @@ async function post(url: string, confirm = false) {
     try {
         const response = await fetch(url, {
             method: 'POST',
-            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
+            headers: { Accept: 'application/json', ...csrfHeaders() },
             body,
         });
         const data = await response.json().catch(() => ({}));

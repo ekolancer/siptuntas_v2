@@ -9,8 +9,10 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
+import { toast } from 'vue-sonner';
 import { redirectedToLogin } from '@/lib/apiError';
+import { csrfHeaders } from '@/lib/csrf';
 
 const page = usePage();
 const readOnly = computed(() => !!page.props.impersonation);
@@ -58,10 +60,6 @@ const groups = computed(() => {
     return result;
 });
 
-const csrf = () =>
-    document.querySelector<HTMLMetaElement>('meta[name=csrf-token]')?.content ??
-    '';
-
 function requestError(response: Response, operation: 'load' | 'update') {
     if (response.status === 401 || response.status === 419)
         return 'Sesi berakhir. Masuk kembali, lalu muat ulang notifikasi.';
@@ -92,7 +90,35 @@ function clock(iso: string) {
 }
 const fullDate = (iso: string) => formatInstant(iso);
 
+let sessionExpired = false;
+function handleExpiredSession(response: Response): boolean {
+    const loginExpired = response.status === 401 || redirectedToLogin(response);
+    if (!loginExpired && response.status !== 419) return false;
+    error.value = loginExpired
+        ? 'Sesi login berakhir. Masuk kembali untuk melanjutkan. Perubahan yang belum dikirim tidak disimpan.'
+        : 'Sesi halaman berakhir. Muat ulang halaman sebelum mencoba lagi. Permintaan sebelumnya tidak diproses.';
+    if (!sessionExpired) {
+        sessionExpired = true;
+        clearInterval(timer);
+        if (loginExpired) {
+            router.visit('/login', { replace: true });
+            return true;
+        }
+        toast.warning('Sesi halaman berakhir', {
+            id: 'session-expired',
+            description: error.value,
+            duration: Infinity,
+            action: {
+                label: 'Muat ulang',
+                onClick: () => window.location.reload(),
+            },
+        });
+    }
+    return true;
+}
+
 async function refresh() {
+    if (sessionExpired) return;
     try {
         const response = await fetch('/notifikasi', {
             headers: {
@@ -100,11 +126,7 @@ async function refresh() {
                 'X-Requested-With': 'XMLHttpRequest',
             },
         });
-        if (redirectedToLogin(response)) {
-            error.value =
-                'Sesi berakhir. Masuk kembali, lalu muat ulang notifikasi.';
-            return;
-        }
+        if (handleExpiredSession(response)) return;
         if (!response.ok) {
             error.value =
                 requestError(response, 'load') ??
@@ -139,13 +161,11 @@ async function patch(url: string, failure: string) {
             headers: {
                 Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrf(),
+                ...csrfHeaders(),
             },
         });
-        if (redirectedToLogin(response)) {
-            error.value =
-                'Sesi berakhir. Masuk kembali, lalu muat ulang notifikasi untuk memeriksa status perubahan.';
-        } else if (response.ok) {
+        if (handleExpiredSession(response)) return;
+        if (response.ok) {
             await refresh();
         } else {
             error.value = requestError(response, 'update') ?? failure;
@@ -180,6 +200,11 @@ function onSelect(item: Item, event: Event) {
 
 function onOpenChange(value: boolean) {
     if (value) void refresh();
+}
+
+function retry() {
+    if (sessionExpired) window.location.reload();
+    else void refresh();
 }
 
 let timer: ReturnType<typeof setInterval>;
@@ -283,8 +308,10 @@ onUnmounted(() => clearInterval(timer));
                 <span>{{ error }}</span>
                 <DropdownMenuItem
                     class="min-h-11 w-auto shrink-0 cursor-pointer px-2 font-medium underline underline-offset-4 sm:min-h-9"
-                    @select.prevent="refresh"
-                    >Coba lagi</DropdownMenuItem
+                    @select.prevent="retry"
+                    >{{
+                        sessionExpired ? 'Muat ulang' : 'Coba lagi'
+                    }}</DropdownMenuItem
                 >
             </div>
 

@@ -75,8 +75,23 @@ const groups = [
         fields: [
             {
                 key: 'security.totp_required',
-                label: 'Wajibkan TOTP untuk pengguna',
+                label: 'Wajibkan verifikasi dua langkah',
                 type: 'checkbox',
+            },
+            {
+                key: 'security.login_max_attempts',
+                label: 'Jumlah percobaan login',
+                type: 'number',
+            },
+            {
+                key: 'security.login_window_minutes',
+                label: 'Periode pembatasan (menit)',
+                type: 'number',
+            },
+            {
+                key: 'security.session_idle_minutes',
+                label: 'Durasi sesi tidak aktif (menit)',
+                type: 'number',
             },
         ],
     },
@@ -255,7 +270,7 @@ const navigationHints = [
     'Nama dan deskripsi',
     'Warna seluruh aplikasi',
     'Koneksi dan pengujian email',
-    'Autentikasi pengguna',
+    'TOTP, batas login, dan sesi',
     'Penyimpanan catatan',
     'Pemantauan error',
     'Kategori dan pengingat',
@@ -275,7 +290,41 @@ function sectionTitle(group: SettingsSection) {
 function navigationHint(group: SettingsSection) {
     return navigationHints[sections.indexOf(group)];
 }
-function fieldGroups(group: SettingsSection) {
+function fieldGroups(group: SettingsSection): {
+    title: string;
+    description?: string;
+    note?: string;
+    fields: SettingsSection['fields'];
+}[] {
+    if (group.permission === 'security_policy.manage')
+        return [
+            {
+                title: 'Verifikasi dua langkah (TOTP)',
+                description:
+                    'Tambahkan kode dari aplikasi autentikator saat pengguna masuk.',
+                note: 'Menonaktifkan kewajiban ini tidak menghapus TOTP yang sudah diaktifkan pengguna.',
+                fields: group.fields.filter(
+                    (field) => field.key === 'security.totp_required',
+                ),
+            },
+            {
+                title: 'Batas percobaan login',
+                description:
+                    'Tentukan jumlah percobaan yang diizinkan dalam satu periode. Saat batas tercapai, pengguna harus menunggu sebelum mencoba lagi.',
+                fields: group.fields.filter((field) =>
+                    field.key.startsWith('security.login_'),
+                ),
+            },
+            {
+                title: 'Sesi login',
+                description:
+                    'Tentukan berapa lama pengguna boleh tidak mengirim aktivitas sebelum harus masuk kembali.',
+                note: 'Menurunkan durasi dapat mengakhiri sesi pengguna pada aktivitas berikutnya. Fitur Ingat saya dinonaktifkan agar pengguna wajib masuk kembali setelah sesi berakhir.',
+                fields: group.fields.filter(
+                    (field) => field.key === 'security.session_idle_minutes',
+                ),
+            },
+        ];
     if (group.permission === 'settings.smtp.manage')
         return [
             {
@@ -317,7 +366,13 @@ const fieldHints: Record<string, string> = {
     'smtp.from_address': 'Alamat email yang digunakan sebagai pengirim.',
     'smtp.from_name': 'Nama pengirim yang dilihat penerima email.',
     'security.totp_required':
-        'Pengguna yang belum mengaktifkan TOTP akan diminta melakukan aktivasi saat login berikutnya.',
+        'Berlaku saat login berikutnya. Pengguna yang belum menyiapkan TOTP akan diminta mengaktifkannya.',
+    'security.login_max_attempts':
+        '1–20 percobaan per email atau username dan alamat IP. Login berhasil maupun gagal ikut dihitung.',
+    'security.login_window_minutes':
+        '1–60 menit, dihitung sejak percobaan pertama. Setelah periode berakhir, pengguna dapat mencoba lagi.',
+    'security.session_idle_minutes':
+        '5–480 menit tanpa permintaan ke aplikasi. Memuat notifikasi secara otomatis tidak memperpanjang sesi; mengetik saja juga tidak memperpanjang sesi.',
     'sla.reminder_enabled':
         'Menampilkan pengingat untuk saran kritis atau lewat batas waktu saat pengguna membuka aplikasi.',
     'retention.audit_days':
@@ -418,10 +473,25 @@ function resetSection(group: SettingsSection) {
                                 )"
                                 :key="groupIndex"
                                 class="config-field-group"
+                                role="group"
+                                :aria-labelledby="
+                                    fieldGroup.title
+                                        ? `${group.id}-fields-${groupIndex}`
+                                        : undefined
+                                "
                             >
-                                <h3 v-if="fieldGroup.title">
+                                <h3
+                                    v-if="fieldGroup.title"
+                                    :id="`${group.id}-fields-${groupIndex}`"
+                                >
                                     {{ fieldGroup.title }}
                                 </h3>
+                                <p
+                                    v-if="fieldGroup.description"
+                                    class="config-group-description"
+                                >
+                                    {{ fieldGroup.description }}
+                                </p>
                                 <div
                                     class="sip-tuntas-form-grid"
                                     :class="{
@@ -572,6 +642,38 @@ function resetSection(group: SettingsSection) {
                                                     ]
                                                 "
                                                 :type="field.type"
+                                                :min="
+                                                    field.key ===
+                                                    'security.session_idle_minutes'
+                                                        ? 5
+                                                        : field.key.startsWith(
+                                                                'security.login_',
+                                                            )
+                                                          ? 1
+                                                          : undefined
+                                                "
+                                                :max="
+                                                    field.key ===
+                                                    'security.session_idle_minutes'
+                                                        ? 480
+                                                        : field.key ===
+                                                            'security.login_max_attempts'
+                                                          ? 20
+                                                          : field.key ===
+                                                              'security.login_window_minutes'
+                                                            ? 60
+                                                            : undefined
+                                                "
+                                                :step="
+                                                    field.type === 'number'
+                                                        ? 1
+                                                        : undefined
+                                                "
+                                                :aria-describedby="
+                                                    fieldHints[field.key]
+                                                        ? field.key + '-help'
+                                                        : undefined
+                                                "
                                                 :autocomplete="
                                                     field.type === 'password'
                                                         ? 'new-password'
@@ -598,14 +700,22 @@ function resetSection(group: SettingsSection) {
                                         </p>
                                     </div>
                                 </div>
+                                <p
+                                    v-if="fieldGroup.note"
+                                    class="config-group-note"
+                                >
+                                    {{ fieldGroup.note }}
+                                </p>
                             </div>
                         </fieldset>
                         <p
                             v-if="group.permission === 'security_policy.manage'"
                             class="config-field-help"
                         >
-                            Menonaktifkan kewajiban TOTP tidak menghapus faktor
-                            autentikasi yang sudah aktif.
+                            Simpan perubahan untuk menerapkan ketiga kebijakan.
+                            Batas percobaan login dan durasi sesi berlaku pada
+                            permintaan berikutnya; kewajiban TOTP berlaku saat
+                            login berikutnya.
                         </p>
                         <footer class="config-save-bar">
                             <div
@@ -847,6 +957,21 @@ function resetSection(group: SettingsSection) {
     font-size: 0.8125rem;
     font-weight: 650;
     margin-bottom: 0.875rem;
+}
+.config-group-description {
+    max-width: 65ch;
+    margin-top: -0.375rem;
+    margin-bottom: 1.25rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+}
+.config-group-note {
+    max-width: 75ch;
+    margin-top: 0.875rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    line-height: 1.6;
 }
 .config-field-group .sip-tuntas-form-grid {
     gap: 1rem;

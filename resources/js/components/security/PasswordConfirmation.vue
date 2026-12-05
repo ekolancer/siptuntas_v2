@@ -4,6 +4,7 @@ import { toast } from 'vue-sonner';
 import PasswordInput from '@/components/PasswordInput.vue';
 import WorkspaceDialog from '@/components/shared/WorkspaceDialog.vue';
 import { passwordConfirmationKey } from '@/composables/usePasswordConfirmation';
+import { csrfHeaders } from '@/lib/csrf';
 import { confirmation } from '@/routes/password';
 import { store } from '@/routes/password/confirm';
 
@@ -19,9 +20,7 @@ function requestHeaders() {
     return {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        'X-CSRF-TOKEN':
-            document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
-                ?.content ?? '',
+        ...csrfHeaders(),
     };
 }
 

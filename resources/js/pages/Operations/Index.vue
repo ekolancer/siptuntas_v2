@@ -50,15 +50,32 @@ const { can } = useAccess();
             ></template
         >
         <div class="sip-tuntas-stats">
-            <StatItem label="Job tersimpan (antrean DB)" :value="metrics.queue_pending ?? 'Tidak tersedia'" />
-            <StatItem label="Job gagal" :value="metrics.failed_jobs ?? 'Tidak tersedia'" />
-            <StatItem label="Peristiwa audit" :value="metrics.audit_events ?? 'Tidak tersedia'" />
+            <StatItem
+                label="Job tersimpan (antrean DB)"
+                :value="metrics.queue_pending ?? 'Tidak tersedia'"
+            />
+            <StatItem
+                label="Job gagal"
+                :value="metrics.failed_jobs ?? 'Tidak tersedia'"
+            />
+            <StatItem
+                label="Peristiwa audit"
+                :value="metrics.audit_events ?? 'Tidak tersedia'"
+            />
         </div>
         <p class="sip-tuntas-notice">
             Umur job tersimpan tertua:
-            {{ metrics.oldest_job_age_seconds === null ? 'Tidak tersedia atau antrean kosong' : `${Math.floor(metrics.oldest_job_age_seconds / 60)} menit` }}.
-            Kegagalan job terakhir: {{ metrics.latest_failed_at ? dateTime(metrics.latest_failed_at) : 'Tidak tersedia atau belum ada' }}.
-            Statistik antrean hanya tersedia untuk koneksi database; mencakup job tertunda, dijadwalkan, dan sedang diambil worker.
+            {{
+                metrics.oldest_job_age_seconds === null
+                    ? 'Tidak tersedia atau antrean kosong'
+                    : `${Math.floor(metrics.oldest_job_age_seconds / 60)} menit`
+            }}. Kegagalan job terakhir:
+            {{
+                metrics.latest_failed_at
+                    ? dateTime(metrics.latest_failed_at)
+                    : 'Tidak tersedia atau belum ada'
+            }}. Statistik antrean hanya tersedia untuk koneksi database;
+            mencakup job tertunda, dijadwalkan, dan sedang diambil worker.
         </p>
         <section class="sip-tuntas-section">
             <header class="workspace-section-heading">

@@ -75,7 +75,7 @@ class OperationsController extends Controller
                     $jobs = DB::connection($connection)->table($queueConfig['table'] ?? 'jobs');
                     $metrics['queue_pending'] = (clone $jobs)->count();
                     $oldest = $jobs->min('created_at');
-                    $metrics['oldest_job_age_seconds'] = $oldest === null ? null : max(0, now()->timestamp - (int) $oldest);
+                    $metrics['oldest_job_age_seconds'] = $oldest === null ? null : max(0, now()->getTimestamp() - (int) $oldest);
                 }
                 $metrics['audit_events'] = DB::table('audit_logs')->where('occurred_at', '>=', now()->startOfDay())->count();
             } catch (\Throwable) {
@@ -284,6 +284,13 @@ class OperationsController extends Controller
         abort_if(! $allowed, 403);
         $values = array_filter($this->settings->snapshot(), fn ($key) => ! str_starts_with($key, 'theme.') && in_array(explode('.', $key)[0], $allowed, true), ARRAY_FILTER_USE_KEY);
         $values += ['site.name' => 'SIP-TUNTAS', 'site.description' => 'Sistem Informasi Pemantauan Tindak Lanjut Hasil Pengawasan Terintegrasi dan Tuntas', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'security.totp_required' => false, 'retention.audit_days' => 365, 'retention.system_days' => 30, 'monitoring.error_threshold' => 10, 'sla.reminder_enabled' => false];
+        if (in_array('security', $allowed, true)) {
+            $values += [
+                'security.login_max_attempts' => 5,
+                'security.login_window_minutes' => 1,
+                'security.session_idle_minutes' => (int) config('session.lifetime'),
+            ];
+        }
         unset($values['sla.recommendation_age']);
         if (in_array('sla', $allowed, true)) {
             $values += $this->settings->get('sla.recommendation_age', []) + RecommendationAgeSla::DEFAULTS;
@@ -307,6 +314,11 @@ class OperationsController extends Controller
         $v = $request->validate(['settings' => 'required|array', 'reason' => 'nullable|string|max:2000']);
         $v['reason'] ??= 'Pembaruan konfigurasi aplikasi.';
         $rules = ['site.name' => 'required|string|max:100', 'site.description' => 'nullable|string|max:2000', 'smtp.host' => 'nullable|string|max:255', 'smtp.port' => 'required|integer|min:1|max:65535', 'smtp.username' => 'nullable|string|max:255', 'smtp.password' => 'nullable|string|max:2000', 'smtp.encryption' => 'nullable|in:tls,ssl,none', 'smtp.from_address' => 'nullable|email|max:255', 'smtp.from_name' => 'nullable|string|max:100', 'security.totp_required' => 'required|boolean', 'retention.audit_days' => 'required|integer|min:30|max:3650', 'retention.system_days' => 'required|integer|min:7|max:3650', 'monitoring.error_threshold' => 'required|integer|min:1|max:100000', 'sla.reminder_enabled' => 'required|boolean'];
+        $rules += [
+            'security.login_max_attempts' => 'required|integer|min:1|max:20',
+            'security.login_window_minutes' => 'required|integer|min:1|max:60',
+            'security.session_idle_minutes' => 'required|integer|min:5|max:480',
+        ];
         $palette = app(GlobalPalette::class);
         foreach (array_keys($palette->definitions()) as $token) {
             $rules[$palette->key($token)] = 'required|string|regex:/^#[0-9a-fA-F]{6}$/D';
@@ -339,7 +351,7 @@ class OperationsController extends Controller
         foreach ($v['settings'] as $key => $value) {
             abort_unless(array_key_exists($key, $rules), 422, 'Pengaturan tidak dikenal.');
             $this->access->authorize($request->user(), $this->groups()[explode('.', $key)[0]]);
-            validator(['value' => $value], ['value' => $rules[$key]])->validate();
+            validator(['settings' => [$key => $value]], ['settings.'.str_replace('.', '\\.', $key) => $rules[$key]])->validate();
         }
         if ($sla !== []) {
             $v['settings']['sla.recommendation_age'] = $sla;
@@ -350,7 +362,7 @@ class OperationsController extends Controller
                 if ($key === 'smtp.password' && ($value === null || $value === '')) {
                     continue;
                 }
-                if (in_array($key, ['smtp.port', 'retention.audit_days', 'retention.system_days', 'monitoring.error_threshold'], true)) {
+                if (in_array($key, ['smtp.port', 'retention.audit_days', 'retention.system_days', 'monitoring.error_threshold', 'security.login_max_attempts', 'security.login_window_minutes', 'security.session_idle_minutes'], true)) {
                     $value = (int) $value;
                 }
                 if ($key === 'security.totp_required') {
@@ -370,7 +382,7 @@ class OperationsController extends Controller
             $this->audit->record('settings.updated', 'site_settings', null, $changed, $v['reason']);
         });
 
-        return back()->with('success', array_key_exists('security.totp_required', $v['settings']) ? 'Kebijakan keamanan disimpan dan berlaku pada login berikutnya.' : 'Pengaturan disimpan.');
+        return back()->with('success', array_key_exists('security.totp_required', $v['settings']) ? 'Kebijakan keamanan disimpan. Kewajiban TOTP berlaku pada login berikutnya; batas login dan sesi berlaku pada request berikutnya.' : 'Pengaturan disimpan.');
     }
 
     public function testSmtp(Request $request): RedirectResponse

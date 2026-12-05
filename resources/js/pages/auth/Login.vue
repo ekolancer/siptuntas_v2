@@ -4,7 +4,6 @@ import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -23,6 +22,7 @@ defineOptions({
 
 defineProps<{
     status?: string;
+    loginLimitMessage?: string;
     canResetPassword: boolean;
 }>();
 </script>
@@ -30,8 +30,22 @@ defineProps<{
 <template>
     <Head title="Masuk" />
 
-    <div v-if="status" class="login-status" role="status" aria-live="polite">
+    <div
+        v-if="status"
+        class="login-status"
+        :class="{ 'login-warning': status.startsWith('Sesi') }"
+        role="status"
+        aria-live="polite"
+    >
         {{ status }}
+    </div>
+
+    <div
+        v-if="loginLimitMessage"
+        class="login-status login-warning"
+        role="alert"
+    >
+        {{ loginLimitMessage }}
     </div>
 
     <Form
@@ -100,17 +114,6 @@ defineProps<{
                     :message="errors.password"
                     class="login-form-error"
                 />
-            </div>
-
-            <div class="flex items-center justify-between">
-                <Label for="remember" class="login-remember">
-                    <Checkbox
-                        id="remember"
-                        name="remember"
-                        class="login-checkbox"
-                    />
-                    <span>Ingat saya</span>
-                </Label>
             </div>
 
             <Button

@@ -8,6 +8,7 @@ use App\Actions\Fortify\CreateNewUser;
 /* @end-chisel-registration */
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -72,6 +73,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
+            'loginLimitMessage' => $request->session()->get('login_limit_message'),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/ResetPassword', [
@@ -117,9 +119,27 @@ class FortifyServiceProvider extends ServiceProvider
         /* @end-chisel-2fa */
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $identifier = $request->input(Fortify::username());
+            $throttleKey = Str::transliterate(Str::lower(is_string($identifier) ? trim($identifier) : '').'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            $settings = app(SettingsService::class);
+
+            return Limit::perMinutes(
+                (int) $settings->get('security.login_window_minutes', 1),
+                (int) $settings->get('security.login_max_attempts', 5),
+            )->by($throttleKey)->response(function (Request $request, array $headers) {
+                $seconds = (int) ($headers['Retry-After'] ?? 60);
+                $message = "Batas percobaan login tercapai. Tunggu {$seconds} detik sebelum mencoba lagi.";
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => $message, 'errors' => ['email' => [$message]]], 429, $headers);
+                }
+
+                if ($request->header('X-Inertia')) {
+                    return redirect()->route('login')->with('login_limit_message', $message)->withErrors(['email' => $message])->withHeaders($headers);
+                }
+
+                return response()->view('http-error', [...__('http-errors.429', [], 'id'), 'description' => $message, 'status' => 429, 'reference' => null], 429, $headers);
+            });
         });
 
         /* @chisel-passkeys */

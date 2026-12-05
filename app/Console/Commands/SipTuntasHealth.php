@@ -34,7 +34,7 @@ class SipTuntasHealth extends Command
         $checks['queue_dispatch'] = 'failed';
         if (! in_array(config('queue.connections.'.config('queue.default').'.driver'), ['sync', 'null', 'deferred', 'background'], true)) {
             try {
-                dispatch(new QueueHealthProbe(now()->timestamp));
+                dispatch(new QueueHealthProbe(now()->getTimestamp()));
                 $checks['queue_dispatch'] = 'ok';
                 $lastProbe = Cache::get('sip-tuntas.heartbeat.queue_probe');
                 $checks['queue_probe'] = is_string($lastProbe) && Carbon::parse($lastProbe)->gt(now()->subMinutes(5)) && Carbon::parse($lastProbe)->lte(now()) ? 'ok' : 'failed';

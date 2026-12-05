@@ -439,6 +439,18 @@
     line-height: 1.5;
 }
 
+.login-warning {
+    border-color: var(--warning-border);
+    background: var(--warning-surface);
+    color: var(--warning-foreground);
+}
+
+.login-session-help {
+    color: var(--muted-foreground);
+    font-size: 0.82rem;
+    line-height: 1.5;
+}
+
 .login-return {
     display: inline-flex;
     min-height: 44px;

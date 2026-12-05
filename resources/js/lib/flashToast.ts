@@ -101,11 +101,12 @@ const actionMessages: Record<string, { title: string; description: string }> = {
         description:
             'Konfigurasi baru telah diterapkan dan dicatat dalam audit.',
     },
-    'Kebijakan keamanan disimpan dan berlaku pada login berikutnya.': {
-        title: 'Kebijakan keamanan disimpan',
-        description:
-            'Perubahan kebijakan berlaku saat pengguna masuk berikutnya.',
-    },
+    'Kebijakan keamanan disimpan. Kewajiban TOTP berlaku pada login berikutnya; batas login dan sesi berlaku pada request berikutnya.':
+        {
+            title: 'Kebijakan keamanan disimpan',
+            description:
+                'Kewajiban TOTP berlaku pada login berikutnya; batas login dan sesi berlaku pada request berikutnya.',
+        },
     'Transport SMTP menerima pengiriman. Penerimaan di inbox belum dapat dipastikan.':
         {
             title: 'Pengiriman diterima server',
@@ -217,6 +218,14 @@ export function initializeFlashToast(): void {
     });
     router.on('success', (event) => {
         if (event.detail.page.component === 'Error') return;
+        if (event.detail.page.component === 'auth/Login') {
+            const notice =
+                event.detail.page.props.loginLimitMessage ??
+                event.detail.page.props.status;
+            if (typeof notice === 'string' && notice) show('warning', notice);
+            else if (pending) toast.dismiss(pending);
+            return;
+        }
         const flash = event.detail.page.props.flash as
             | Record<string, unknown>
             | undefined;
@@ -238,13 +247,46 @@ export function initializeFlashToast(): void {
                 description: 'Permintaan berhasil diproses.',
             });
     });
-    router.on('error', () => {
-        if (window.location.pathname === '/login') return;
+    router.on('error', (event) => {
+        if (typeof event.detail.errors.session === 'string') {
+            show('warning', event.detail.errors.session);
+            return;
+        }
+        if (window.location.pathname === '/login') {
+            const message = event.detail.errors.email;
+            if (
+                typeof message === 'string' &&
+                message.startsWith('Batas percobaan login tercapai.')
+            )
+                show('warning', message);
+            return;
+        }
         show('error', 'Perubahan belum dapat disimpan.', {
             type: 'error',
             message: 'Perubahan belum dapat disimpan.',
             title: 'Perubahan belum tersimpan',
             description: 'Periksa pesan pada formulir, lalu coba lagi.',
+        });
+    });
+    router.on('httpException', (event) => {
+        const status = event.detail.response.status;
+        if (status !== 401 && status !== 419) return;
+        event.preventDefault();
+        settled = true;
+        if (pending) toast.dismiss(pending);
+        if (status === 401) {
+            router.visit('/login', { replace: true });
+            return;
+        }
+        toast.warning('Sesi halaman berakhir', {
+            id: 'session-expired',
+            description:
+                'Permintaan tidak diproses. Muat ulang halaman sebelum mencoba lagi.',
+            duration: Infinity,
+            action: {
+                label: 'Muat ulang',
+                onClick: () => window.location.reload(),
+            },
         });
     });
     router.on('networkError', () =>

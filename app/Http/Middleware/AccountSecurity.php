@@ -17,9 +17,25 @@ class AccountSecurity
         if ($settings->get('smtp.host')) {
             $settings->applySmtp();
         }
+        $request->session()->put('login.remember', false);
         $user = $request->user();
         if (! $user) {
             return $next($request);
+        }
+        $lastActivity = $request->session()->get('auth.last_activity_at');
+        if ($lastActivity !== null && now()->getTimestamp() - (int) $lastActivity >= (int) config('session.lifetime') * 60) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $message = 'Sesi login berakhir karena tidak aktif. Silakan masuk kembali. Perubahan yang belum dikirim tidak disimpan.';
+            $request->session()->flash('status', $message);
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 401)
+                : redirect()->route('login')->with('status', $message);
+        }
+        if ($lastActivity === null || ! $request->routeIs('notifications.index')) {
+            $request->session()->put('auth.last_activity_at', now()->timestamp);
         }
         $version = $request->session()->get('auth_version');
         if (! $user->is_active || ($version !== null && (int) $version !== (int) $user->auth_version)) {
@@ -27,7 +43,12 @@ class AccountSecurity
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect('/login')->with('error', 'Sesi berakhir atau akun dinonaktifkan.');
+            $message = 'Sesi berakhir atau akun dinonaktifkan. Silakan masuk kembali atau hubungi administrator.';
+            $request->session()->flash('status', $message);
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 401)
+                : redirect('/login')->with('status', $message);
         }
         $request->session()->put('auth_version', (int) $user->auth_version);
         $required = (bool) app(SettingsService::class)->get('security.totp_required', false);

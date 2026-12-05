@@ -41,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
             if (request()->hasSession()) {
                 request()->session()->put('totp_required_at_login', (bool) app(SettingsService::class)->get('security.totp_required', false));
                 request()->session()->put('auth_version', (int) $event->user->auth_version);
+                request()->session()->put('auth.last_activity_at', now()->timestamp);
                 request()->session()->put('sla_reminder_pending', true);
             }
             app(AuditService::class)->record('auth.login', 'user', $event->user->id);

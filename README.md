@@ -135,6 +135,18 @@ Sysadmin berpermission `security_policy.manage` dapat mengubah kebijakan menjadi
 
 Simpan recovery codes secara aman. Reset faktor oleh petugas membutuhkan verifikasi identitas di luar aplikasi dan alasan; aplikasi mencatat tindakan serta mencabut sesi terkait. Prosedur verifikasi identitas dan pemulihan pengelola terakhir harus ditetapkan organisasi sebelum produksi.
 
+### Pembatasan login dan sesi
+
+Pengaturan Aplikasi → Keamanan akun menyediakan maksimal request login (1–20), jendela pembatasan (1–60 menit), dan idle timeout sesi (5–480 menit). Perubahan memerlukan `security_policy.manage`, konfirmasi password, validasi server dan audit. Default login tetap 5 request per 1 menit; idle timeout mengikuti `SESSION_LIFETIME` (default 120 menit) sampai disimpan melalui pengaturan.
+
+Penghitung login memakai kombinasi identitas login dan IP, menghitung request berhasil maupun gagal. Setelah habis, pengguna mendapat pesan waktu tunggu; respons JSON/non-Inertia mempertahankan HTTP 429 dan `Retry-After`, sedangkan form Inertia kembali ke login dengan pesan validasi. Jendela berjalan sejak request pertama, bukan lock akun permanen. Perubahan batas tidak menghapus penghitung yang masih berjalan; TTL penghitung lama tetap berlaku sampai habis.
+
+Sesi idle memakai waktu request pengguna terakhir. Polling daftar notifikasi (`GET /notifikasi`) tidak memperpanjang sesi; menandai notifikasi dibaca tetap dihitung sebagai aktivitas pengguna. Ini bukan pengukuran aktivitas mouse/keyboard atau batas absolut sejak login. Nilai baru berlaku pada request berikutnya; sesi yang sudah kedaluwarsa tidak dipulihkan saat timeout diperpanjang. Fitur Ingat saya dinonaktifkan di UI dan server, termasuk cookie lama serta challenge TOTP tertunda. Setelah sesi habis terdeteksi, pengguna otomatis diarahkan ke halaman login dengan pesan sesi berakhir. Request yang ditolak tidak dikirim ulang otomatis; pengalihan terjadi pada request berikutnya (termasuk polling notifikasi maksimal sekitar 30 detik setelah kedaluwarsa jika tab aktif), bukan timer peringatan proaktif. HTTP 419 berarti token halaman tidak lagi valid, bukan selalu sesi login habis. Request fetch mengambil token XSRF terbaru dari cookie, bukan meta tag statis.
+
+Gunakan cache bersama untuk penghitung pada deployment multi-instance. Cookie Secure/HTTPS serta storage sesi bersama tetap harus dikonfigurasi operator. Rollback pengaturan dilakukan dengan menyimpan nilai sebelumnya; menurunkan timeout dapat mengeluarkan pengguna pada request berikutnya. Verifikasi login, TOTP dan akses pengelola sebelum rollout.
+
+Acuan implementasi: [Laravel 13 rate limiting](https://laravel.com/php/docs/13.x/rate-limiting), [Laravel session](https://laravel.com/php/docs/13.x/session), dan [Inertia v3 CSRF handling](https://inertiajs.com/docs/v3/security/csrf-protection). Review lanjutan memakai dokumentasi resmi langsung karena tool Context7 tidak tersedia dalam sesi ini.
+
 ## 6. Worker, scheduler, ekspor, dan SMTP
 
 Jalankan terminal tambahan untuk queue:

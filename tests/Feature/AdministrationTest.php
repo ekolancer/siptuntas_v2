@@ -84,6 +84,30 @@ class AdministrationTest extends TestCase
         $this->assertSame($originalPassword, $target->fresh()->password);
     }
 
+    public function test_authentication_settings_require_permission_confirmation_and_valid_ranges(): void
+    {
+        $actor = $this->actor(['security_policy.manage']);
+        $settings = ['security.login_max_attempts' => 3, 'security.login_window_minutes' => 2, 'security.session_idle_minutes' => 30];
+        $this->actingAs($actor)->putJson('/pengaturan/aplikasi', ['settings' => $settings])->assertStatus(423);
+        $this->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->putJson('/pengaturan/aplikasi', ['settings' => $settings])->assertRedirect()->assertSessionHasNoErrors();
+        foreach ($settings as $key => $value) {
+            $this->assertSame($value, app(SettingsService::class)->get($key));
+        }
+        $this->assertDatabaseHas('audit_logs', ['action' => 'settings.updated', 'actor_user_id' => $actor->id]);
+        foreach (['security.login_max_attempts' => 0, 'security.login_window_minutes' => 61, 'security.session_idle_minutes' => 481] as $key => $value) {
+            $this->putJson('/pengaturan/aplikasi', ['settings' => [$key => $value]])->assertUnprocessable()
+                ->assertJsonValidationErrors(['settings.'.$key]);
+            $this->assertSame($settings[$key], app(SettingsService::class)->get($key));
+        }
+        $this->get('/pengaturan/aplikasi')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('settings', fn ($values) => collect($settings)->every(fn ($value, $key) => $values[$key] === $value)));
+
+        $unprivileged = $this->actor(['settings.site.manage']);
+        $this->actingAs($unprivileged)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->putJson('/pengaturan/aplikasi', ['settings' => $settings])->assertForbidden();
+    }
+
     public function test_last_effective_access_manager_cannot_be_disabled_after_renaming(): void
     {
         $actor = $this->actor(['users.manage', 'users.view', 'roles.manage', 'access_assignments.manage'], 'Renamed role');
