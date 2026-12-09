@@ -71,6 +71,7 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureViews(): void
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
+            'turnstile' => ['enabled' => (bool) config('services.turnstile.enabled'), 'siteKey' => config('services.turnstile.site_key')],
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
             'loginLimitMessage' => $request->session()->get('login_limit_message'),

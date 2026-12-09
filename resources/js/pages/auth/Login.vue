@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TurnstileChallenge from '@/components/TurnstileChallenge.vue';
+import { ref } from 'vue';
 import { Form, Head } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
@@ -20,7 +22,10 @@ defineOptions({
     },
 });
 
+const challenge = ref<InstanceType<typeof TurnstileChallenge>>();
+const verified = ref(false);
 defineProps<{
+    turnstile: { enabled: boolean; siteKey?: string };
     status?: string;
     loginLimitMessage?: string;
     canResetPassword: boolean;
@@ -53,6 +58,7 @@ defineProps<{
         :reset-on-success="['password']"
         v-slot="{ errors, processing }"
         class="login-form"
+        @finish="challenge?.reset()"
     >
         <div class="login-fields">
             <div class="login-field">
@@ -116,10 +122,13 @@ defineProps<{
                 />
             </div>
 
+            <TurnstileChallenge v-if="turnstile.enabled" ref="challenge" :site-key="turnstile.siteKey" @verified="verified = $event" />
+            <InputError :message="errors['cf-turnstile-response']" class="login-form-error" />
+
             <Button
                 type="submit"
                 class="login-submit"
-                :disabled="processing"
+                :disabled="processing || (turnstile.enabled && !verified)"
                 data-test="login-button"
             >
                 <Spinner v-if="processing" />

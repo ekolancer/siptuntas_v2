@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(prepend: [ConfigureAuthentication::class], append: [
             RequestAudit::class,
+            \App\Http\Middleware\VerifyLoginTurnstile::class,
             AccountSecurity::class,
             ReadOnlyImpersonation::class,
             EffectiveImpersonatedUser::class,
